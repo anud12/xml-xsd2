@@ -1,4 +1,5 @@
 using Godot;
+using NewGameProject.UI;
 
 namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
 
@@ -238,7 +239,7 @@ public static class UiTexturePainter
 
 /// Full-rect paint surface: draws its texture via the painter with a fixed
 /// spec. Used for backgrounds, borders, and hover outlines.
-public partial class UiTextureSurface : Control
+public partial class UiTextureSurface : Control, IControlDuplicateState
 {
     UiPaintSpec _spec;
     Texture2D? _texture;
@@ -251,6 +252,13 @@ public partial class UiTextureSurface : Control
         _spec = spec;
         _texture = texture;
         QueueRedraw();
+    }
+
+    public void CopyStateTo(Control duplicate)
+    {
+        if (duplicate is not UiTextureSurface surface)
+            throw new ArgumentException("Expected a UiTextureSurface duplicate.", nameof(duplicate));
+        surface.Update(_spec, _texture);
     }
 
     public override void _Draw()

@@ -245,6 +245,7 @@ fn tick_inner() -> Result<()> {
          globalThis.__uiSectorGrids = {};\n\
          __uiHost.expandEntityLists(globalThis.__uiEntitiesFor, globalThis.__entityProxy);\n\
          __uiHost.expandGroupViews(globalThis.__uiEntitiesFor);\n\
+         __uiHost.expandTrackViews(globalThis.__uiEntitiesFor, globalThis.__readEntity);\n\
          __uiHost.expandSectorGrids();\n\
          JSON.stringify(__uiHost.snapshot())",
         sector_grids_json
@@ -254,6 +255,7 @@ fn tick_inner() -> Result<()> {
     resolve_field_values(&mut snapshot);
     resolve_progress_values(&mut snapshot);
     resolve_group_view_positions(&mut snapshot);
+    resolve_track_view_geometry_v2(&mut snapshot);
     add_empty_group_cells(&mut snapshot);
     let snapshot = visible_nodes(&snapshot);
 
@@ -541,6 +543,112 @@ fn resolve_group_view_positions(snapshot: &mut [UiNode]) {
     }
 }
 
+/// Resolve sparse signed track IDs in ascending order; missing IDs occupy no
+/// space. An absent start has zero extent at its insertion offset.
+fn resolve_track_view_geometry_v2(snapshot: &mut Vec<UiNode>) {
+    fn tracks(axis: &serde_json::Value, entity: &crate::state::Entity, fallback: f64) -> Vec<(i64, f64, String)> {
+        let mut result = Vec::new();
+        for index in axis["keys"].as_array().into_iter().flatten().filter_map(|v| v.as_i64()) {
+            let entry = &axis["entries"][index.to_string()];
+            let length = &entry["length"];
+            let value = if let Some(v) = length.get("const").and_then(|v| v.as_f64()) { Some(v) }
+                else if let Some(k) = length.get("key").and_then(|v| v.as_str()) { entity.number(k) }
+                else if length.is_null() { Some(fallback) } else { None };
+            let Some(value) = value else { continue };
+            let value = entry.get("lengthOverride").and_then(|v| v.as_f64()).unwrap_or(value);
+            let name = &entry["name"];
+            let label = name.get("const").and_then(|v| v.as_str())
+                .or_else(|| name.get("key").and_then(|v| v.as_str()).and_then(|k| entity.string_map.get(k).map(String::as_str)))
+                .or_else(|| name.get("fallback").and_then(|v| v.as_str()))
+                .map(str::to_owned).unwrap_or_else(|| index.to_string());
+            result.push((index, value, label));
+        }
+        result.sort_by_key(|t| t.0);
+        result
+    }
+    fn rect(axis: &[(i64, f64, String)], start: i64, span: i64) -> (f64, f64) {
+        let offset = axis.iter().filter(|t| t.0 < start).map(|t| t.1).sum();
+        if !axis.iter().any(|t| t.0 == start) || span <= 0 { return (offset, 0.0); }
+        let end = start.saturating_add(span - 1);
+        (offset, axis.iter().filter(|t| t.0 >= start && t.0 <= end).map(|t| t.1).sum())
+    }
+    let entities = crate::state::entity_map().lock().unwrap();
+    let views: Vec<_> = snapshot.iter().filter_map(|n| match n {
+        UiNode::Window { id, options, children } | UiNode::Division { id, options, children } => options.get("trackView").map(|v| (id.clone(), options.clone(), v.clone(), children.clone())),
+        _ => None,
+    }).collect();
+    let mut added = Vec::new();
+    for (view, options, config, children) in views {
+        let fallback = options.get("defaultTrackLength").or_else(|| config.get("defaultTrackLength")).and_then(|v| v.as_f64()).unwrap_or(40.0);
+        let size = options.get("headerLength").or_else(|| config.get("headerLength")).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let offset_x = if config.get("rows").is_some_and(|v| !v.is_null()) { size } else { 0.0 };
+        let offset_y = if config.get("columns").is_some_and(|v| !v.is_null()) { size } else { 0.0 };
+        let mut columns = std::collections::BTreeMap::new();
+        let mut rows = std::collections::BTreeMap::new();
+        let default_entity = crate::state::Entity::default();
+        let track_entity = children.iter().filter_map(|id| snapshot.iter().find(|n| n.id() == id)).find_map(|n| match n { UiNode::Window { options, .. } => options.get("entity").and_then(|v| v.as_str()).and_then(|id| entities.get(id)), _ => None }).unwrap_or(&default_entity);
+        for child in &children {
+            let Some(UiNode::Window { options, .. }) = snapshot.iter_mut().find(|n| n.id() == child) else { continue };
+            if options.get("trackPos").is_none() { continue; }
+            let entity = if let Some(id) = options.get("entity").and_then(|v| v.as_str()) {
+                let Some(entity) = entities.get(id) else { continue }; entity
+            } else { track_entity };
+            let number = |key: &str, default: f64| {
+                let binding = &options["trackPos"][key];
+                binding.get("key").and_then(|v| v.as_str()).and_then(|k| entity.number(k))
+                    .or_else(|| binding.get("fallback").and_then(|v| v.as_f64())).unwrap_or(default).floor() as i64
+            };
+            let axis = |key: &str, start: i64, span: i64, union: &mut std::collections::BTreeMap<i64, (f64, String)>| {
+                let Some(def) = config.get(key).filter(|v| !v.is_null()) else { return (start as f64, span as f64) };
+                let present = tracks(def, entity, fallback);
+                let result = rect(&present, start, span);
+                for (index, size, name) in present { union.entry(index).or_insert((size, name)); }
+                result
+            };
+            let (cx, cy, sx, sy) = (number("x", 0.0), number("y", 0.0), number("spanX", 1.0), number("spanY", 1.0));
+            let (x, w) = axis("columns", cx, sx, &mut columns);
+            let (y, h) = axis("rows", cy, sy, &mut rows);
+            if let Some(obj) = options.as_object_mut() {
+                let panel = obj.entry("panel").or_insert_with(|| serde_json::json!({}));
+                if let Some(p) = panel.as_object_mut() { for (k, v) in [("x", x + offset_x), ("y", y + offset_y), ("width", w), ("height", h)] { p.insert(k.into(), num_json(v)); } }
+            }
+        }
+        let columns: Vec<_> = columns.into_iter().map(|(i,(s,n))| (i,s,n)).collect();
+        let rows: Vec<_> = rows.into_iter().map(|(i,(s,n))| (i,s,n)).collect();
+        // Export the same union and leading insets used for item geometry.
+        if let Some(UiNode::Window { options, .. } | UiNode::Division { options, .. }) = snapshot.iter_mut().find(|n| n.id() == view) {
+            if let Some(obj) = options.as_object_mut() {
+                obj.insert("resolvedTrackAxes".into(), serde_json::json!({
+                    "columns": columns.iter().map(|(i, s, _)| (i, s)).collect::<Vec<_>>(),
+                    "rows": rows.iter().map(|(i, s, _)| (i, s)).collect::<Vec<_>>(),
+                    "offsetX": offset_x, "offsetY": offset_y
+                }));
+            }
+        }
+        for child in &children {
+            let Some(UiNode::Window { id, options, children }) = snapshot.iter_mut().find(|n| n.id() == child) else { continue };
+            let Some(header) = options.get("trackViewHeader") else { continue };
+            if header.get("view").and_then(|v| v.as_str()) != Some(&view) { continue; }
+            let Some(index) = header.get("index").and_then(|v| v.as_i64()) else { continue };
+            let (axis, key, top) = match header.get("axis").and_then(|v| v.as_str()) { Some("column") => (&columns, "columns", true), Some("row") => (&rows, "rows", false), _ => continue };
+            let (offset, length) = rect(axis, index, 1);
+            let present = axis.iter().find(|t| t.0 == index);
+            let label = config[key]["entries"][index.to_string()]["nameOverride"].as_str()
+                .or_else(|| header.get("labelOverride").and_then(|v| v.as_str()))
+                .or_else(|| present.map(|t| t.2.as_str()))
+                .map(str::to_owned).unwrap_or_else(|| index.to_string());
+            let (x, y, w, h) = if present.is_none() { (0.0, 0.0, 0.0, 0.0) } else if top { (offset_x + offset, 0.0, length, size) } else { (0.0, offset_y + offset, size, length) };
+            if let Some(panel) = options.get_mut("panel").and_then(|v| v.as_object_mut()) {
+                for (k, v) in [("x", x), ("y", y), ("width", w), ("height", h)] { panel.insert(k.into(), num_json(v)); }
+            }
+            let text_id = format!("{}:text", id);
+            children.push(text_id.clone());
+            added.push(UiNode::Text { id: text_id, value: label, font: None, children: vec![] });
+        }
+    }
+    snapshot.extend(added);
+}
+
 /// Add transient, stable-id background nodes after JS expansion. They are not
 /// registered in the host, so its reset/marker restoration remains unchanged.
 fn add_empty_group_cells(snapshot: &mut Vec<UiNode>) {
@@ -798,6 +906,221 @@ mod tests {
 
     fn node_json(json: &str) -> UiNode {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn track_view_droppable_is_prepared_in_snapshot() {
+        let _guard = lock();
+        crate::state::clear_state();
+        install_module(r#"export default ({ui}) => {
+          const font = ui.setFont({file:'f.ttf'});
+          const ch = ui.dragAndDropChannel({name:'probe',onDrop:()=>{},feedback:{onDrag:{text:{value:'a',font}},onHover:{text:{value:'b',font}}}});
+          ui.window('host',{panel:{width:100,height:100}},[ui.trackView('tv',{panel:{width:100,height:100,droppable:ch.droppable()}},()=>[])]);
+        };"#);
+        tick();
+        let state: serde_json::Value = serde_json::from_str(&fetch_ui_state_json()).unwrap();
+        let view = state["nodes"].as_array().unwrap().iter().find(|n| n["id"] == "tv").unwrap();
+        let drop = &view["options"]["panel"]["droppable"];
+        assert_eq!(view["kind"], "division");
+        assert_eq!(drop["accepts"], serde_json::json!(["probe"]));
+        assert_eq!(drop["onDrop"], "__jsHandler");
+        assert_eq!(drop["feedback"]["onHover"]["text"]["font"]["file"], "f.ttf");
+    }
+
+    #[test]
+    fn track_view_module_expands_and_attaches_headers() {
+        let _guard = lock();
+        crate::state::clear_state();
+        set_entity_number("member", "x", -1.0);
+        install_module(r#"export default ({ui}) => {
+          ui.window('host', {panel:{width:100,height:100}}, [ui.trackView('tv', {panel:{width:100,height:100},
+            trackView:{columns:e=>({'-1':{length:30,name:'Old'}}), rows:e=>({'0':25}),
+            headerLength:10,headerBackground:'item.png'}}, ctx => [ctx.add('member', {x:e=>e.number_map.get('x').orElse(0), y:e=>0})])]);
+        };"#);
+        tick();
+        let state: serde_json::Value = serde_json::from_str(&fetch_ui_state_json()).unwrap();
+        let nodes = state["nodes"].as_array().unwrap();
+        let view = nodes.iter().find(|n| n["id"] == "tv").unwrap();
+        assert_eq!(view["kind"], "division");
+        assert!(view["children"].as_array().unwrap().iter().any(|id| id == "tv:item:member"));
+        assert!(view["children"].as_array().unwrap().iter().any(|id| id == "$$trackViewHeader:tv:top:-1"));
+        assert_eq!(nodes.iter().find(|n| n["id"] == "tv:item:member").unwrap()["options"]["panel"]["width"], 30.0);
+        tick();
+        let state: serde_json::Value = serde_json::from_str(&fetch_ui_state_json()).unwrap();
+        assert!(state["nodes"].as_array().unwrap().iter().any(|n| n["id"] == "$$trackViewHeader:tv:top:-1"));
+    }
+
+    fn host_header(nodes: &mut Vec<UiNode>, view: &str, axis: &str, index: i64, label: Option<&str>) {
+        let edge = if axis == "column" { "top" } else { "left" };
+        let id = format!("$$trackViewHeader:{view}:{edge}:{index}");
+        let mut header = serde_json::json!({"view":view,"axis":axis,"index":index,"resize":false});
+        if let Some(label) = label { header["labelOverride"] = label.into(); }
+        let node = node_json(&serde_json::json!({"kind":"window","id":id,"options":{"panel":{"background":"bg.png"},"trackViewHeader":header},"children":[]}).to_string());
+        if let UiNode::Window { children, .. } = &mut nodes[0] { children.push(id); }
+        nodes.push(node);
+    }
+
+    #[test]
+    fn track_geometry_sparse_headers_and_stable_nodes() {
+        let _guard = lock();
+        crate::state::clear_state();
+        {
+            let mut entities = crate::state::entity_map().lock().unwrap();
+            let a = crate::state::ensure_entity(&mut entities, "a");
+            a.number_map.extend([("a".into(), 10.0), ("common".into(), 20.0), ("x".into(), -2.1)]);
+            a.string_map.insert("label".into(), "first".into());
+            let b = crate::state::ensure_entity(&mut entities, "b");
+            b.number_map.extend([("common".into(), 50.0), ("b".into(), 30.0)]);
+        }
+        let view = node_json(r#"{"kind":"window","id":"tv","options":{"panel":{"width":200,"height":100},"trackView":{"columns":{"keys":[-2,0,3],"entries":{"-2":{"length":{"key":"a","fallback":99}},"0":{"length":{"key":"common","fallback":99},"name":{"key":"label","fallback":"fallback"}},"3":{"length":{"key":"b","fallback":99}}}},"rows":{"keys":[-1,1],"entries":{"-1":{"length":{"const":15}},"1":{"length":{"const":25}}}},"headerLength":5}},"children":["a-item","b-item"]}"#);
+        let a = node_json(r#"{"kind":"window","id":"a-item","options":{"entity":"a","trackPos":{"x":{"key":"x","fallback":-2},"y":{"fallback":-1},"spanX":{"fallback":5}},"panel":{}},"children":[]}"#);
+        let b = node_json(r#"{"kind":"window","id":"b-item","options":{"entity":"b","trackPos":{"x":{"fallback":0},"y":{"fallback":1},"spanX":{"fallback":4}},"panel":{}},"children":[]}"#);
+        let build = |v: UiNode| { let mut nodes = vec![v, a.clone(), b.clone()]; host_header(&mut nodes, "tv", "column", 0, None); host_header(&mut nodes, "tv", "row", 1, None); resolve_track_view_geometry_v2(&mut nodes); nodes };
+        let panel = |nodes: &Vec<UiNode>, id: &str| -> serde_json::Value { match nodes.iter().find(|n| n.id() == id).unwrap() { UiNode::Window { options, .. } => options["panel"].clone(), _ => panic!() } };
+        let first = build(view.clone());
+        assert_eq!(panel(&first, "a-item"), serde_json::json!({"x":5.0,"y":5.0,"width":0.0,"height":15.0}));
+        assert_eq!(panel(&first, "b-item"), serde_json::json!({"x":5.0,"y":20.0,"width":80.0,"height":25.0}));
+        for (edge, index, expected) in [("top",0,serde_json::json!({"x":15.0,"y":0.0,"width":20.0,"height":5.0})), ("left",1,serde_json::json!({"x":0.0,"y":20.0,"width":5.0,"height":25.0}))] {
+            let mut actual = panel(&first, &format!("$$trackViewHeader:tv:{edge}:{index}")); actual.as_object_mut().unwrap().remove("background"); assert_eq!(actual, expected);
+        }
+        assert!(first.iter().any(|n| matches!(n, UiNode::Text { id, value, .. } if id == "$$trackViewHeader:tv:top:0:text" && value == "first")));
+        assert_eq!(first, build(view.clone()));
+        { let mut entities = crate::state::entity_map().lock().unwrap(); entities.get_mut("a").unwrap().number_map.insert("x".into(), -2.0); }
+        assert_eq!(panel(&build(view.clone()), "a-item")["width"], 30.0);
+        let mut logical = view;
+        if let UiNode::Window { options, .. } = &mut logical { options["trackView"].as_object_mut().unwrap().remove("columns"); }
+        let result = build(logical);
+        assert_eq!(panel(&result, "a-item")["x"], 3.0);
+        assert_eq!(panel(&result, "a-item")["width"], 5.0);
+    }
+
+    #[test]
+    fn track_resize_override_preserves_field_presence() {
+        let _guard = lock();
+        crate::state::clear_state();
+        {
+            let mut entities = crate::state::entity_map().lock().unwrap();
+            crate::state::ensure_entity(&mut entities, "present").number_map.insert("width".into(), 10.0);
+            crate::state::ensure_entity(&mut entities, "absent");
+        }
+        let view = node_json(r#"{"kind":"window","id":"tv","options":{"trackView":{"columns":{"keys":[0],"entries":{"0":{"length":{"key":"width","fallback":99},"lengthOverride":45}}}}},"children":["present-item","absent-item"]}"#);
+        let item = |id: &str| node_json(&format!(r#"{{"kind":"window","id":"{id}-item","options":{{"entity":"{id}","trackPos":{{"x":{{"fallback":0}}}},"panel":{{}}}},"children":[]}}"#));
+        let mut nodes = vec![view, item("present"), item("absent")];
+        resolve_track_view_geometry_v2(&mut nodes);
+        for (id, width) in [("present-item", 45.0), ("absent-item", 0.0)] {
+            let UiNode::Window { options, .. } = nodes.iter().find(|n| n.id() == id).unwrap() else { panic!() };
+            assert_eq!(options["panel"]["width"], width);
+        }
+    }
+
+    fn track_panel(nodes: &[UiNode], id: &str) -> serde_json::Value {
+        let UiNode::Window { options, .. } = nodes.iter().find(|n| n.id() == id).unwrap() else { panic!() };
+        options["panel"].clone()
+    }
+
+    #[test]
+    fn track_empty_cells_geometry_and_background() {
+        let _guard = lock();
+        crate::state::clear_state();
+        let view = node_json(r#"{"kind":"window","id":"tv","options":{"trackView":{"columns":{"keys":[-1,0],"entries":{"-1":{"length":{"const":10}},"0":{"length":{"const":20}}}},"rows":{"keys":[0,1],"entries":{"0":{"length":{"const":5}},"1":{"length":{"const":15}}}},"headerLength":3}},"children":["$$trackViewEmpty:tv:-1:1"]}"#);
+        let cell = node_json(r#"{"kind":"window","id":"$$trackViewEmpty:tv:-1:1","options":{"trackPos":{"x":{"fallback":-1},"y":{"fallback":1}},"panel":{"background":{"animation":"special"}}},"children":[]}"#);
+        let mut nodes = vec![view, cell];
+        resolve_track_view_geometry_v2(&mut nodes);
+        let p = track_panel(&nodes, "$$trackViewEmpty:tv:-1:1");
+        assert_eq!((p["x"].as_f64(), p["y"].as_f64(), p["width"].as_f64(), p["height"].as_f64()), (Some(3.0), Some(8.0), Some(10.0), Some(15.0)));
+        assert_eq!(p["background"]["animation"], "special");
+    }
+
+    #[test]
+    fn track_lengths_drive_item_geometry() {
+        let _guard = lock();
+        crate::state::clear_state();
+        set_entity_number("lengths-entity", "unused", 0.0);
+        let view = node_json(r#"{"kind":"window","id":"lengths-view","options":{"trackView":{"columns":{"keys":[0,1,2],"entries":{"0":{"length":{"const":10}},"1":{"length":{"const":20}},"2":{"length":{"const":30}}}},"rows":{"keys":[0,1],"entries":{"0":{"length":{"const":5}},"1":{"length":{"const":15}}}}}},"children":["lengths-wide","lengths-offset"]}"#);
+        let wide = node_json(r#"{"kind":"window","id":"lengths-wide","options":{"entity":"lengths-entity","trackPos":{"spanX":{"fallback":3},"spanY":{"fallback":2}},"panel":{}},"children":[]}"#);
+        let offset = node_json(r#"{"kind":"window","id":"lengths-offset","options":{"entity":"lengths-entity","trackPos":{"x":{"fallback":1},"y":{"fallback":1}},"panel":{}},"children":[]}"#);
+        let mut nodes = vec![view, wide, offset];
+        resolve_track_view_geometry_v2(&mut nodes);
+        assert_eq!(track_panel(&nodes, "lengths-wide"), serde_json::json!({"x":0.0,"y":0.0,"width":60.0,"height":20.0}));
+        assert_eq!(track_panel(&nodes, "lengths-offset"), serde_json::json!({"x":10.0,"y":5.0,"width":20.0,"height":15.0}));
+    }
+
+    #[test]
+    fn default_track_length_fallback_chain() {
+        let _guard = lock();
+        crate::state::clear_state();
+        set_entity_number("fallback-entity", "unused", 0.0);
+        for (default, entry, expected) in [(serde_json::Value::Null, serde_json::json!({}), 40.0), (serde_json::json!(7), serde_json::json!({}), 7.0), (serde_json::json!(7), serde_json::json!({"length":{"const":12}}), 12.0)] {
+            let mut view = node_json(r#"{"kind":"window","id":"fallback-view","options":{"trackView":{"columns":{"keys":[0],"entries":{}}}},"children":["fallback-item"]}"#);
+            if let UiNode::Window { options, .. } = &mut view {
+                options["trackView"]["columns"]["entries"]["0"] = entry;
+                if !default.is_null() { options["trackView"]["defaultTrackLength"] = default; }
+            }
+            let item = node_json(r#"{"kind":"window","id":"fallback-item","options":{"entity":"fallback-entity","trackPos":{},"panel":{}},"children":[]}"#);
+            let mut nodes = vec![view, item];
+            resolve_track_view_geometry_v2(&mut nodes);
+            assert_eq!(track_panel(&nodes, "fallback-item")["width"], expected);
+        }
+    }
+
+    #[test]
+    fn header_length_is_cross_dimension_track_length_is_main() {
+        let _guard = lock();
+        crate::state::clear_state();
+        set_entity_number("header-entity", "unused", 0.0);
+        let view = node_json(r#"{"kind":"window","id":"header-view","options":{"trackView":{"columns":{"keys":[0,1],"entries":{"0":{"length":{"const":50}},"1":{"length":{"const":80}}}},"rows":{"keys":[0,1],"entries":{"0":{"length":{"const":40}},"1":{"length":{"const":60}}}},"headerLength":30}},"children":["header-item"]}"#);
+        let item = node_json(r#"{"kind":"window","id":"header-item","options":{"entity":"header-entity","trackPos":{},"panel":{}},"children":[]}"#);
+        let mut nodes = vec![view, item];
+        for axis in ["column", "row"] { for index in 0..2 { host_header(&mut nodes, "header-view", axis, index, None); } }
+        resolve_track_view_geometry_v2(&mut nodes);
+        assert_eq!(track_panel(&nodes, "header-item"), serde_json::json!({"x":30.0,"y":30.0,"width":50.0,"height":40.0}));
+        let UiNode::Window { options, .. } = &nodes[0] else { panic!() };
+        assert_eq!(options["resolvedTrackAxes"]["offsetX"], 30.0);
+        assert_eq!(options["resolvedTrackAxes"]["offsetY"], 30.0);
+        assert!(options["resolvedTrackAxes"].get("insetRight").is_none());
+        assert!(options["resolvedTrackAxes"].get("insetBottom").is_none());
+        for (id, expected) in [("top:0", serde_json::json!({"x":30.0,"y":0.0,"width":50.0,"height":30.0})), ("top:1", serde_json::json!({"x":80.0,"y":0.0,"width":80.0,"height":30.0})), ("left:0", serde_json::json!({"x":0.0,"y":30.0,"width":30.0,"height":40.0})), ("left:1", serde_json::json!({"x":0.0,"y":70.0,"width":30.0,"height":60.0}))] {
+            let mut actual = track_panel(&nodes, &format!("$$trackViewHeader:header-view:{id}")); actual.as_object_mut().unwrap().remove("background"); assert_eq!(actual, expected);
+        }
+    }
+
+    #[test]
+    fn host_header_label_priority_and_missing_track() {
+        let _guard = lock();
+        crate::state::clear_state();
+        set_entity_number("labels-entity", "unused", 0.0);
+        let view = node_json(r#"{"kind":"window","id":"labels","options":{"trackView":{"headerLength":7,"columns":{"keys":[0,1,2,3,4],"entries":{"0":{"length":{"const":10},"name":{"const":"track"},"nameOverride":"renamed"},"1":{"length":{"const":10},"name":{"const":"track"}},"2":{"length":{"const":10},"name":{"const":"track"}},"3":{"length":{"const":10}},"4":{"length":{"key":"missing"}}}}}},"children":["labels-item"]}"#);
+        let item = node_json(r#"{"kind":"window","id":"labels-item","options":{"entity":"labels-entity","trackPos":{},"panel":{}},"children":[]}"#);
+        let mut nodes = vec![view, item];
+        for (index, label) in [(0, Some("override")), (1, Some("override")), (2, None), (3, None), (4, None)] {
+            host_header(&mut nodes, "labels", "column", index, label);
+        }
+        resolve_track_view_geometry_v2(&mut nodes);
+        for (index, expected) in [(0, "renamed"), (1, "override"), (2, "track"), (3, "3"), (4, "4")] {
+            let id = format!("$$trackViewHeader:labels:top:{index}");
+            let UiNode::Window { children, .. } = nodes.iter().find(|n| n.id() == id).unwrap() else { panic!() };
+            assert_eq!(children, &vec![format!("{id}:text")]);
+            assert!(nodes.iter().any(|n| matches!(n, UiNode::Text { id: text_id, value, .. } if text_id == &format!("{id}:text") && value == expected)));
+        }
+        let p = track_panel(&nodes, "$$trackViewHeader:labels:top:4");
+        for key in ["x", "y", "width", "height"] { assert_eq!(p[key], 0.0); }
+    }
+
+    #[test]
+    fn length_override_changes_geometry_and_headers() {
+        let _guard = lock();
+        crate::state::clear_state();
+        set_entity_number("override-entity", "width", 10.0);
+        let mut view = node_json(r#"{"kind":"window","id":"override-view","options":{"trackView":{"columns":{"keys":[0],"entries":{"0":{"length":{"key":"width"}}}},"headerLength":8}},"children":["override-item"]}"#);
+        let item = node_json(r#"{"kind":"window","id":"override-item","options":{"entity":"override-entity","trackPos":{},"panel":{}},"children":[]}"#);
+        let build = |view: UiNode| { let mut nodes = vec![view, item.clone()]; host_header(&mut nodes, "override-view", "column", 0, None); resolve_track_view_geometry_v2(&mut nodes); nodes };
+        let before = build(view.clone());
+        assert_eq!(track_panel(&before, "override-item")["width"], 10.0);
+        assert_eq!(track_panel(&before, "$$trackViewHeader:override-view:top:0"), serde_json::json!({"background":"bg.png","x":0.0,"y":0.0,"width":10.0,"height":8.0}));
+        if let UiNode::Window { options, .. } = &mut view { options["trackView"]["columns"]["entries"]["0"]["lengthOverride"] = serde_json::json!(45); }
+        let after = build(view);
+        assert_eq!(track_panel(&after, "override-item")["width"], 45.0);
+        assert_eq!(track_panel(&after, "$$trackViewHeader:override-view:top:0"), serde_json::json!({"background":"bg.png","x":0.0,"y":0.0,"width":45.0,"height":8.0}));
     }
 
     #[test]

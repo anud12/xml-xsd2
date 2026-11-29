@@ -565,7 +565,7 @@ public partial class RootNode : Godot.Panel
     // First is the first declared child ID, including non-window children.
     string? FirstChildAnchor(UiNodeData node, Dictionary<string, UiNodeData> byId)
     {
-        if (node.Kind != UiNodeKind.Window || !_parentOfCache.TryGetValue(node.Id, out var id)
+        if (node.Kind is not (UiNodeKind.Window or UiNodeKind.Division) || !_parentOfCache.TryGetValue(node.Id, out var id)
             || !byId.TryGetValue(id, out var parent)
             || parent.Kind is not (UiNodeKind.Window or UiNodeKind.Screen)
             || parent.Children.Count == 0 || parent.Children[0] != node.Id) return null;

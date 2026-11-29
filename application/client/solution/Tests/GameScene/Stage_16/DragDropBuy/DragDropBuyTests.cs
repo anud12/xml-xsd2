@@ -38,7 +38,7 @@ public class DragDropBuyTests : Steps {
             sourceContainerId: "lands",
             hasCursor: false,
             cursorX: 0, cursorY: 0, cellX: -1, cellY: -1,
-            dataJson: "{}");
+            dataJson: "{}", hasCell: false);
 
         RuntimeInterop.RunIteration();
 

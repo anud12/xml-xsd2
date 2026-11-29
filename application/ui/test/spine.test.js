@@ -19,6 +19,177 @@ function test(name, fn) {
   console.log('ok - ' + name);
 }
 
+test('trackView v2 validates and captures axes', () => {
+  host.clear();
+  const args = { panel: { width: 100, height: 80 } };
+  assert.throws(() => host.trackView('bad', { ...args, trackView: { columns: {} } }, () => []), /axis must be a function/);
+  assert.throws(() => host.trackView('bad', { ...args, trackView: { rows: [] } }, () => []), /axis must be a function/);
+  for (const defaultTrackLength of [0, -1, Infinity, '10'])
+    assert.throws(() => host.trackView('bad', { ...args, trackView: { defaultTrackLength } }, () => []), /invalid defaultTrackLength/);
+  host.trackView('length', { ...args, trackView: { defaultTrackLength: 12 } }, () => []);
+  assert.strictEqual(host.snapshot().find(n => n.id === 'length').options.trackView.defaultTrackLength, 12);
+  assert.throws(() => host.trackView('bad', { panel: { width: 0, height: 1 } }, () => []), /positive panel/);
+  assert.throws(() => host.trackView('bad', { panel: { width: 1 } }, () => []), /positive panel/);
+  assert.throws(() => host.trackView('bad', { ...args, trackView: { columns: () => ({ '1.5': 1 }), headerLength: 10, headerBackground: 'bg.png' } }, () => []), /invalid track index/);
+  assert.throws(() => host.trackView('bad', args, null), /render/);
+  host.trackView('tracks', { ...args, trackView: { headerLength: 10, headerBackground: 'bg.png', columns: e => ({ '-2': { length: e.number_map.get('width').orElse(12), name: e.text_map.get('label').orElse('fallback') }, 3: { length: 20 }, 4: {} }) } }, () => []);
+  const axis = host.snapshot().find(n => n.id === 'tracks').options.trackView.columns;
+  assert.deepStrictEqual(axis.keys.slice().sort((a,b) => a-b), [-2, 3, 4]);
+  assert.deepStrictEqual(axis.entries['-2'], { length: { key: 'width', fallback: 12 }, name: { key: 'label', fallback: 'fallback' } });
+  assert.deepStrictEqual(axis.entries['3'], { length: { const: 20 }, name: null });
+  assert.deepStrictEqual(axis.entries['4'], { length: null, name: null }); // Rust defaults the name to the index.
+});
+
+test('trackView preserves a droppable through panel normalization', () => {
+  host.clear();
+  const font = host.setFont({ file: 'font.ttf' });
+  const channel = host.dragAndDropChannel({ name: 'track-host-drop', onDrop: () => {}, feedback: {
+    onDrag: { text: { value: 'drag', font } }, onHover: { text: { value: 'hover', font } }
+  } });
+  host.trackView('drop-view', { panel: { width: 100, height: 80, background: 'bg.png', droppable: channel.droppable() } }, () => []);
+  const node = host.snapshot().find(n => n.id === 'drop-view');
+  assert.strictEqual(node.kind, 'division');
+  assert.strictEqual(node.options.panel.droppable.accepts[0], 'track-host-drop');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(node.options.panel.droppable)), { accepts: ['track-host-drop'] });
+});
+
+test('trackView preserves panel overflow for its division', () => {
+  host.clear();
+  const texture = { animation: 'bar', fill: { width: 'stretch', height: 'stretch' } };
+  host.trackView('scrolling', { panel: { width: 100, height: 80, overflow: {
+    width: 'scroll', height: 'scroll', barSize: 8, texture: { track: texture, grabber: texture }
+  } } }, () => []);
+  const node = host.snapshot().find(n => n.id === 'scrolling');
+  assert.strictEqual(node.kind, 'division');
+  assert.strictEqual(node.options.panel.overflow.width, 'scroll');
+  assert.strictEqual(node.options.panel.overflow.height, 'scroll');
+});
+
+test('trackView validates intrinsic headers and registers stable nodes', () => {
+  host.clear(); registered = [];
+  const args = { panel: { width: 100, height: 80, resize: true } };
+  for (const headerLength of [undefined, 0, -1, Infinity, NaN, '10'])
+    assert.throws(() => host.trackView('bad', { ...args, trackView: { columns: () => ({}), headerLength, headerBackground: 'bg.png' } }, () => []), /headerLength/);
+  for (const headerBackground of [undefined, '', '  ', {}, null])
+    assert.throws(() => host.trackView('bad', { ...args, trackView: { rows: () => ({}), headerLength: 10, headerBackground } }, () => []), /headerBackground/);
+  for (const key of ['overrideColumnHeaders', 'overrideRowHeaders'])
+    assert.throws(() => host.trackView('bad', { ...args, trackView: { [key]: {} } }, () => []), /must be a function/);
+  assert.throws(() => host.trackView('bad', { panel: { ...args.panel, resize: 'yes' } }, () => []), /panel\.resize/);
+  host.trackView('valid', { ...args, trackView: { columns: () => ({ '-2': 10, 3: 20 }), rows: () => ({ 4: 30 }), headerLength: 10, headerBackground: 'bg.png' } }, () => []);
+  const headers = registered.filter(n => n.id.startsWith('$$trackViewHeader:valid:'));
+  assert.deepStrictEqual(headers.map(n => n.id).sort(), ['$$trackViewHeader:valid:left:4', '$$trackViewHeader:valid:top:-2', '$$trackViewHeader:valid:top:3']);
+  for (const n of headers) {
+    const row = n.id.includes(':left:');
+    assert.deepStrictEqual(n.options.trackViewHeader, { view: 'valid', axis: row ? 'row' : 'column', index: Number(n.id.split(':').pop()), resize: true });
+    assert.deepStrictEqual(n.options.panel.background, host.snapshot().find(x => x.id === 'valid').options.trackView.headerBackground);
+  }
+  host.expandTrackViews(); host.resetEntityViews(); host.expandTrackViews();
+  assert.strictEqual(registered.filter(n => n.id.startsWith('$$trackViewHeader:valid:')).length, 3);
+});
+
+test('trackView patches header overrides each tick and wraps errors', () => {
+  host.clear();
+  let value = { label: 'Label' };
+  host.trackView('patch', { panel: { width: 100, height: 80 }, trackView: { columns: () => ({ 0: 10 }), rows: () => ({ 1: 20 }), headerLength: 5, headerBackground: 'default.png', overrideColumnHeaders: () => value, overrideRowHeaders: () => value } }, () => []);
+  const check = (label, background) => {
+    host.resetEntityViews(); host.expandTrackViews();
+    for (const id of ['$$trackViewHeader:patch:top:0', '$$trackViewHeader:patch:left:1']) {
+      const h = host.snapshot().find(n => n.id === id);
+      assert.strictEqual(h.options.trackViewHeader.labelOverride, label);
+      assert.deepStrictEqual(h.options.panel.background, background);
+    }
+  };
+  const defaultBg = host.snapshot().find(n => n.id === 'patch').options.trackView.headerBackground;
+  check('Label', defaultBg);
+  value = { background: 'other.png' }; host.resetEntityViews(); host.expandTrackViews();
+  const otherBg = host.snapshot().find(n => n.id === '$$trackViewHeader:patch:top:0').options.panel.background;
+  assert.notDeepStrictEqual(otherBg, defaultBg); check(null, otherBg);
+  value = { label: 'Both', background: 'other.png' }; check('Both', otherBg);
+  value = null; check(null, defaultBg);
+  value = null;
+  host.clear();
+  host.trackView('err', { panel: { width: 1, height: 1 }, trackView: { columns: () => ({ 0: 1 }), headerLength: 1, headerBackground: 'bg', overrideColumnHeaders: () => { throw new Error('boom'); } } }, () => []);
+  assert.throws(() => host.expandTrackViews(), /overrideColumnHeaders threw: boom/);
+});
+
+test('trackView synthesizes and reconciles dynamic empty cells', () => {
+  host.clear();
+  const args = { panel: { width: 100, height: 80 }, trackView: { headerLength: 10, headerBackground: 'bg.png', columns: () => ({ '-2': 10, 3: 10, 9: 10 }), rows: () => ({ 0: 10, 4: 10 }) } };
+  assert.throws(() => host.trackView('bad', { ...args, trackView: { ...args.trackView, emptyCell: {} } }, () => []), /emptyCell must be a function/);
+  const data = { a: { numberMap: { col: -2, color: 1 } } };
+  host.trackView('tiled', { ...args, trackView: { ...args.trackView, emptyCell: ({column, row}) => column === 9 && row === 4 ? null : { animation: { name: 'tile' + data.a.numberMap.color } } } }, ctx => [ctx.add('a', { x: e => e.number_map.get('col').orElse(-2), y: () => 0, spanX: () => 2 })]);
+  const read = id => data[id];
+  host.expandTrackViews(null, read);
+  let snap = host.snapshot();
+  assert(!snap.some(n => n.id === '$$trackViewEmpty:tiled:-2:0' || n.id === '$$trackViewEmpty:tiled:3:0' || n.id === '$$trackViewEmpty:tiled:9:4'));
+  assert.strictEqual(snap.find(n => n.id === '$$trackViewEmpty:tiled:-2:4').options.panel.background.animation.name, 'tile1');
+  assert(snap.find(n => n.id === 'tiled').children.indexOf('$$trackViewEmpty:tiled:-2:4') < snap.find(n => n.id === 'tiled').children.indexOf('tiled:item:a'));
+  data.a.numberMap.col = 3; data.a.numberMap.color = 2;
+  host.resetEntityViews(); host.expandTrackViews(null, read); snap = host.snapshot();
+  assert.strictEqual(snap.find(n => n.id === '$$trackViewEmpty:tiled:-2:0').options.panel.background.animation.name, 'tile2');
+  assert(!snap.some(n => n.id === '$$trackViewEmpty:tiled:9:0'));
+});
+
+test('trackView v2 expands stable items and retains position bindings', () => {
+  host.clear();
+  let members = ['a', 'b'], calls = 0;
+  const position = { x: e => e.number_map.get('column').orElse(-2), y: () => 3, spanX: () => 2 };
+  host.trackView('tracks', { panel: { width: 100, height: 80 } }, ctx => {
+    calls++;
+    return members.map(id => ctx.add(id, position, { width: calls }));
+  });
+  host.expandTrackViews();
+  let snap = host.snapshot();
+  assert.deepStrictEqual(snap.find(n => n.id === 'tracks').children, ['tracks:item:a', 'tracks:item:b']);
+  assert.deepStrictEqual(snap.find(n => n.id === 'tracks:item:a').options.trackPos, { x: { key: 'column', fallback: -2 }, y: { key: null, fallback: 3 }, spanX: { key: null, fallback: 2 } });
+  members = ['a'];
+  host.resetEntityViews();
+  host.expandTrackViews();
+  snap = host.snapshot();
+  assert.strictEqual(calls, 2);
+  assert.strictEqual(snap.filter(n => n.id === 'tracks:item:a').length, 1);
+  assert.strictEqual(snap.find(n => n.id === 'tracks:item:a').options.panel.width, 2);
+  assert(!snap.some(n => n.id === 'tracks:item:b'));
+});
+
+test('trackView reads live numbers for membership on every expansion', () => {
+  host.clear();
+  const data = { a: { numberMap: { active: 1 } }, b: { numberMap: { active: 0 } } };
+  host.trackView('live', { panel: { width: 100, height: 80, overflow: 'scroll' } }, ctx =>
+    ['a', 'b', 'missing'].filter(id => ctx.numberValue(id, 'active', 0) === 1)
+      .map(id => ctx.add(id, { x: () => 0, y: () => 0 })));
+  const read = id => data[id];
+  host.expandTrackViews(null, read);
+  assert.deepStrictEqual(host.snapshot().find(n => n.id === 'live').children, ['live:item:a']);
+  data.a.numberMap.active = 0; data.b.numberMap.active = 1;
+  host.resetEntityViews(); host.expandTrackViews(null, read);
+  assert.deepStrictEqual(host.snapshot().find(n => n.id === 'live').children, ['live:item:b']);
+  assert(!host.snapshot().some(n => n.id === 'live:item:a'));
+  data.b.numberMap.active = 0;
+  host.resetEntityViews(); host.expandTrackViews(null, read);
+  assert.deepStrictEqual(host.snapshot().find(n => n.id === 'live').children, []);
+  assert(!host.snapshot().some(n => n.id === 'live:item:b'));
+  data.a.numberMap.active = 1;
+  host.resetEntityViews(); host.expandTrackViews(null, read);
+  assert.deepStrictEqual(host.snapshot().find(n => n.id === 'live').children, ['live:item:a']);
+  assert.strictEqual(host.snapshot().find(n => n.id === 'live').options.panel.overflow, 'scroll');
+});
+
+test('trackView v2 overlays survive ticks without changing ids', () => {
+  host.clear();
+  host.trackView('mut', { panel: { width: 100, height: 100 }, trackView: { headerLength: 10, headerBackground: 'bg.png', columns: e => ({ '-2': { length: e.number_map.get('width').orElse(10), name: 'old' } }) } }, ctx => [ctx.add('a', { x: () => -2, y: () => 0 })]);
+  const act = (action, args) => host.trackViewMutation(action, { view: 'mut', axis: 'column', index: -2, ...args });
+  assert(act('rename', { name: 'new' }));
+  assert(act('resize', { length: 45 }));
+  for (let i = 0; i < 2; i++) {
+    if (i) host.resetEntityViews();
+    host.expandTrackViews();
+    const snap = host.snapshot();
+    assert.deepStrictEqual(snap.find(n => n.id === 'mut').options.trackView.columns.entries['-2'], { length: { key: 'width', fallback: 10 }, name: { const: 'old' }, lengthOverride: 45, nameOverride: 'new' });
+    assert.deepStrictEqual(snap.find(n => n.id === 'mut').children, ['mut:item:a', '$$trackViewHeader:mut:top:-2']);
+  }
+});
+
 test('ui.text registers a text node with its id and value', () => {
   registered = [];
   host.clear();

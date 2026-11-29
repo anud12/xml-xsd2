@@ -476,7 +476,7 @@ public partial class UiWindow
         // Fire onDrop on the target if it's a JS handler.
         if (dropped && target._dropOnDropJs)
         {
-            var (cellX, cellY) = target.ResolveDropCell(globalMouse);
+            var (cellX, cellY, hasCell) = target.ResolveDropCell(globalMouse);
             var (entityId, sourceContainerId, dataJson) = ExtractPayloadFields();
             RuntimeInterop.UiJsDrop(
                 target._nodeId,
@@ -486,7 +486,7 @@ public partial class UiWindow
                 true,
                 (int)globalMouse.X, (int)globalMouse.Y,
                 cellX, cellY,
-                dataJson);
+                dataJson, hasCell);
         }
 
         // Fire onDragEnd if it's a JS handler.
@@ -669,19 +669,33 @@ public partial class UiWindow
     }
 
     /// Resolves the grid cell (cellX, cellY) for a drop position in global
-    /// coordinates. Returns (-1, -1) when this window has no grid.
-    internal (int CellX, int CellY) ResolveDropCell(Vector2 globalMouse)
+    /// coordinates. HasCell distinguishes view-level drops from signed track keys.
+    internal (int CellX, int CellY, bool HasCell) ResolveDropCell(Vector2 globalMouse)
     {
         // Convert global → local for this window.
         var local = GetGlobalTransform().AffineInverse() * globalMouse;
 
-        if (TryResolveGroupCell(local) is { } cell) return cell;
+        // Header strips and space beyond the tracks are view-level drops.
+        // Inside the grid, use exactly the same signed-key walk as clicks/hover.
+        if (_trackColumns != null && _trackRows != null)
+        {
+            double width = 0, height = 0;
+            foreach (var track in _trackColumns) width += track.Length;
+            foreach (var track in _trackRows) height += track.Length;
+            if (local.X < _trackOffsetX || local.Y < _trackOffsetY ||
+                local.X >= _trackOffsetX + width || local.Y >= _trackOffsetY + height)
+                return (-1, -1, false);
+            if (TryResolveTrackCell(local) is { } trackCell)
+                return (trackCell.Col, trackCell.Row, true);
+            return (-1, -1, false);
+        }
+        if (TryResolveGroupCell(local) is { } cell) return (cell.Col, cell.Row, true);
         var grid = GetNodeOrNull<UiGrid>("grid")
             ?? GetNodeOrNull<ScrollContainer>("scroll")?.GetNodeOrNull<UiGrid>("grid");
         if (grid == null)
-            return (-1, -1);
+            return (-1, -1, false);
         var (c, r) = grid.CellAt(local);
-        return (c, r);
+        return (c, r, true);
     }
 
     // ─── Ghost management ───────────────────────────────────────────────────
@@ -1020,6 +1034,14 @@ public partial class UiWindow
     }
 
     // ─── Lifecycle ──────────────────────────────────────────────────────────
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        // Reparenting exits and re-enters the tree without reapplying options.
+        if (_dropTarget && !_dropTargetRegistry.Contains(this))
+            _dropTargetRegistry.Add(this);
+    }
 
     public override void _ExitTree()
     {

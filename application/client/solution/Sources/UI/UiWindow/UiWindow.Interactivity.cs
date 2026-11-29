@@ -16,6 +16,8 @@ public partial class UiWindow
 
     public string? HoverEmitAction => _hoverEmitAction;
 
+    (int Key, double Length)[]? _trackColumns, _trackRows;
+    float _trackOffsetX, _trackOffsetY;
     bool _guiInputWired;
     // Legacy onClick: the handler is a JS function kept by the sim context;
     // the node's options carry the "__jsHandler" marker instead of a plan.
@@ -43,7 +45,24 @@ public partial class UiWindow
     /// optional emitAction fires enter/exit.
     void WireInteractivity(UiNodeData node, JsonElement opts)
     {
+        _trackColumns = _trackRows = null;
+        _trackOffsetX = _trackOffsetY = 0;
         if (opts.ValueKind == JsonValueKind.Undefined) return;
+        if (opts.TryGetProperty("resolvedTrackAxes", out var axes))
+        {
+            static (int, double)[] ReadAxis(JsonElement axis)
+            {
+                var tracks = new System.Collections.Generic.List<(int, double)>();
+                foreach (var entry in axis.EnumerateArray())
+                    if (entry.GetArrayLength() == 2 && entry[0].TryGetInt32(out var key))
+                        tracks.Add((key, entry[1].GetDouble()));
+                return tracks.ToArray();
+            }
+            _trackColumns = ReadAxis(axes.GetProperty("columns"));
+            _trackRows = ReadAxis(axes.GetProperty("rows"));
+            if (axes.TryGetProperty("offsetX", out var offsetX)) _trackOffsetX = offsetX.GetSingle();
+            if (axes.TryGetProperty("offsetY", out var offsetY)) _trackOffsetY = offsetY.GetSingle();
+        }
 
         // A container view (entityList / containerView) fills its host window.
         // It must behave like a division for mouse input: pass through so the
@@ -61,6 +80,11 @@ public partial class UiWindow
             _isDivision = true;
             MouseFilter = MouseFilterEnum.Pass;
         }
+
+        // Generated empty track cells are decorative; let clicks bubble to
+        // the view rather than swallowing them as ordinary windows do.
+        if (_nodeId.StartsWith("$$trackViewEmpty:", StringComparison.Ordinal))
+            MouseFilter = MouseFilterEnum.Pass;
 
         if (opts.TryGetProperty("onClick", out var onClick))
         {
@@ -549,12 +573,33 @@ public partial class UiWindow
     /// window with neither resolves to (0, 0).
     (int Col, int Row) ResolveCursorCell(Godot.Vector2 localPos)
     {
+        if (TryResolveTrackCell(localPos) is { } trackCell) return trackCell;
         if (TryResolveGroupCell(localPos) is { } cell) return cell;
         var grid = GetNodeOrNull<UiGrid>("grid")
             ?? GetNodeOrNull<ScrollContainer>("scroll")?.GetNodeOrNull<UiGrid>("grid");
         if (grid == null)
             return (0, 0);
         return grid.CellAt(localPos);
+    }
+
+    // Track axes begin after the leading header strips.
+    // Outside the extent clamp to the first/last key; an empty axis yields 0.
+    (int Col, int Row)? TryResolveTrackCell(Godot.Vector2 local)
+    {
+        if (_trackColumns == null || _trackRows == null) return null;
+        static int At((int Key, double Length)[] tracks, float position)
+        {
+            if (tracks.Length == 0) return 0;
+            if (position < 0) return tracks[0].Key;
+            double end = 0;
+            foreach (var track in tracks)
+            {
+                end += track.Length;
+                if (position < end) return track.Key;
+            }
+            return tracks[^1].Key;
+        }
+        return (At(_trackColumns, local.X - _trackOffsetX), At(_trackRows, local.Y - _trackOffsetY));
     }
 
     // Clicks and drops share the same view extent and group geometry.
@@ -677,7 +722,7 @@ public partial class UiWindow
         // GuiInput's mb.Position is control-local. Apply the same inverse
         // canvas transform to the global canvas cursor before resolving a cell.
         var local = GetGlobalTransform().AffineInverse() * cursor;
-        var cell = TryResolveGroupCell(local);
+        var cell = TryResolveTrackCell(local) ?? TryResolveGroupCell(local);
         var rect = GetGlobalRect();
         if (System.Environment.GetEnvironmentVariable("TESTTICK_TOOLTIP_DEBUG") == "1" && _nodeId == "mcv-map-view")
         {

@@ -469,6 +469,17 @@ public static class RuntimeInterop
     }
 
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
+    private static extern void runtime_ui_track_view_action(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string action,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string args);
+
+    public static void UiTrackViewAction(string action, string args)
+    {
+        runtime_ui_track_view_action(action, args);
+        DeltaPending = true;
+    }
+
+    [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
     private static extern void runtime_ui_js_click(
         [MarshalAs(UnmanagedType.LPStr)] string id, int col, int row);
 
@@ -492,6 +503,7 @@ public static class RuntimeInterop
         int cursorY,
         int cellX,
         int cellY,
+        int hasCell,
         [MarshalAs(UnmanagedType.LPStr)] string dataJson);
 
     /// Routes a drop to a node whose `droppable.onDrop` handler is a JS
@@ -502,12 +514,12 @@ public static class RuntimeInterop
     public static void UiJsDrop(
         string nodeId, string dropType, string entityId, string sourceContainerId,
         bool hasCursor, int cursorX, int cursorY, int cellX, int cellY,
-        string dataJson)
+        string dataJson, bool hasCell)
     {
         runtime_ui_js_drop(
             nodeId, dropType,
             entityId ?? string.Empty, sourceContainerId ?? string.Empty,
-            hasCursor ? 1 : 0, cursorX, cursorY, cellX, cellY,
+            hasCursor ? 1 : 0, cursorX, cursorY, cellX, cellY, hasCell ? 1 : 0,
             dataJson ?? string.Empty);
         DeltaPending = true;
     }

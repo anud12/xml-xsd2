@@ -149,6 +149,38 @@ public partial class UiWindow
     }
     AreaOutlineSpec _areaOutline;
 
+    public void CopyStateTo(Control duplicate)
+    {
+        if (duplicate is not UiWindow window)
+            throw new ArgumentException("Expected a UiWindow duplicate.", nameof(duplicate));
+        window._portalArrow = _portalArrow;
+        window._areaOutline = null;
+        if (_areaOutline != null)
+        {
+            var outline = new AreaOutlineSpec { Origin = _areaOutline.Origin };
+            foreach (var polygon in _areaOutline.Polygons)
+                outline.Polygons.Add(new AreaPoly {
+                    Points = new List<Vector2>(polygon.Points), OutlineColor = polygon.OutlineColor,
+                    BodyColor = polygon.BodyColor, Thickness = polygon.Thickness
+                });
+            window._areaOutline = outline;
+        }
+        window._isProgress = _isProgress;
+        window._progressValue = _progressValue;
+        window._progressVertical = _progressVertical;
+        window._progressFillPaint = _progressFillPaint;
+        window._progressTrackPaint = _progressTrackPaint;
+        window._progressFill = CopyProgressTex(_progressFill);
+        window._progressTrack = CopyProgressTex(_progressTrack);
+        window.QueueRedraw();
+    }
+
+    static ProgressTexState? CopyProgressTex(ProgressTexState? state) => state == null ? null : new ProgressTexState {
+        IsAnimation = state.IsAnimation, AnimName = state.AnimName, DurationTicks = state.DurationTicks,
+        Loop = state.Loop, LastElapsed = state.LastElapsed, CurrentFramePath = state.CurrentFramePath,
+        SourcePath = state.SourcePath, Tex = state.Tex
+    };
+
     public override void _Draw()
     {
         if (_portalArrow is { } a)

@@ -103,6 +103,25 @@ pub extern "C" fn runtime_ui_hover_pinned(pinned: u32, node_id: *const c_char, w
     }
 }
 
+/// Apply a track-header mutation in the same serialized context as UI ticks.
+#[no_mangle]
+pub extern "C" fn runtime_ui_track_view_action(action: *const c_char, args: *const c_char) {
+    let (Some(action), Some(args)) = (cstr_json(action), cstr_json_object_checked(args)) else { return; };
+    let Some(ctx) = crate::js_executor::sim_ctx::ctx() else { return; };
+    let script = format!("globalThis.__uiHost.trackViewMutation({}, {});", action, args);
+    if let Err(e) = crate::js_executor::sim_ctx::sim_with(ctx, |c| c.eval::<(), _>(script)) {
+        runtime_log!("ui: track view action failed: {:?}", e);
+    }
+}
+
+fn cstr_json_object_checked(p: *const c_char) -> Option<String> {
+    if p.is_null() { return None; }
+    let raw = unsafe { CStr::from_ptr(p) }.to_str().ok()?;
+    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    if !value.is_object() { return None; }
+    Some(value.to_string())
+}
+
 /// Route a click on a node whose legacy `onClick` handler is a JS function
 /// (captured by the sim-context pre-wire behind the `"__jsHandler"` marker):
 /// invokes the handler with a click ctx (`emitAction`, `cursor`) and
@@ -258,6 +277,7 @@ pub extern "C" fn runtime_ui_js_drop(
     cursor_y: i32,
     cell_x: i32,
     cell_y: i32,
+    has_cell: i32,
     data_json: *const c_char,
 ) {
     if id.is_null() { return; }
@@ -266,9 +286,10 @@ pub extern "C" fn runtime_ui_js_drop(
     let entity_json = cstr_json(entity_id);
     let container_json = cstr_json(source_container_id);
     let data_json = cstr_json_object(data_json, "{}");
+    let has_cell_js = if has_cell != 0 { "true" } else { "false" };
     let cursor_js = if has_cursor != 0 {
         format!(
-            "getX: function(){{ return {cursor_x}; }}, \
+            "hasCell: {has_cell_js}, getX: function(){{ return {cursor_x}; }}, \
              getY: function(){{ return {cursor_y}; }}, \
              getCellX: function(){{ return {cell_x}; }}, \
              getCellY: function(){{ return {cell_y}; }}"

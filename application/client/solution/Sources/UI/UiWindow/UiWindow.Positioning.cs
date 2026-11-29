@@ -72,6 +72,9 @@ public partial class UiWindow
                 : new Vector2(
                     parentRect.Position.X + parentRect.Size.X * _windowAnchorFrac.X,
                     parentRect.Position.Y + parentRect.Size.Y * _windowAnchorFrac.Y);
+        if (GetParent() is Control content && content.Name == "positioned"
+            && content.GetParent() is ScrollContainer scroll)
+            Position -= scroll.Position;
         if (_userSize != Vector2.Zero)
             Size = _userSize;
         else if (_windowExplicitSize != Vector2.Zero)

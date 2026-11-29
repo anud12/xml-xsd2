@@ -28,6 +28,13 @@ function (root) {
     var groupViewRenders = Object.create(null);
     // Item node ids materialized per container view by the last expansion.
     var groupViewItems = Object.create(null);
+    var trackViewRenders = Object.create(null);
+    var trackViewItems = Object.create(null);
+    var trackViewEmptyCells = Object.create(null);
+    var trackViewEmptyRender = Object.create(null);
+    var trackViewHeaderRenders = Object.create(null);
+    var trackViewHeaderIds = Object.create(null);
+    var trackViewOverlays = Object.create(null);
     // Render lambdas for ui.sectorGrid views, keyed by view name. The render
     // takes a cell/portal descriptor (the grid's "container expression") and
     // returns a single node id; the engine positions + sizes that node from the
@@ -313,6 +320,28 @@ function (root) {
             throw new Error('ui: progress options.progress.' + label + ' lambda .orElse default must be a finite number');
         }
         return ref;
+    }
+
+    // Capture each axis field independently so multiple bindings survive one invocation.
+    function captureTrackAxis(fn) {
+        function map() { return { get: function (key) { return { orElse: function (fallback) { return { key: key, fallback: fallback }; } }; } }; }
+        var result = fn({ number_map: map(), text_map: map() });
+        if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('ui: invalid track axis');
+        var axis = { keys: [], entries: {} };
+        Object.keys(result).forEach(function (key) {
+            if (!/^(0|-?[1-9]\d*)$/.test(key) || !Number.isSafeInteger(Number(key))) throw new Error('ui: invalid track index');
+            var value = result[key], length = typeof value === 'number' ? value : value && value.length;
+            var name = value && typeof value === 'object' ? value.name : null;
+            function binding(v, type) {
+                if (v == null) return null;
+                if (typeof v === type) return { const: v };
+                if (typeof v === 'object' && typeof v.key === 'string' && typeof v.fallback === type) return v;
+                throw new Error('ui: invalid track binding');
+            }
+            axis.keys.push(Number(key));
+            axis.entries[key] = { length: binding(length, 'number'), name: binding(name, 'string') };
+        });
+        return axis;
     }
 
     // A progress min/max is an entity-bound lambda (re-read every tick) or, if
@@ -936,7 +965,102 @@ function (root) {
     /// Undoes the last expansion: drops every materialized container item and
     /// restores each list node's `$$entityList:` marker, so the engine can
     /// re-expand against a fresh entity list on the next tick.
+    function expandTrackViews(entitiesFor, readEntity) {
+        for (var i = 0; i < order.length; i++) {
+            var node = nodes[order[i]];
+            if (!node || !Array.isArray(node.children)) continue;
+            var marker = '$$trackView:' + node.id;
+            var pos = node.children.indexOf(marker);
+            var render = trackViewRenders[node.id];
+            if (pos < 0 || !render) continue;
+            var ids = [];
+            var ctx = { numberValue: function (entity, key, fallback) {
+                var data = typeof readEntity === 'function' ? readEntity(resolveId(entity)) : null;
+                var map = data && data.numberMap;
+                return map && typeof map[key] === 'number' ? map[key] : fallback;
+            }, add: function (entity, position, panel) {
+                if (entity == null || (typeof entity !== 'string' && typeof entity !== 'object')) throw new Error('ui: track entity must be an id or expression');
+                var entityId = resolveId(entity);
+                if (typeof entityId !== 'string' || !entityId.length || entityId === '[object Object]') throw new Error('ui: track entity must have a valid id');
+                var id = node.id + ':item:' + entityId;
+                if (!position || typeof position.x !== 'function' || typeof position.y !== 'function') throw new Error('ui: track position requires x and y');
+                var captured = {};
+                ['x', 'y', 'spanX', 'spanY'].forEach(function (key) {
+                    if (position[key] != null) captured[key] = progressFieldRef(position[key], entityId, key);
+                });
+                var options = { entity: entityId, trackPos: captured, panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel || {})))) };
+                var item = nodes[id];
+                if (item) item.options = Object.assign({}, item.options, options);
+                else item = register({ id: id, kind: 'window', options: options, children: [] });
+                ids.push(id);
+                return nodeHandle(id);
+            } };
+            var returned = render(ctx);
+            var children = (Array.isArray(returned) ? returned : []).map(childRefId).filter(function (id) { return id != null; });
+            var emptyIds = [], emptyRender = trackViewEmptyRender[node.id];
+            var config = node.options.trackView;
+            var headerRenders = trackViewHeaderRenders[node.id] || {};
+            ['columns', 'rows'].forEach(function (axis) {
+                if (!config[axis]) return;
+                var fn = headerRenders[axis], singular = axis === 'columns' ? 'column' : 'row';
+                var edge = axis === 'columns' ? 'top' : 'left';
+                config[axis].keys.forEach(function (key) {
+                    var entry = config[axis].entries[key], name = entry.name, length = entry.length;
+                    var ctx = { name: name ? (name.const != null ? name.const : name.fallback) : String(key),
+                        length: length ? (length.const != null ? length.const : length.fallback) : (config.defaultTrackLength == null ? 40 : config.defaultTrackLength) };
+                    ctx[singular] = key;
+                    var value;
+                    try { value = fn ? fn(ctx) : null; }
+                    catch (e) { throw new Error('ui: trackView override' + (axis === 'columns' ? 'Column' : 'Row') + 'Headers threw: ' + (e && e.message)); }
+                    var header = nodes['$$trackViewHeader:' + node.id + ':' + edge + ':' + key];
+                    header.options.panel.background = value && value.background ? normalizeOptions({ background: value.background }).background : config.headerBackground;
+                    header.options.trackViewHeader.labelOverride = value && value.label != null ? value.label : null;
+                });
+            });
+            if (emptyRender && config.columns && config.rows) {
+                var cols = config.columns.keys.slice().sort(function (a, b) { return a - b; });
+                var rows = config.rows.keys.slice().sort(function (a, b) { return a - b; });
+                var occupied = new Set();
+                ids.forEach(function (id) {
+                    var options = nodes[id].options, p = options.trackPos;
+                    function value(key, fallback) {
+                        var ref = p[key];
+                        return Math.floor(ref ? (ref.key ? ctx.numberValue(options.entity, ref.key, ref.fallback) : ref.fallback) : fallback);
+                    }
+                    var ci = cols.indexOf(value('x', 0)), ri = rows.indexOf(value('y', 0));
+                    if (ci < 0 || ri < 0) return;
+                    var sx = value('spanX', 1), sy = value('spanY', 1);
+                    for (var x = ci; x < Math.min(cols.length, ci + sx); x++)
+                        for (var y = ri; y < Math.min(rows.length, ri + sy); y++) occupied.add(cols[x] + ',' + rows[y]);
+                });
+                cols.forEach(function (col) { rows.forEach(function (row) {
+                    if (occupied.has(col + ',' + row)) return;
+                    var texture = emptyRender({ column: col, row: row });
+                    if (texture == null) return;
+                    var id = '$$trackViewEmpty:' + node.id + ':' + col + ':' + row;
+                    var options = { trackPos: { x: { key: null, fallback: col }, y: { key: null, fallback: row } }, panel: normalizeOptions({ background: texture }) };
+                    if (nodes[id]) nodes[id].options = options;
+                    else register({ id: id, kind: 'window', options: options, children: [] });
+                    emptyIds.push(id);
+                }); });
+            }
+            (trackViewEmptyCells[node.id] || []).forEach(function (id) { if (emptyIds.indexOf(id) < 0) removeSubtree(id); });
+            trackViewEmptyCells[node.id] = emptyIds;
+            children = emptyIds.concat(children, trackViewHeaderIds[node.id] || []); // Background cells draw under items.
+            (trackViewItems[node.id] || []).forEach(function (id) { if (ids.indexOf(id) < 0) removeSubtree(id); });
+            trackViewItems[node.id] = ids;
+            node.children.splice.apply(node.children, [pos, 1].concat(children));
+            i--;
+        }
+    }
+
     function resetEntityViews() {
+        for (var tname in trackViewRenders) {
+            var titems = trackViewItems[tname] || [];
+            // Keep stable items until the next render determines which disappeared.
+            if (nodes[tname] && Array.isArray(nodes[tname].children))
+                nodes[tname].children = ['$$trackView:' + tname];
+        }
         for (var name in entityListRenders) {
             var items = entityListItems[name];
             if (items) {
@@ -1314,6 +1438,57 @@ function (root) {
                 children: [groupViewMarker(name)]
             }));
         },
+        trackView: function (name, args, render) {
+            if (typeof name !== 'string' || !name || !args || typeof args !== 'object')
+                throw new Error('ui: trackView requires a name and options');
+            if (!args.panel || !Number.isFinite(args.panel.width) || args.panel.width <= 0 ||
+                !Number.isFinite(args.panel.height) || args.panel.height <= 0)
+                throw new Error('ui: trackView requires positive panel width and height');
+            if (typeof render !== 'function') throw new Error('ui: trackView requires a render function');
+            if (args.panel.resize !== undefined && typeof args.panel.resize !== 'boolean')
+                throw new Error('ui: trackView panel.resize must be a boolean');
+            var tv = args.trackView || {};
+            // The internal node options retain their existing trackView config shape.
+            var config = { resize: args.panel.resize === true, defaultTrackLength: tv.defaultTrackLength };
+            if (tv.emptyCell != null && typeof tv.emptyCell !== 'function')
+                throw new Error('ui: trackView emptyCell must be a function (ctx:{column,row}) => UiTexture|null');
+            ['columns', 'rows'].forEach(function (axis) {
+                if (tv[axis] != null) {
+                    if (typeof tv[axis] !== 'function') throw new Error('ui: track axis must be a function');
+                    config[axis] = captureTrackAxis(tv[axis]);
+                }
+            });
+            ['overrideColumnHeaders', 'overrideRowHeaders'].forEach(function (key) {
+                if (tv[key] != null && typeof tv[key] !== 'function') throw new Error('ui: trackView ' + key + ' must be a function');
+            });
+            if (tv.columns != null || tv.rows != null) {
+                if (!Number.isFinite(tv.headerLength) || tv.headerLength <= 0) throw new Error('ui: trackView headerLength is required and must be a positive number');
+                var bg = tv.headerBackground;
+                if (!(typeof bg === 'string' && bg.trim()) && !(bg && typeof bg === 'object' && !Array.isArray(bg) && bg.animation))
+                    throw new Error('ui: trackView headerBackground is required and must be a non-empty texture');
+                config.headerLength = tv.headerLength;
+                config.headerBackground = normalizeOptions({ background: bg }).background;
+            }
+            if (tv.defaultTrackLength !== undefined && (!Number.isFinite(tv.defaultTrackLength) || tv.defaultTrackLength <= 0)) throw new Error('ui: invalid defaultTrackLength');
+            var panel = Object.assign({}, args.panel);
+            // A track view is a layout division, not an independently positioned window.
+            ['x', 'y', 'anchor', 'position', 'pinnable', 'anchorChild', 'resize'].forEach(function (key) { delete panel[key]; });
+            var opts = { trackView: config, panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel)))) };
+            var result = parentHandle(register({ id: name, kind: 'division', options: opts, children: ['$$trackView:' + name] }));
+            trackViewRenders[name] = render;
+            trackViewEmptyRender[name] = tv.emptyCell;
+            trackViewHeaderRenders[name] = { columns: tv.overrideColumnHeaders, rows: tv.overrideRowHeaders };
+            var headerIds = trackViewHeaderIds[name] = [];
+            ['columns', 'rows'].forEach(function (axis) {
+                if (!config[axis]) return;
+                config[axis].keys.forEach(function (key) {
+                    var id = '$$trackViewHeader:' + name + ':' + (axis === 'columns' ? 'top' : 'left') + ':' + key;
+                    register({ id: id, kind: 'window', options: { panel: { background: config.headerBackground }, trackViewHeader: { view: name, axis: axis === 'columns' ? 'column' : 'row', index: key, resize: config.resize } }, children: [] });
+                    headerIds.push(id);
+                });
+            });
+            return result;
+        },
         sectorGrid: function (name, args, render) {
             if (typeof name !== 'string' || name.length === 0) {
                 throw new Error('ui: sectorGrid mandatory name missing');
@@ -1475,6 +1650,18 @@ function (root) {
                 children: []
             }));
         },
+        trackViewMutation: function (action, args) {
+            if (!args || typeof args.view !== 'string' || !Number.isSafeInteger(args.index)) return false;
+            var node = nodes[args.view], axis = args.axis === 'column' ? 'columns' : args.axis === 'row' ? 'rows' : null;
+            if (!node || !axis || !node.options.trackView || !node.options.trackView[axis] || !node.options.trackView[axis].entries[String(args.index)]) return false;
+            var field = action === 'rename' || action === 'ui:trackView:rename' ? 'name' : action === 'resize' || action === 'ui:trackView:resize' ? 'length' : null;
+            if (!field || (field === 'name' ? typeof args.name !== 'string' : !Number.isFinite(args.length) || args.length <= 0)) return false;
+            var view = trackViewOverlays[args.view] || (trackViewOverlays[args.view] = {});
+            var entries = view[axis] || (view[axis] = {});
+            var entry = entries[args.index] || (entries[args.index] = {});
+            entry[field] = args[field];
+            return true;
+        },
         // Pin notifications are serialized with hover events and snapshot ticks.
         hoverWindowPinned: function (args) {
             if (!args || typeof args.node !== 'string' || args.window !== args.node + ':hover-window') return;
@@ -1557,7 +1744,21 @@ function (root) {
             // Preparation can remove a derived subtree; iterate a stable list.
             var ids = order.slice();
             for (var i = 0; i < ids.length; i++) {
-                if (nodes[ids[i]]) out.push(JSON.parse(JSON.stringify(prepareHover(nodes[ids[i]]))));
+                if (nodes[ids[i]]) {
+                    var copy = JSON.parse(JSON.stringify(prepareHover(nodes[ids[i]])));
+                    var overlays = trackViewOverlays[copy.id] || {};
+                    ['columns', 'rows'].forEach(function (axis) {
+                        var entries = copy.options && copy.options.trackView && copy.options.trackView[axis] && copy.options.trackView[axis].entries;
+                        if (!entries || !overlays[axis]) return;
+                        Object.keys(overlays[axis]).forEach(function (key) {
+                            if (!entries[key]) return;
+                            var overlay = overlays[axis][key];
+                            if (overlay.name !== undefined) entries[key].nameOverride = overlay.name;
+                            if (overlay.length !== undefined) entries[key].lengthOverride = overlay.length;
+                        });
+                    });
+                    out.push(copy);
+                }
             }
             return out;
         },
@@ -1569,6 +1770,13 @@ function (root) {
             entityListItems = Object.create(null);
             groupViewRenders = Object.create(null);
             groupViewItems = Object.create(null);
+            trackViewRenders = Object.create(null);
+            trackViewEmptyRender = Object.create(null);
+            trackViewHeaderRenders = Object.create(null);
+            trackViewHeaderIds = Object.create(null);
+            trackViewItems = Object.create(null);
+            trackViewEmptyCells = Object.create(null);
+            trackViewOverlays = Object.create(null);
             sectorGridRenders = Object.create(null);
             sectorGridItems = Object.create(null);
             screenCounter = 0;
@@ -1582,6 +1790,8 @@ function (root) {
             order = [];
             entityListItems = Object.create(null);
             groupViewItems = Object.create(null);
+            trackViewItems = Object.create(null);
+            trackViewEmptyCells = Object.create(null);
             sectorGridItems = Object.create(null);
             (arr || []).forEach(function (n) {
                 requireId(n.id, n.kind);
@@ -1594,6 +1804,9 @@ function (root) {
         },
         expandGroupViews: function (entitiesFor) {
             expandGroupViews(entitiesFor);
+        },
+        expandTrackViews: function (entitiesFor, readEntity) {
+            expandTrackViews(entitiesFor, readEntity);
         },
         expandSectorGrids: function () {
             expandSectorGrids();

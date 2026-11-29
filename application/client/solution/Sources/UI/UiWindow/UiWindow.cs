@@ -7,7 +7,7 @@ namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
 /// A single node of the .ui tree. The core holds the shared per-window state
 /// and dispatches node kinds; layout, content, background, positioning, and
 /// interactivity live in sibling partial files.
-public partial class UiWindow : Control
+public partial class UiWindow : Control, IControlDuplicateState
 {
     readonly Dictionary<string, UiWindow> _children = new();
     readonly Dictionary<Control, MouseFilterEnum> _savedMouseFilters = new();
@@ -123,6 +123,8 @@ public partial class UiWindow : Control
 
     /// True when the window declares explicit x/y position options.
     public bool HasWindowXY => _windowHasXY;
+    public string TrackItemPrefix => _nodeId + ":item:";
+    public string TrackEmptyPrefix => "$$trackViewEmpty:" + _nodeId + ":";
 
     public virtual void Apply(UiNodeData node)
     {
@@ -157,6 +159,7 @@ public partial class UiWindow : Control
         else if (!_hoverWindowJs)
             _hoverWindowEnterPending = false;
         WireDragDrop(node, opts);
+        WireTrackHeader(node);
         if (!_guiInputWired && !_hoverWired
             && (node.Kind == UiNodeKind.Text || node.Kind == UiNodeKind.Field || node.Kind == UiNodeKind.Image))
             MouseFilter = MouseFilterEnum.Ignore;

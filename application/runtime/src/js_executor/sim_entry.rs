@@ -169,6 +169,7 @@ if (globalThis.__entityBlueprintFactory) {
     if(H.entityList)u.entityList=H.entityList;
     if(H.groupView)u.groupView=H.groupView;
     if(H.sectorGrid)u.sectorGrid=H.sectorGrid;
+    if(H.trackView)u.trackView=H.trackView;
     if(H.setActor)u.setActor=H.setActor;
     if(H.setFont)u.setFont=H.setFont;
     if(H.dragAndDropChannel)u.dragAndDropChannel=H.dragAndDropChannel;

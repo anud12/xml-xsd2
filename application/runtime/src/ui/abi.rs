@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 use super::UiNode as DomainNode;
 use super::UiDeltaOp as DomainDeltaOp;
 
-pub const UI_ABI_VERSION: u32 = 13;
+pub const UI_ABI_VERSION: u32 = 14;
 /// Sentinel string offset: "no string" (absent value/src/optional option).
 pub const NO_STR: u32 = u32::MAX;
 
@@ -247,6 +247,8 @@ pub struct UiNodeOptions {
     /// of `[[x, y], ...]` in view-local logical units (NO_STR when absent);
     /// the four rgba components and `area_thickness` style the outline/body.
     pub area_points: u32,
+    /// Interned JSON containing resolved signed track keys and lengths.
+    pub resolved_track_axes: u32,
     pub area_r: f32,
     pub area_g: f32,
     pub area_b: f32,
@@ -791,6 +793,7 @@ fn empty_options() -> UiNodeOptions {
         unlinked: 0,
         portal_line: 0,
         area_points: NO_STR,
+        resolved_track_axes: NO_STR,
         area_r: 0.0,
         area_g: 0.0,
         area_b: 0.0,
@@ -1462,6 +1465,9 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     o.anchor_child = opt_str(panel, "anchorChild", slab);
     o.align = opt_str(panel, "align", slab);
     o.title = opt_str(panel, "title", slab);
+    if let Some(axes) = opts.get("resolvedTrackAxes") {
+        o.resolved_track_axes = slab.intern(&axes.to_string());
+    }
     o.pinnable_key = panel.get("pinnable").and_then(Value::as_object).map(|p| opt_str(p, "key", slab)).unwrap_or(NO_STR);
     o.body_color = opt_str(panel, "bodyColor", slab);
     let has_w = opt_num(panel, "width").is_some();
@@ -1627,6 +1633,10 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     }
     if let Some(v) = panel.get("position").filter(|v| v.is_object()) {
         o.position = slab.intern(&v.to_string());
+    } else if let Some(header) = opts.get("trackViewHeader").filter(|v| v.is_object()) {
+        // Synthetic track headers have no panel.position; carry their metadata
+        // through the existing raw-JSON slot without changing the slab ABI.
+        o.position = slab.intern(&serde_json::json!({"$trackViewHeader": header}).to_string());
     }
     // areaOutline: { polygons: [ { points: [[x, y], ...],
     //   color?: [r,g,b,a], bodyColor?: [r,g,b,a], thickness?: number }, ... ] }
@@ -1975,12 +1985,12 @@ mod tests {
         assert_eq!(s.size_background, 48);
         assert_eq!(s.size_paint_spec, 12);
         assert_eq!(s.size_on_hover, 48);
-        assert_eq!(s.size_options, 512);
-        assert_eq!(s.size_node, 560);
+        assert_eq!(s.size_options, 520);
+        assert_eq!(s.size_node, 568);
         assert_eq!(s.size_animation, 24);
         assert_eq!(s.size_snapshot, 40);
         assert_eq!(s.size_delta, 32);
-        assert_eq!(s.size_delta_op, 568);
+        assert_eq!(s.size_delta_op, 576);
         // Pointer offsets land on 8-byte boundaries.
         for off in [
             s.off_node_children,

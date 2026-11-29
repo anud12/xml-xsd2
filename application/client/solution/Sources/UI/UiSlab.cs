@@ -117,6 +117,8 @@ public static class UiSlab
             Add("width", Num(o.Width));
             Add("height", Num(o.Height));
         }
+        if (o.ResolvedTrackAxes != UiAbi.NoStr)
+            Add("resolvedTrackAxes", Str(arena, o.ResolvedTrackAxes));
         AddStr("anchor", o.Anchor);
         AddStr("anchorChild", o.AnchorChild);
         AddStr("align", o.Align);
@@ -215,7 +217,16 @@ public static class UiSlab
         if (o.Droppable != UiAbi.NoStr)
             Add("droppable", Str(arena, o.Droppable));
         if (o.Position != UiAbi.NoStr)
-            Add("position", Str(arena, o.Position));
+        {
+            var position = Str(arena, o.Position);
+            if (position.StartsWith("{\"$trackViewHeader\":", StringComparison.Ordinal))
+            {
+                using var positionJson = System.Text.Json.JsonDocument.Parse(position);
+                Add("trackViewHeader", positionJson.RootElement.GetProperty("$trackViewHeader").GetRawText());
+            }
+            else
+                Add("position", position);
+        }
         if (first) return "{}";
         return "{" + sb + "}";
     }

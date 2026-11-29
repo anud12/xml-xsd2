@@ -45,6 +45,7 @@
     <Content Include="Features\**\*.feature">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Modules\TestTickSource\game_concepts.md" />
     <Content Include="Modules\TestTickSource\index.ts" />
     <Content Include="Modules\TestTickSource\node_modules\.bin\tsc" />
     <Content Include="Modules\TestTickSource\node_modules\.bin\tsc.cmd" />
@@ -367,6 +368,7 @@
     <TypeScriptCompile Include="node_modules\suite\types\ui\index.d.ts" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="Tests\GameScene\Stage_Temp\McvClickRepro\" />
     <Folder Include="Tests\GameScene\Step_1\" />
   </ItemGroup>
   <Target Name="BuildRustRuntime" BeforeTargets="BeforeBuild">

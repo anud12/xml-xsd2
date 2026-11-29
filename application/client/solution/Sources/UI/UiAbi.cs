@@ -12,7 +12,7 @@ namespace NewGameProject.UI;
 /// offset into that arena; `NoStr` means "no string".
 public static class UiAbi
 {
-    public const uint AbiVersion = 13;
+    public const uint AbiVersion = 14;
     public const uint NoStr = uint.MaxValue;
 
     public const uint KindDivision = 0;
@@ -191,6 +191,7 @@ public static class UiAbi
         public byte Unlinked;
         public byte PortalLine;
         public uint AreaPoints;
+        public uint ResolvedTrackAxes;
         public float AreaR;
         public float AreaG;
         public float AreaB;

@@ -1,11 +1,7 @@
 import { getInterestModule } from "./module/interest/interest";
-import { interestUi } from "./module/interest/ui";
 import { getLandModule } from "./module/land/land";
-import { landUi } from "./module/land/ui";
 import { getInventoryModule } from "./module/inventory/inventory";
-import { inventoryUi } from "./module/inventory/ui";
 import { getValueModule } from "./module/value/value";
-import { valueUi } from "./module/value/ui";
 const MAP_CELLS = 10;
 const MAP_WIDTH = 800;
 const MAP_HEIGHT = 600;
@@ -19,13 +15,13 @@ const entry = (hostApi) => {
         id: string.of("game"),
         numberMap: { ...interest.entityNumberMap, ...value.entityNumberMap },
     });
-    interest.initialize();
-    land.initialize();
-    value.initialize();
-    interestUi(hostApi, game);
-    landUi(hostApi);
-    inventoryUi(hostApi);
-    valueUi(hostApi, game);
+    // interest.initialize();
+    // land.initialize();
+    // value.initialize();
+    // interestUi(hostApi, game);
+    // landUi(hostApi);
+    // inventoryUi(hostApi);
+    // valueUi(hostApi, game);
     const mcv = hostApi.runtime.setEntity({
         id: string.of("mcv"),
         numberMap: { movementSpeed: 10, resource: 70, x: 0, y: 0 },
@@ -58,55 +54,50 @@ const entry = (hostApi) => {
         loop: true,
     });
     hostApi.ui.setScreen({ screen: { anchorChild: "center" } }, [
-        hostApi.ui.groupView("mcv-map-view", {
-            group: map,
-            list: "members",
-            emptyCell: { animation: mapCell, fill: { width: "stretch", height: "stretch", keepAspectRatio: false } },
+        hostApi.ui.trackView("mcv-map-view", {
             panel: {
-                width: MAP_WIDTH, height: MAP_HEIGHT,
-                layout: { group: map },
-                onHover: {
-                    window: (ctx) => {
-                        const entity = globalThis.__readEntity("mcv");
-                        if (!entity || !ctx.cell || ctx.cell.x !== entity.numberMap.x || ctx.cell.y !== entity.numberMap.y)
-                            return null;
-                        return ({
-                            options: { panel: {
-                                    width: 190, height: 110, title: "MCV cell", layout: "column",
-                                    pinnable: { key: "P" },
-                                    position: { cursor: { offset: { x: 12, y: 12 } } },
-                                } },
-                            children: [
-                                hostApi.ui.panel("minimap-stats-x-row", { panel: { layout: "row" } }, [
-                                    hostApi.ui.text("minimap-stats-x-label", "Cell X: "),
-                                    hostApi.ui.field("minimap-stats-x", { entity: mcv, map: "number", name: "x", fallback: "0" }),
-                                ]),
-                                hostApi.ui.panel("minimap-stats-y-row", { panel: { layout: "row" } }, [
-                                    hostApi.ui.text("minimap-stats-y-label", "Cell Y: "),
-                                    hostApi.ui.field("minimap-stats-y", { entity: mcv, map: "number", name: "y", fallback: "0" }),
-                                ]),
-                                hostApi.ui.panel("minimap-stats-resource-row", { panel: { layout: "row" } }, [
-                                    hostApi.ui.text("minimap-stats-resource-label", "MCV resource: "),
-                                    hostApi.ui.field("minimap-stats-resource", { entity: mcv, map: "number", name: "resource", fallback: "0" }),
-                                ]),
-                            ],
-                        });
-                    },
-                },
+                width: MAP_WIDTH, height: MAP_HEIGHT, resize: true,
                 onClick: (ctx) => {
                     if (ctx.cursor) {
                         ctx.emitAction(moveMcv, { x: ctx.cursor.getX(), y: ctx.cursor.getY() });
                     }
                 },
             },
-        }, (item) => hostApi.ui.window(item.id + "-map-cell", { panel: {} }, [
-            hostApi.ui.panel(item.id + "-map-marker", {
-                panel: {
-                    width: 32, height: 32,
-                    background: { animation: portrait, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
+            trackView: {
+                emptyCell: () => ({ animation: mapCell, fill: { width: "stretch", height: "stretch", keepAspectRatio: false } }),
+                headerLength: 20, headerBackground: "assets/mcv-portrait.png",
+                columns: () => Object.fromEntries(Array.from({ length: MAP_CELLS }, (_, i) => [i, MAP_WIDTH / MAP_CELLS])),
+                rows: () => Object.fromEntries(Array.from({ length: MAP_CELLS }, (_, i) => [i, MAP_HEIGHT / MAP_CELLS])),
+            },
+        }, (ctx) => [ctx.add(mcv, {
+                x: (entity) => entity.number_map.get("x").orElse(number.of(0)),
+                y: (entity) => entity.number_map.get("y").orElse(number.of(0)),
+            }, {
+                background: { animation: portrait, fill: { width: "fit", height: "fit", keepAspectRatio: true } },
+                onHover: {
+                    window: () => ({
+                        options: { panel: {
+                                width: 190, height: 110, title: "MCV cell", layout: "column",
+                                pinnable: { key: "P" },
+                                position: { cursor: { offset: { x: 12, y: 12 } } },
+                            } },
+                        children: [
+                            hostApi.ui.panel("minimap-stats-x-row", { panel: { layout: "row" } }, [
+                                hostApi.ui.text("minimap-stats-x-label", "Cell X: "),
+                                hostApi.ui.field("minimap-stats-x", { entity: mcv, map: "number", name: "x", fallback: "0" }),
+                            ]),
+                            hostApi.ui.panel("minimap-stats-y-row", { panel: { layout: "row" } }, [
+                                hostApi.ui.text("minimap-stats-y-label", "Cell Y: "),
+                                hostApi.ui.field("minimap-stats-y", { entity: mcv, map: "number", name: "y", fallback: "0" }),
+                            ]),
+                            hostApi.ui.panel("minimap-stats-resource-row", { panel: { layout: "row" } }, [
+                                hostApi.ui.text("minimap-stats-resource-label", "MCV resource: "),
+                                hostApi.ui.field("minimap-stats-resource", { entity: mcv, map: "number", name: "resource", fallback: "0" }),
+                            ]),
+                        ],
+                    }),
                 },
-            }),
-        ])),
+            })]),
     ]);
     hostApi.ui.window("mcv-window", {
         panel: { width: 280, height: 140, title: "MCV", layout: "row" },

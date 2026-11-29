@@ -53,7 +53,7 @@ if (__uih && globalThis.host) {
   // runtime_ui_js_drag_start / _drag_end / _js_drop.
   globalThis.__uiDragHandlers = globalThis.__uiDragHandlers || {};
   globalThis.__uiDropHandlers = globalThis.__uiDropHandlers || {};
-  var __uWin0 = __uih.window, __uDiv0 = __uih.div, __uCV0 = __uih.groupView, __uSG0 = __uih.sectorGrid;
+  var __uWin0 = __uih.window, __uDiv0 = __uih.div, __uCV0 = __uih.groupView, __uSG0 = __uih.sectorGrid, __uTV0 = __uih.trackView;
   // Each feedback state (onDrag / onHover) carries a `text: { value, font }`
   // whose `font` is a setFont handle (it carries the resolved config on
   // `.__font`). Handles stringify to their bare name in the JSON snapshot, so
@@ -209,6 +209,9 @@ if (__uih && globalThis.host) {
   __uih.sectorGrid = function (name, args, render) {
     return __prepBoth(name, args, render, __uSG0);
   };
+  __uih.trackView = function (name, args, render) {
+    return __prepBoth(name, args, render, __uTV0);
+  };
   __u.div = __uih.div;
   __u.text = __uih.text;
   __u.setFont = __uih.setFont;
@@ -223,6 +226,7 @@ if (__uih && globalThis.host) {
   __u.entityList = __uih.entityList;
   __u.groupView = __uih.groupView;
   __u.sectorGrid = __uih.sectorGrid;
+  __u.trackView = __uih.trackView;
   // panel is a plain flow container (a division): only ui.window creates a
   // window and ui.setScreen the screen. A standalone (window-less,
   // screen-less) node is a no-op — it registers but is never added to the
@@ -238,7 +242,7 @@ if (__uih && globalThis.host) {
     };
   };
   globalThis.__uiEntitiesFor = function (group, list) {
-    var data = globalThis.__readEntity(group);
+    var data = group == null ? null : globalThis.__readEntity(group);
     return (data && data.entityListMap && data.entityListMap[list]) || [];
   };
 }

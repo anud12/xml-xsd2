@@ -16,6 +16,8 @@ public partial class UiWindow
     /// this node has none yet.
     public Node FlowContainer()
     {
+        var positioned = GetNodeOrNull<ScrollContainer>("scroll")?.GetNodeOrNull<Control>("positioned");
+        if (positioned != null) return positioned;
         // The flow container is a direct child, or nested inside the overflow
         // scroll wrapper when one axis scrolls (the wrapper hosts the box/grid).
         return (Node)GetNodeOrNull<BoxContainer>("box")
@@ -44,6 +46,16 @@ public partial class UiWindow
     /// scroll wrapper, keeps the value <see cref="ApplyLayout"/> set.
     public void RefreshFlowMinimumSize()
     {
+        var positioned = GetNodeOrNull<ScrollContainer>("scroll")?.GetNodeOrNull<Control>("positioned");
+        if (positioned != null)
+        {
+            var extent = Vector2.Zero;
+            foreach (var node in positioned.GetChildren())
+                if (node is Control child)
+                    extent = new Vector2(Math.Max(extent.X, child.Position.X + child.Size.X),
+                        Math.Max(extent.Y, child.Position.Y + child.Size.Y));
+            positioned.CustomMinimumSize = extent;
+        }
         if (_windowExplicitSize != Vector2.Zero) return;
         CustomMinimumSize = GetNodeOrNull<ScrollContainer>("scroll") != null
             ? Vector2.Zero
@@ -81,8 +93,35 @@ public partial class UiWindow
     {
         var opts = ParseOptions(node);
         _layoutSpec = UiGrid.UiGridLayoutSpec.Parse(opts);
-        EnsureFlowContainer();
-        ApplyOverflow(opts, FlowContainer());
+        bool positionedScroll = opts.ValueKind == JsonValueKind.Object
+            && opts.TryGetProperty("resolvedTrackAxes", out _)
+            && (ParseOverflowAxis(opts, "width") == "scroll" || ParseOverflowAxis(opts, "height") == "scroll");
+        var oldPositioned = GetNodeOrNull<ScrollContainer>("scroll")?.GetNodeOrNull<Control>("positioned");
+        if (!positionedScroll && oldPositioned != null)
+        {
+            foreach (var child in oldPositioned.GetChildren())
+            {
+                oldPositioned.RemoveChild(child);
+                AddChild(child);
+            }
+            oldPositioned.GetParent().RemoveChild(oldPositioned);
+            oldPositioned.QueueFree();
+        }
+        if (!positionedScroll) EnsureFlowContainer();
+        if (!positionedScroll && oldPositioned != null)
+        {
+            // EnsureFlowContainer moves registered children into its box/grid.
+            // Track items and headers are XY-positioned, not flow children.
+            foreach (var kv in _children)
+            {
+                if (!kv.Key.StartsWith(TrackItemPrefix) && !kv.Key.StartsWith(TrackEmptyPrefix) && !kv.Key.StartsWith("$$trackViewHeader:")) continue;
+                var child = kv.Value;
+                if (child.GetParent() == this) continue;
+                child.GetParent()?.RemoveChild(child);
+                AddChild(child);
+            }
+        }
+        ApplyOverflow(opts, positionedScroll ? null : FlowContainer(), positionedScroll);
         // Cache the declared extent so container-view cell resolution
         // (ResolveCursorCell) resolves clicks against the declared view size —
         // frozen for the module's lifetime and matching the runtime's marker
@@ -198,7 +237,7 @@ public partial class UiWindow
     /// scrolling) or "scroll" (a ScrollContainer wraps the flow container for
     /// that axis, so overflowing content is scrollable). Only scroll axes are
     /// wrapped; a node whose overflow is all-"show" has no wrapper.
-    void ApplyOverflow(JsonElement opts, Node flow)
+    void ApplyOverflow(JsonElement opts, Node flow, bool positionedScroll = false)
     {
         var current = GetNodeOrNull<ScrollContainer>("scroll");
         bool scrollH = ParseOverflowAxis(opts, "width") == "scroll";
@@ -209,6 +248,7 @@ public partial class UiWindow
             if (current != null)
             {
                 AttachFlowDirect(flow);
+                RemoveChild(current);
                 current.QueueFree();
             }
             ClearOverlayBar(horizontal: true);
@@ -223,13 +263,70 @@ public partial class UiWindow
             current.SetAnchorsPreset(LayoutPreset.FullRect);
             AddChild(current);
         }
+        if (positionedScroll)
+        {
+            var axes = opts.GetProperty("resolvedTrackAxes");
+            float Inset(string key) => axes.TryGetProperty(key, out var v) ? Math.Max(0, v.GetSingle()) : 0;
+            current.SetAnchorsPreset(LayoutPreset.FullRect);
+            current.OffsetLeft = Inset("offsetX");
+            current.OffsetTop = Inset("offsetY");
+            current.OffsetRight = 0;
+            current.OffsetBottom = 0;
+        }
+        else
+            current.SetAnchorsPreset(LayoutPreset.FullRect, true);
         current.HorizontalScrollMode = scrollH ? ScrollContainer.ScrollMode.Auto : ScrollContainer.ScrollMode.Disabled;
         current.VerticalScrollMode = scrollV ? ScrollContainer.ScrollMode.Auto : ScrollContainer.ScrollMode.Disabled;
         ApplyBarSize(current, scrollH, scrollV, opts);
         // A scroll axis must not stretch the flow content to fill the panel
         // (that would remove any overflow); fit content to its natural size so
         // it overflows and scrolls. A non-scroll axis keeps the stretch-fill.
+        if (positionedScroll)
+        {
+            var content = current.GetNodeOrNull<Control>("positioned");
+            if (content == null)
+            {
+                content = new Control { Name = "positioned", MouseFilter = MouseFilterEnum.Pass };
+                current.AddChild(content);
+            }
+            // Items retain their division-local geometry; PositionWithin subtracts
+            // the viewport origin when placing them in this content node.
+            foreach (var kv in _children)
+            {
+                if (!kv.Key.StartsWith(TrackItemPrefix) && !kv.Key.StartsWith(TrackEmptyPrefix)) continue;
+                var child = kv.Value;
+                if (child.GetParent() == content) continue;
+                child.GetParent()?.RemoveChild(child);
+                content.AddChild(child);
+            }
+            foreach (var name in new[] { "box", "grid" })
+            {
+                var stale = GetNodeOrNull<Node>(name) ?? current.GetNodeOrNull<Node>(name);
+                if (stale == null) continue;
+                foreach (var child in stale.GetChildren())
+                {
+                    stale.RemoveChild(child);
+                    AddChild(child);
+                }
+                stale.GetParent().RemoveChild(stale);
+                stale.QueueFree();
+            }
+            flow = content;
+        }
         AttachFlowInScroll(current, scrollH, scrollV, flow);
+        // Track headers use view-origin coordinates and must not inherit the
+        // ScrollContainer's content translation. Keep them above the viewport.
+        foreach (var kv in _children)
+        {
+            if (!kv.Key.StartsWith("$$trackViewHeader:")) continue;
+            var child = kv.Value;
+            if (child.GetParent() != this)
+            {
+                child.GetParent()?.RemoveChild(child);
+                AddChild(child);
+            }
+            MoveChild(child, GetChildCount() - 1);
+        }
     }
 
     /// Default scrollbar thickness (px): Godot's built-in H/V scrollbar size.
@@ -322,21 +419,29 @@ public partial class UiWindow
     /// drags and the resize cursor.
     void PositionOverlayBar(ScrollBar bar, bool horizontal, float barSize)
     {
+        var scroll = GetNodeOrNull<ScrollContainer>("scroll");
+        bool inset = scroll != null && (scroll.OffsetLeft != 0 || scroll.OffsetTop != 0
+            || scroll.OffsetRight != 0 || scroll.OffsetBottom != 0);
+        float left = inset ? scroll.OffsetLeft : 0f;
+        float top = inset ? scroll.OffsetTop : 0f;
+        float right = inset ? scroll.OffsetRight : 0f;
+        float bottom = inset ? scroll.OffsetBottom : 0f;
+        float margin = inset ? 0f : ResizeHitZone;
         if (horizontal)
         {
             bar.AnchorLeft = 0f; bar.AnchorTop = 1f;
             bar.AnchorRight = 1f; bar.AnchorBottom = 1f;
-            bar.OffsetLeft = 0f; bar.OffsetRight = 0f;
-            bar.OffsetTop = -(barSize + ResizeHitZone);
-            bar.OffsetBottom = -ResizeHitZone;
+            bar.OffsetLeft = left; bar.OffsetRight = right;
+            bar.OffsetTop = bottom - barSize - margin;
+            bar.OffsetBottom = bottom - margin;
         }
         else
         {
             bar.AnchorLeft = 1f; bar.AnchorTop = 0f;
             bar.AnchorRight = 1f; bar.AnchorBottom = 1f;
-            bar.OffsetLeft = -(barSize + ResizeHitZone);
-            bar.OffsetRight = -ResizeHitZone;
-            bar.OffsetTop = 0f; bar.OffsetBottom = 0f;
+            bar.OffsetLeft = right - barSize - margin;
+            bar.OffsetRight = right - margin;
+            bar.OffsetTop = top; bar.OffsetBottom = bottom;
         }
     }
 
@@ -599,6 +704,11 @@ public partial class UiWindow
         // its own minimum to fake filling.
         SizeFlags h = scrollH ? SizeFlags.ShrinkBegin : (SizeFlags.ShrinkBegin | SizeFlags.Fill);
         SizeFlags v = scrollV ? SizeFlags.ShrinkBegin : (SizeFlags.ShrinkBegin | SizeFlags.Fill);
+        if (flow is Control control)
+        {
+            control.SizeFlagsHorizontal = h;
+            control.SizeFlagsVertical = v;
+        }
         if (flow is BoxContainer box)
         {
             box.SizeFlagsHorizontal = h;

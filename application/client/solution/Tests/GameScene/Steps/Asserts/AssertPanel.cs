@@ -793,51 +793,18 @@ public partial class Steps {
         /// </para>
         ///
         /// <para>
-        /// <b>Limitation — custom <c>_Draw</c> state.</b> Godot's
-        /// <c>Duplicate()</c> copies the node tree and <c>[Export]</c>ed
-        /// properties, but it does <b>not</b> copy arbitrary non-exported C#
-        /// instance fields. A <see cref="UiWindow"/> that paints part of itself
-        /// in <c>_Draw</c> from such fields (e.g. <c>_portalArrow</c>,
-        /// <c>_areaOutline</c>, progress, or time-advanced animation frame state
-        /// in <c>UiWindow.Background.cs</c>) will render that part as
-        /// <b>missing</b> in the isolated snapshot, because the
-        /// <c>Apply*</c> methods that populate those fields only run on the
-        /// live instance. Plain content (text, titles, panels,
-        /// <c>bodyColor</c>, texture/animation backgrounds attached as child
-        /// nodes) is fully captured and needs no special handling.
-        /// </para>
-        ///
-        /// <para>
-        /// <b>Extension point — the <c>ISnapshotSource</c> seam (recommended).</b>
-        /// The snapshot is produced through a single swappable factory
-        /// (<c>Func&lt;Node&gt; snapshotFactory = () =&gt; control.Duplicate();</c>),
-        /// so the render/compare/teardown logic never needs to change. To make
-        /// a window type with custom <c>_Draw</c> state capture faithfully, have
-        /// the type own its own snapshotting via a marker interface:
-        /// <code>
-        /// public interface ISnapshotSource { Node CaptureSnapshot(); }
-        /// </code>
-        /// The type implements <c>CaptureSnapshot()</c> to <c>Duplicate()</c>
-        /// itself and then re-populate its non-exported <c>_Draw</c> fields on
-        /// the clone (or re-drive its <c>Apply*</c> option application), keeping
-        /// that knowledge inside the type that owns the fields. This method then
-        /// selects the factory by capability:
-        /// <code>
-        /// Func&lt;Node&gt; snapshotFactory = node is ISnapshotSource s
-        ///     ? () =&gt; s.CaptureSnapshot()
-        ///     : () =&gt; control.Duplicate();
-        /// </code>
-        /// This is preferred over ad-hoc field-copying in test code because a
-        /// new <c>_Draw</c> field added to the type can never silently desync
-        /// from the test helper — the type controls its own snapshot.
+        /// <b>Runtime drawing state.</b> After duplication, opt-in
+        /// <see cref="IControlDuplicateState"/> controls transfer their appearance
+        /// state throughout the tree. This includes UiTextureSurface backgrounds
+        /// and UiWindow custom drawings; other custom controls must opt in too.
         /// </para>
         /// </summary>
         public async Task<AssertPanel> AssertRenderMatches(string relativeImagePath, float tolerance = 0.01f,
             [CallerFilePath] string callerPath = "")
         {
             if (node is not Control control) throw new InvalidOperationException($"Node at {path} is not a Control");
-            Func<Node> snapshotFactory = () => control.Duplicate();
-            var clone = (Control)snapshotFactory();
+            var clone = (Control)control.Duplicate();
+            ControlDuplicateState.CopyTree(control, clone);
             var sub = new SubViewport {
                 Size = (Vector2I)control.Size,
                 TransparentBg = true,

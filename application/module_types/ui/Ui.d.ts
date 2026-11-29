@@ -416,6 +416,42 @@ export type UiGroupViewOptions = UiPanelOptions & {
   }[];
 };
 
+export type UiTrackDefValue = number | { length?: number; name?: string };
+export type UiTrackAxisFunction = (entity: EntityReadOnlyExpression) => Record<number, UiTrackDefValue>;
+export type UiTrackViewPosition = {
+  x: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
+  y: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
+  spanX?: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
+  spanY?: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
+};
+export type UiTrackContextApi = {
+  /** Read the current number value during expansion, or fallback when absent. */
+  numberValue: (entity: string | EntityReadOnlyExpression, key: string, fallback: number) => number;
+  add: (entity: EntityReadOnlyExpression, position: UiTrackViewPosition, panel?: UiPanelOptions["panel"]) => UiNodeExpression;
+};
+/** A division nested under a window; its explicit width and height define the view size. */
+export type UiTrackViewOptions = {
+  panel: Omit<UiPanelOptions["panel"], "x" | "y" | "anchor" | "position" | "pinnable" | "anchorChild" | "resize"> & { width: number; height: number; resize?: boolean; overflow?: UiOverflow };
+  trackView?: {
+    columns?: UiTrackAxisFunction;
+    rows?: UiTrackAxisFunction;
+    defaultTrackLength?: number;
+    /** Per-empty-cell texture, re-evaluated each tick. column/row are signed track keys. Return null to leave the cell blank. */
+    emptyCell?: (ctx: { column: number; row: number }) => UiTexture | null;
+    /** Header cross extent: height on top/bottom, width on left/right; main extent is the track length. */
+    /** Required when an axis is declared. */
+    headerLength: number;
+    /** Default texture; required when an axis is declared. */
+    headerBackground: UiTexture | string;
+    /** Context name and length are static declaration defaults, not entity-bound values.
+     * Labels resolve in order: user nameOverride, override label, track name, index. */
+    overrideColumnHeaders?: (ctx: { column: number; name: string; length: number }) => { label?: string; background?: UiTexture | string } | null;
+    /** Context name and length are static declaration defaults, not entity-bound values.
+     * Labels resolve in order: user nameOverride, override label, track name, index. */
+    overrideRowHeaders?: (ctx: { row: number; name: string; length: number }) => { label?: string; background?: UiTexture | string } | null;
+  };
+};
+
 /**
  * Arguments for ui.sectorGrid: a sized top-down view of a runtime sector grid.
  * The engine materializes one cell window per footprint square (positioned by
@@ -529,6 +565,8 @@ export interface UiEntityListComponent
 /** A sized view of a container (a window): one panel per entity placed on its cell, re-resolved each tick. */
 export interface UiGroupViewComponent
   extends UiParentComponent<UiGroupViewOptions, (item: { id: string; index: number }) => UiChildRef> {}
+export interface UiTrackViewComponent
+  extends UiParentComponent<UiTrackViewOptions, (ctx: UiTrackContextApi) => UiChildRef[], UiParentExpression> {}
 
 /** A top-down view of a sector grid (a window): one cell per footprint square (rendered by `render`) + one engine-drawn headless arrow per portal, all positioned by the engine each tick. */
 export interface UiSectorGridComponent
@@ -615,6 +653,7 @@ export type UiApi = {
   entityList: UiEntityListComponent;
 
   groupView: UiGroupViewComponent;
+  trackView: UiTrackViewComponent;
 
   sectorGrid: UiSectorGridComponent;
 

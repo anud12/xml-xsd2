@@ -166,9 +166,11 @@ export type DropCursor = {
   /** Pixel position within the drop target's local space. */
   getX: () => number;
   getY: () => number;
-  /** Grid cell column (grid targets); -1 otherwise. */
+  /** True when the drop resolved to a grid or trackView cell. */
+  hasCell: boolean;
+  /** Grid column or signed trackView column key; valid only when hasCell is true. */
   getCellX: () => number;
-  /** Grid cell row (grid targets); -1 otherwise. */
+  /** Grid row or signed trackView row key; valid only when hasCell is true. */
   getCellY: () => number;
 };
 

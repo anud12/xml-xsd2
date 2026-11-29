@@ -52,13 +52,13 @@ public class TestClass : Steps {
         var board = scene.Window("board");
         // Avoid an exact cell boundary (the transform uses floating point).
         var point = board.GetGlobalTransform() * new Vector2(260, 150);
-        var (col, row) = board.ResolveDropCell(point);
+        var (col, row, _) = board.ResolveDropCell(point);
         Assertions.AssertThat(col).IsEqual(2);
         Assertions.AssertThat(row).IsEqual(1);
 
         // The panel tracks stay unchanged; a write to the group is enough.
         NewGameProject.Runtime.RuntimeInterop.SetEntityNumberMapValue("grid-1", "sizeX", 6);
-        (col, row) = board.ResolveDropCell(point);
+        (col, row, _) = board.ResolveDropCell(point);
         Assertions.AssertThat(col).IsEqual(5);
         Assertions.AssertThat(row).IsEqual(1);
     }

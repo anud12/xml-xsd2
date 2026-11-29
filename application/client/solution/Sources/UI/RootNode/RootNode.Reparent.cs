@@ -21,7 +21,8 @@ public partial class RootNode
             return;
         }
         bool hasXY = win.HasWindowXY;
-        if (hasXY || anchorChild)
+        if ((hasXY || anchorChild) && !(parent.FlowContainer() is Control content
+            && content.Name == "positioned" && (node.Id.StartsWith(parent.TrackItemPrefix) || node.Id.StartsWith(parent.TrackEmptyPrefix))))
         {
             if (win.GetParent() != parent)
             {

@@ -104,6 +104,7 @@ if (globalThis.__entityBlueprintFactory) {
   if(!u.canvas)u.canvas=noop;
   if(!u.groupView)u.groupView=noop;
   if(!u.sectorGrid)u.sectorGrid=noop;
+  if(!u.trackView)u.trackView=noop;
   if(!u.entityList)u.entityList=noop;
   if(!u.getSpritePNG)u.getSpritePNG=function(p){return p;};
   if(!u.getAnimation)u.getAnimation=function(){return null;};
