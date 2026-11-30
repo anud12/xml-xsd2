@@ -24,6 +24,32 @@ pub fn host_api_script_entity_filter() -> &'static str {
     r#"(function () {
   'use strict';
 
+  var entityReference = Symbol('entityReference');
+  globalThis.__entityReferenceId = function (value) {
+    return value && typeof value === 'object' ? value[entityReference] : undefined;
+  };
+  globalThis.__markEntityReference = function (entity, id) {
+    Object.defineProperty(entity, entityReference, { value: id });
+    entity.isSameEntity = function (other) {
+      return conditionOf(id === globalThis.__entityReferenceId(other), entity);
+    };
+    return entity;
+  };
+  globalThis.__encodeEntityReferences = function (key, value) {
+    var id = globalThis.__entityReferenceId(this[key]);
+    return id === undefined ? value : { __entityRef: id };
+  };
+  globalThis.__decodeEntityReferences = function (value) {
+    if (!value || typeof value !== 'object') return value;
+    if (typeof value.__entityRef === 'string' && Object.keys(value).length === 1) {
+      return globalThis.__entityProxy(value.__entityRef);
+    }
+    if (Array.isArray(value)) return value.map(globalThis.__decodeEntityReferences);
+    return Object.fromEntries(Object.keys(value).map(function (key) {
+      return [key, globalThis.__decodeEntityReferences(value[key])];
+    }));
+  };
+
   function filterLog(msg) {
     try {
       globalThis.__logs = globalThis.__logs || [];
@@ -71,6 +97,8 @@ pub fn host_api_script_entity_filter() -> &'static str {
       }
     };
   }
+
+  globalThis.__conditionOf = conditionOf;
 
   // The absent MaybeExpression.
   var absentMaybe = {
@@ -279,7 +307,7 @@ pub fn host_api_script_entity_filter() -> &'static str {
       return presentMaybe(tm[key], wrapString(tm[key]));
     }
 
-    var entity = {
+    var entity = globalThis.__markEntityReference({
       value: eid,
       toString: function () { return eid; },
       toJSON: function () { return eid; },
@@ -319,7 +347,7 @@ pub fn host_api_script_entity_filter() -> &'static str {
         owners.sort();
         return globalThis.__makeValueList(owners, globalThis.__entityProxy);
       }
-    };
+    }, eid);
     if (!mutable) return entity;
 
     function selfProxy() { return globalThis.__entityProxy(id, true); }

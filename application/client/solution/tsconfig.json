@@ -13,7 +13,8 @@
   "include": [
     "../../module_types/**/*.d.ts",
     "./**/*.js",
-    "Modules/**/*.ts"
+    "Modules/**/*.ts",
+    "Tests/GameScene/Stage_18/SlotTypes/**/*.ts"
   ],
   "exclude": [
     "node_modules",

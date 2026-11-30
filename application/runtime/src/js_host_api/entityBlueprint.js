@@ -347,7 +347,7 @@
         }
       }
     };
-    return proxy;
+    return globalThis.__markEntityReference ? globalThis.__markEntityReference(proxy, id) : proxy;
   }
 
   // Register a concrete instantiation as a new entity and return a read-only

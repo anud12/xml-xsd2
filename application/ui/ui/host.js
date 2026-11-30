@@ -10,6 +10,81 @@ function (root) {
 
     var nodes = Object.create(null);
     var order = [];
+    var stateNames = new Set();
+    var stateSetters = new WeakMap();
+    var stateLeaves = new WeakMap();
+
+    function stateLeafType(value) {
+        if (typeof value === 'string') return 'string';
+        if (typeof value === 'number' && Number.isFinite(value)) return 'number';
+        if (!value || typeof value !== 'object') return null;
+        if (root.__entityReferenceId && root.__entityReferenceId(value) !== undefined) return 'entity';
+        if (typeof value.sum === 'function' && typeof value.value === 'number' && Number.isFinite(value.value)) return 'number';
+        if (typeof value.isContainingExactly === 'function' && typeof value.value === 'string') return 'string';
+        if (typeof value.ifTrue === 'function' && typeof value.value === 'boolean') return 'condition';
+        return null;
+    }
+
+    function stateExpression(value, type) {
+        var leaf = stateLeaves.get(value);
+        if (leaf) return leaf.current;
+        if (typeof value !== 'object' || (type === 'condition' && typeof value.negate !== 'function')) {
+            return root.host[type].of(type === 'condition' ? value.value : value);
+        }
+        return value;
+    }
+
+    function stateRecord(value) {
+        if (!value || typeof value !== 'object') return false;
+        var proto = Object.getPrototypeOf(value);
+        return proto === Object.prototype || proto === null;
+    }
+
+    function declareStateTree(initial, path) {
+        var type = stateLeafType(initial);
+        if (type) {
+            var leaf = { type: type, current: stateExpression(initial, type) };
+            leaf.live = new Proxy(Object.create(null), {
+                get: function (_, key) {
+                    var current = leaf.current;
+                    if (key === 'toJSON') return function () { return leaf.current.value; };
+                    var property = current[key];
+                    return typeof property === 'function' ? property.bind(current) : property;
+                },
+                set: function () { return false; }
+            });
+            stateLeaves.set(leaf.live, leaf);
+            return leaf;
+        }
+        if (!stateRecord(initial) || Object.keys(initial).length === 0) {
+            throw new Error('ui.setSlot: expected a record or concrete expression at ' + path);
+        }
+        var children = Object.create(null);
+        var live = Object.create(null);
+        Object.keys(initial).forEach(function (key) {
+            children[key] = declareStateTree(initial[key], path + '.' + key);
+            live[key] = children[key].live;
+        });
+        return { children: children, live: Object.freeze(live) };
+    }
+
+    function collectStatePatch(tree, patch, path, changes) {
+        if (!stateRecord(patch)) throw new Error('ui.emitSetter: expected a patch at ' + path);
+        Object.keys(patch).forEach(function (key) {
+            var child = tree.children[key];
+            var value = patch[key];
+            var childPath = path + '.' + key;
+            if (!child) throw new Error('ui.emitSetter: unknown state key ' + childPath);
+            if (child.children) {
+                collectStatePatch(child, value, childPath, changes);
+                return;
+            }
+            if (stateLeafType(value) !== child.type) {
+                throw new Error('ui.emitSetter: expected a ' + child.type + ' expression at ' + childPath);
+            }
+            changes.push([child, stateExpression(value, child.type)]);
+        });
+    }
     var hoverWindows = Object.create(null);
     // Render lambdas for ui.entityList lists, keyed by list name. The engine
     // re-invokes these per entity during expansion (see expandEntityLists).
@@ -233,6 +308,9 @@ function (root) {
     // its registry key by reference equality (ui.getAnimation returns the
     // stored object itself).
     function backgroundRef(v) {
+        if (typeof v === 'function') {
+            return { toJSON: function () { return backgroundRef(v()); } };
+        }
         if (typeof v === 'string') return v;
         if (!v || typeof v !== 'object') return v;
         if (typeof v.name === 'string') {
@@ -1529,6 +1607,21 @@ function (root) {
             if (!binding || typeof binding !== 'object') {
                 throw new Error('ui: field binding must be an object with entity, map, name');
             }
+            if ('value' in binding) {
+                var value = binding.value;
+                if (!stateLeafType(value) || binding.entity != null) {
+                    throw new Error('ui.field: value must be a concrete expression and the only source');
+                }
+                var valueNode = {
+                    id: id,
+                    kind: 'field',
+                    value: { toJSON: function () { return String(typeof value === 'object' ? value.value : value); } },
+                    children: []
+                };
+                var valueFont = resolveFontRef(fontRef);
+                if (valueFont) valueNode.font = valueFont;
+                return nodeHandle(register(valueNode));
+            }
             var fieldEntity = resolveId(binding.entity);
             if (typeof fieldEntity !== 'string' || fieldEntity.length === 0) {
                 throw new Error('ui: field binding.entity must be a non-empty entity id');
@@ -1555,6 +1648,33 @@ function (root) {
             var font = resolveFontRef(fontRef);
             if (font) node.font = font;
             return nodeHandle(register(node));
+        },
+        setSlot: function (name, declaration) {
+            requireId(name, 'state');
+            if (stateNames.has(name)) throw new Error('ui.setSlot: duplicate name ' + name);
+            if (!declaration || !stateRecord(declaration.initial) || !stateRecord(declaration.setters)) {
+                throw new Error('ui.setSlot: initial and setters must be records');
+            }
+            var tree = declareStateTree(declaration.initial, name);
+            var setters = Object.create(null);
+            Object.keys(declaration.setters).forEach(function (key) {
+                var reducer = declaration.setters[key];
+                if (typeof reducer !== 'function') throw new Error('ui.setSlot: invalid setter ' + key);
+                var handle = Object.freeze({});
+                setters[key] = handle;
+                stateSetters.set(handle, function (args) {
+                    var changes = [];
+                    collectStatePatch(tree, reducer.apply(undefined, [tree.live].concat(args)), name, changes);
+                    changes.forEach(function (change) { change[0].current = change[1]; });
+                });
+            });
+            stateNames.add(name);
+            return Object.freeze({ state: tree.live, setters: Object.freeze(setters) });
+        },
+        emitSetter: function (handle) {
+            var setter = stateSetters.get(handle);
+            if (!setter) throw new Error('ui.emitSetter: unknown setter');
+            setter(Array.prototype.slice.call(arguments, 1));
         },
         progress: function (id, options) {
             if (!options || typeof options !== 'object') {
@@ -1763,6 +1883,9 @@ function (root) {
             return out;
         },
         clear: function () {
+            stateNames.clear();
+            stateSetters = new WeakMap();
+            stateLeaves = new WeakMap();
             hoverWindows = Object.create(null);
             nodes = Object.create(null);
             order = [];

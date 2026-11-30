@@ -27,6 +27,13 @@ Direct FFI boundary tests that verify the runtime-to-host contract without full 
 | `Ffi/Sector/Transport` | Sector transport (portal traversal) FFI |
 | `Ffi/Ui` | UI host state snapshot via FetchUiState |
 
+## Stage_18 — Slot selection and inspection
+
+| Folder | Scope |
+|--------|-------|
+| Stage_18/SlotSelection | Godot clicks select an entity through a typed UI setter, change its displayed animation, and pass the entity reference and count to an action. |
+| Stage_18/SlotTypes | TypeScript checks that slot leaf types carry through reads, setter patches, and emitSetter payloads. |
+
 ## Stage_0 — Static UI rendering
 
 Baseline panel rendering with no interactivity or data binding.

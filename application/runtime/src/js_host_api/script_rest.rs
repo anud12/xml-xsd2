@@ -94,11 +94,7 @@ fn host_api_script_behavior() -> &'static str {
 fn host_api_script_condition() -> &'static str {
     r#"condition:{
         of:function(v){
-          return{
-            value:v,
-            ifTrue:function(cb){if(v&&typeof cb==='function')cb();},
-            ifFalse:function(cb){if(!v&&typeof cb==='function')cb();}
-          };
+          return globalThis.__conditionOf(v);
         }
       },"#
 }

@@ -17,6 +17,7 @@ var hostApi={
       }
       return null;
     },
+    setSlot: globalThis.__uiHost.setSlot,
     registerPanel:h.registerPanel
   },
   // World/sector namespace. `sectorGrid(id)` declares a named grid; sectors

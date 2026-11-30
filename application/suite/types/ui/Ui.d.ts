@@ -1,3 +1,4 @@
+import { EmitUiSetter, SetUiSlot, UiSlotValue } from "./slot";
 import {NumberReadOnlyExpression} from "../primitives/numberExpression";
 import {EntityReadOnlyExpression} from "../dataExpression/Entity";
 import {AnimationReadOnlyExpression, GetAnimationFunction} from "../dataExpression/animation/AnimationRegistration";
@@ -239,7 +240,7 @@ export type UiPanelOptions = {
      * the child's own anchor. */
     anchorChild?: "top-left" | "top" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom" | "bottom-right";
     align?: AlignOption;
-    background?: UiTexture;
+    background?: UiTexture | (() => UiTexture);
     border?: { texture?: UiTexture; thickness?: number; width?: number; height?: number };
     onHover?: UiHoverOptions;
     onClick?: (ctx: UiClickContext) => void;
@@ -308,6 +309,7 @@ export type UiPanelOptions = {
  */
 export type UiClickContext = {
   emitAction: (action: ActionReadOnlyExpression, args?: Record<string, unknown>) => void;
+  emitSetter: EmitUiSetter;
   cursor?: { getX: () => number; getY: () => number };
 };
 
@@ -322,7 +324,8 @@ export type UiFieldBinding = {
   name: string;
   fallback?: string;
   align?: AlignOption;
-};
+  value?: never;
+} | { value: UiSlotValue; entity?: never };
 
 /**
  * Options for a ui.progress node: a progress bar that paints the
@@ -626,6 +629,8 @@ export type UiLegacyPanelOptions = {
   children?: string[];
 };
 export type UiApi = {
+  /** Declare a named presentation slot and the setters that update it from UI callbacks. */
+  setSlot: SetUiSlot;
   /** Append a message to the client's error message viewer (stacked, auto-fading). */
   appendErrorMessage: (message: string) => void;
   panel: UiPanelComponent;

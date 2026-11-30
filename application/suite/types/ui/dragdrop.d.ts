@@ -1,3 +1,4 @@
+import { EmitUiSetter } from "./slot";
 // ============================================================================
 // Module-facing type contract for UI drag & drop.
 // Lives at: application/module_types/ui/dragdrop.d.ts
@@ -185,6 +186,7 @@ export type UiDropContext<P = DraggablePayload> = {
   cursor?: DropCursor;
   /** Emit an action for this drop. */
   emitAction: (action: ActionReadOnlyExpression, args?: Record<string, unknown>) => void;
+  emitSetter: EmitUiSetter;
   /** The drop-off's own node id. */
   targetId: string;
 };
@@ -201,6 +203,7 @@ export type UiDragContext<P = DraggablePayload> = {
   cursor?: { getX: () => number; getY: () => number };
   /** Emit an action at drag start. */
   emitAction: (action: ActionReadOnlyExpression, args?: Record<string, unknown>) => void;
+  emitSetter: EmitUiSetter;
 };
 
 /**

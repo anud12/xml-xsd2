@@ -3,6 +3,8 @@ import {ListReadOnlyExpression} from "../primitives/ListExpression";
 import {NumberReadOnlyExpression} from "../primitives/numberExpression";
 import {MaybeReadOnlyExpression} from "../primitives/maybeExpression";
 import {Expression} from "../Expression";
+import {EntityFilter} from "../EntityFilter";
+import {ConditionReadOnlyExpression} from "../primitives/conditionExpression";
 
 export type EntityExpressionApi = {
   /** Create an empty entity builder */
@@ -36,9 +38,35 @@ export type EntityExpressionType = {
   // marker for dynamic HostApi typing
 }
 
+/** A named relationship list with entity-specific filtering. */
+export type EntityListReadOnlyExpression = ListReadOnlyExpression<EntityReadOnlyExpression> & {
+  /** Return matching members in declaration order; chainable and empty on no match. */
+  findBy: (filter: EntityFilter) => EntityListReadOnlyExpression;
+  /** True if at least one member matches; false for an absent or empty list. */
+  hasEntity: (filter: EntityFilter) => ConditionReadOnlyExpression<Expression>;
+};
+
 export type EntityReadOnlyExpression = Expression & {
+  /** Compare two references by entity identity. */
+  isSameEntity: (other: EntityReadOnlyExpression) => ConditionReadOnlyExpression<EntityReadOnlyExpression>;
   /** Read a named membership list, in declaration order. */
-  members: (name: string) => ListReadOnlyExpression<EntityReadOnlyExpression>;
+  members: (name: string) => EntityListReadOnlyExpression;
+  /**
+   * Reverse relation: the owner entities that contain THIS entity in a named list
+   * whose key passes `keyTest`, as a read-only entity list of the OWNERS (bare
+   * entities). Scan-based (storage is forward-only) — O(all entities × list sizes)
+   * per candidate; a reverse index may be added later without API change.
+   *
+   * `keyTest` receives the list key as a StringReadOnlyExpression (isContainingExactly,
+   * isContaining, ...) and must yield a condition; it is evaluated per (owner, key).
+   * Owners are deduped by id (an owner qualifying via two different keys appears once)
+   * and ordered by id ascending. A keyTest that throws or yields a malformed condition
+   * is caught and treated as falsy for that key. No qualifying owner yields an empty
+   * list (not an error). Chain .findBy / .hasEntity on the result to test the owners.
+   */
+  parentsInKey: (
+    keyTest: (key: StringReadOnlyExpression) => ConditionReadOnlyExpression<Expression>,
+  ) => EntityListReadOnlyExpression;
   /** The entity's id as a StringReadOnlyExpression (isContainingExactly, isContaining, ...). */
   id: StringReadOnlyExpression;
   /** The entity's number_map accessor (keyed lookups returning MaybeReadOnlyExpressions). */

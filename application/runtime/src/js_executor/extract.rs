@@ -54,6 +54,8 @@ pub fn extract_from_source(source: &str) -> Result<Declarations> {
     let bundled = bundle_imports(source);
     let transformed = transform_source(&bundled);
     install_host_api(&ctx)?;
+    ctx.with(|c| c.eval::<(), _>(include_str!("../../../ui/ui/host.js")))
+        .map_err(|e| anyhow!("UI host eval failed: {}", e))?;
     ctx.with(|c| {
         c.eval::<(), _>(transformed.clone())
     }).map_err(|e| anyhow!("module eval failed: {}", e))?;

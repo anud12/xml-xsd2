@@ -286,6 +286,9 @@ fn resolve_field_values(snapshot: &mut [UiNode]) {
     let entities = crate::state::entity_map().lock().unwrap();
     for node in snapshot.iter_mut() {
         if let UiNode::Field { binding, value, .. } = node {
+            if binding.is_null() {
+                continue;
+            }
             let (entity, map, name, fallback) = (
                 binding.get("entity").and_then(|v| v.as_str()),
                 binding.get("map").and_then(|v| v.as_str()),

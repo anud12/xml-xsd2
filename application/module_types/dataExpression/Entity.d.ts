@@ -47,6 +47,8 @@ export type EntityListReadOnlyExpression = ListReadOnlyExpression<EntityReadOnly
 };
 
 export type EntityReadOnlyExpression = Expression & {
+  /** Compare two references by entity identity. */
+  isSameEntity: (other: EntityReadOnlyExpression) => ConditionReadOnlyExpression<EntityReadOnlyExpression>;
   /** Read a named membership list, in declaration order. */
   members: (name: string) => EntityListReadOnlyExpression;
   /**

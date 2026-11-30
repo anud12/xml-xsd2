@@ -158,7 +158,7 @@ pub fn dispatch_action_in_sim_for(action_name: &str, actor: &str) -> Result<()> 
               entity: {{ create: function(){{ return {{ withTextMap: function(tm){{ return tm; }} }}; }} }},\
               textMap: {{ create: function(){{ return {{ put: function(k,v){{ var o={{}}; o[k]=v; return o; }} }}; }} }},\
                string: {{ of: function(s){{ return s; }} }},\
-               args: globalThis.__actionArgs || {{}},\
+               args: globalThis.__decodeEntityReferences(globalThis.__actionArgs || {{}}),\
                actor: globalThis.__entityProxy({actor_json}),\
                getEntityBy: function(f){{ return globalThis.__evalEntityFilter(f, false); }},\
               moveTo: function(spec){{\
@@ -220,7 +220,7 @@ pub fn dispatch_action_in_sim_for(action_name: &str, actor: &str) -> Result<()> 
           return JSON.stringify({{ plannedMoves: globalThis.__plannedMoves || [],\
             planSteps: globalThis.__planSteps || [],\
             interruptible: !!globalThis.__interruptible,\
-            pendingEffects: globalThis.__pendingEffects || [], denial: denial }});\
+            pendingEffects: globalThis.__pendingEffects || [], denial: denial }}, globalThis.__encodeEntityReferences);\
         }})({name_json})"
     );
     let raw = match sim_ctx::sim_with(ctx, |c| c.eval::<String, _>(script.as_str())) {

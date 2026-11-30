@@ -163,6 +163,7 @@ if (globalThis.__entityBlueprintFactory) {
     if(H.window)u.window=H.window;
     if(H.setScreen)u.setScreen=H.setScreen;
     if(H.field)u.field=H.field;
+    if(H.setSlot)u.setSlot=H.setSlot;
     if(H.image)u.image=H.image;
     if(H.progress)u.progress=H.progress;
     if(H.canvas)u.canvas=H.canvas;

@@ -124,7 +124,7 @@ fn cstr_json_object_checked(p: *const c_char) -> Option<String> {
 
 /// Route a click on a node whose legacy `onClick` handler is a JS function
 /// (captured by the sim-context pre-wire behind the `"__jsHandler"` marker):
-/// invokes the handler with a click ctx (`emitAction`, `cursor`) and
+/// invokes the handler with a click ctx (`emitAction`, `emitSetter`, `cursor`) and
 /// dispatches every action the handler emits.
 #[no_mangle]
 pub extern "C" fn runtime_ui_js_click(id: *const c_char, col: i32, row: i32) {
@@ -138,10 +138,7 @@ pub extern "C" fn runtime_ui_js_click(id: *const c_char, col: i32, row: i32) {
          var h = (globalThis.__uiClickHandlers || {{}})[{id_json}];\
          if (typeof h !== 'function') return '[]';\
          var ctx = {{\
-           emitAction: function(name, args){{\
-             var n = typeof name === 'object' && name !== null ? name.value : name;\
-             globalThis.__uiClickEmissions.push({{ name: n, args: args || {{}} }});\
-           }},\
+           {EMIT_ACTION_JS},\
            cursor: {{ getX: function(){{ return {col}; }}, getY: function(){{ return {row}; }} }}\
          }};\
          h(ctx);\
@@ -225,14 +222,14 @@ fn build_drag_handler_script(id: &str, method: &str, ctx_js: &str) -> String {
     )
 }
 
-/// The `emitAction` JS literal shared by every UI event context. Mirrors the
-/// click handler: normalizes the action reference (handle or string) and
-/// pushes to the emissions collector.
+/// Event context methods shared by click, drag, and drop handlers.
+/// Snapshot arguments as each action is emitted because UI state can change
+/// again before the callback returns and its actions are dispatched.
 const EMIT_ACTION_JS: &str =
     "emitAction: function(name, args){\
      var n = typeof name === 'object' && name !== null ? name.value : name;\
-     globalThis.__uiClickEmissions.push({ name: n, args: args || {} });\
-    }";
+     globalThis.__uiClickEmissions.push({ name: n, args: JSON.parse(JSON.stringify(args || {}, globalThis.__encodeEntityReferences)) });\
+    }, emitSetter: globalThis.__uiHost.emitSetter";
 
 /// Convert a NUL-terminated C string to a JSON-quoted string literal, or
 /// `None` when the pointer is null / not valid UTF-8.
