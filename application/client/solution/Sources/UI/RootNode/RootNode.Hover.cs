@@ -18,6 +18,10 @@ public partial class RootNode
 
     Vector2? _lastHoverMouse;
     bool _hoverDataRecheckPending;
+    // Last camera content window hovered; retained until a different camera window
+    // is hovered or the pointer is over no camera content.
+    public UiWindow? FocusedCameraWindow { get; private set; }
+    readonly HashSet<Key> _cameraPanKeysHeld = new();
 
     void UpdateHoverTracking()
     {
@@ -56,6 +60,14 @@ public partial class RootNode
                 && _windows.TryGetValue(pair.Key[..^HoverWindowSuffix.Length], out var source)
                 && _hoverStates.TryGetValue(source, out var active) && active)
                 held.Add(source);
+        // Camera focus follows actual camera content hover, not arbitrary window chrome.
+        var cameraHover = windows.Where(w => w.CameraActive && w.Visible && w.CameraClip != null
+                && w.CameraClip.GetGlobalTransformWithCanvas().AffineInverse() * mouse is var cp
+                && w.CameraClip.GetRect().HasPoint(cp))
+            .OrderByDescending(Depth).FirstOrDefault();
+        if (cameraHover != null) SetFocusedCameraWindow(cameraHover);
+        else SetFocusedCameraWindow(null);
+
         UiWindow owner = null;
         var bestDepth = -1;
         foreach (var win in hoverable)
@@ -103,6 +115,13 @@ public partial class RootNode
         if (owner != null && !owner.IsQueuedForDeletion() && !held.Contains(owner)
             && (moved || recheck) && _hoverStates.TryGetValue(owner, out var ownerHovered) && ownerHovered)
             owner.NotifyHoverMove();
+    }
+
+    void SetFocusedCameraWindow(UiWindow? window)
+    {
+        if (FocusedCameraWindow == window) return;
+        FocusedCameraWindow = window;
+        _cameraPanKeysHeld.Clear();
     }
 
     static int Depth(Node n)

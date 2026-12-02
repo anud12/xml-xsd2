@@ -227,6 +227,27 @@ public static class UiSlab
             else
                 Add("position", position);
         }
+        if ((o.CameraFlags & 15) != 0 || o.CameraZoomMode != 0 || o.CameraHasLimit != 0)
+        {
+            var camera = new StringBuilder("{");
+            bool cameraFirst = true;
+            void CameraAdd(string key, string value)
+            {
+                if (!cameraFirst) camera.Append(',');
+                camera.Append('"').Append(key).Append("\":").Append(value);
+                cameraFirst = false;
+            }
+            if ((o.CameraFlags & 1) != 0) CameraAdd("pan", "true");
+            if ((o.CameraFlags & 2) != 0) CameraAdd("keyboardPan", "true");
+            if (o.CameraZoomMode == 1) CameraAdd("zoom", "\"pointerAnchor\"");
+            else if (o.CameraZoomMode == 2) CameraAdd("zoom", "\"viewportCenterAnchor\"");
+            if ((o.CameraFlags & 4) != 0) CameraAdd("edgePan", "true");
+            if ((o.CameraFlags & 8) != 0) CameraAdd("rotate", "true");
+            if (o.CameraHasLimit != 0)
+                CameraAdd("limit", "{\"overscroll\":" + (o.CameraLimitMode == 1 ? "\"keepInside\"" : "\"allowOutside\"") + ",\"offset\":" + Num(o.CameraLimitOffset) + "}");
+            camera.Append('}');
+            Add("camera", camera.ToString());
+        }
         if (first) return "{}";
         return "{" + sb + "}";
     }

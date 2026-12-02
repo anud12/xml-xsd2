@@ -107,6 +107,7 @@ public partial class UiWindow
         _isWindow = true;
         var opts = ParseOptions(node);
         ParseWindowGeometry(opts);
+        ApplyCameraOptions(opts);
         // resizable: object { horizontal?, vertical?, keepAspectRatio? } — each
         // axis is opt-in (a window is resizable on an axis only when that axis
         // is set true). Only meaningful for windows (explicitly sized panels).
@@ -125,6 +126,7 @@ public partial class UiWindow
         _layoutSpec = UiGrid.UiGridLayoutSpec.Parse(opts);
         EnsureFlowContainer();
         ApplyOverflow(opts, FlowContainer());
+        EnsureCameraNodes();
         ApplyTitle(opts);
 
         ApplyBackground(opts);

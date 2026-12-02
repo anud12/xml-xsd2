@@ -12,7 +12,7 @@ namespace NewGameProject.UI;
 /// offset into that arena; `NoStr` means "no string".
 public static class UiAbi
 {
-    public const uint AbiVersion = 14;
+    public const uint AbiVersion = 15;
     public const uint NoStr = uint.MaxValue;
 
     public const uint KindDivision = 0;
@@ -224,6 +224,11 @@ public static class UiAbi
         public uint Droppable;
         // panel.position raw JSON; kept in sync with Rust UiNodeOptions.
         public uint Position;
+        public byte CameraFlags;
+        public byte CameraZoomMode;
+        public byte CameraHasLimit;
+        public byte CameraLimitMode;
+        public float CameraLimitOffset;
     }
 
     public const byte OverflowHScroll = 1;

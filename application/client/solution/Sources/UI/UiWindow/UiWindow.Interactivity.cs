@@ -573,6 +573,13 @@ public partial class UiWindow
     /// window with neither resolves to (0, 0).
     (int Col, int Row) ResolveCursorCell(Godot.Vector2 localPos)
     {
+        if (CameraActive)
+        {
+            var screen = GetGlobalTransformWithCanvas() * localPos;
+            var clipLocal = CameraClip!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+            if (!CameraClip.GetRect().HasPoint(clipLocal)) return (0, 0);
+            localPos = ScreenToContent(screen);
+        }
         if (TryResolveTrackCell(localPos) is { } trackCell) return trackCell;
         if (TryResolveGroupCell(localPos) is { } cell) return cell;
         var grid = GetNodeOrNull<UiGrid>("grid")
@@ -721,8 +728,17 @@ public partial class UiWindow
         var cursor = RootNode.SimulatedMouse ?? GetGlobalMousePosition();
         // GuiInput's mb.Position is control-local. Apply the same inverse
         // canvas transform to the global canvas cursor before resolving a cell.
-        var local = GetGlobalTransform().AffineInverse() * cursor;
-        var cell = TryResolveTrackCell(local) ?? TryResolveGroupCell(local);
+        var local = GetGlobalTransformWithCanvas().AffineInverse() * cursor;
+        Godot.Vector2 contentLocal;
+        bool inCameraClip = true;
+        if (CameraActive && CameraClip != null)
+        {
+            var clipLocal = CameraClip.GetGlobalTransformWithCanvas().AffineInverse() * cursor;
+            inCameraClip = CameraClip.GetRect().HasPoint(clipLocal);
+            contentLocal = ScreenToContent(cursor);
+        }
+        else contentLocal = local;
+        var cell = inCameraClip ? TryResolveTrackCell(contentLocal) ?? TryResolveGroupCell(contentLocal) : null;
         var rect = GetGlobalRect();
         if (System.Environment.GetEnvironmentVariable("TESTTICK_TOOLTIP_DEBUG") == "1" && _nodeId == "mcv-map-view")
         {

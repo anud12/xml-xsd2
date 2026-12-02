@@ -54,7 +54,7 @@ public partial class RootNode
                 label.SetAnchorsPreset(LayoutPreset.FullRect);
                 ApplyLabelAlignment(label, ParseOptions(node), ParseOptions(childNode));
                 label.Text = childNode.Value;
-                win.AddChild(label);
+                ((Node?)win.CameraContent ?? win).AddChild(label);
                 if (childNode.Font != null)
                     win.ApplyFont(label, childNode.Font);
                 _flattenedFontSig[childNode.Id] = FontKey(childNode);

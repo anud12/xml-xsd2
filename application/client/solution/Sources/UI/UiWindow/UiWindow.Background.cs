@@ -493,6 +493,7 @@ public partial class UiWindow
             AdvanceAnimationFrame(false);
         AdvanceScrollbarAnims();
         SyncOverlayScrollbars();
+        CameraGestureFrameUpdate(delta);
         if (_isProgress)
         {
             AdvanceProgressTex(_progressFill, false);

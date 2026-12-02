@@ -167,7 +167,7 @@ public partial class UiWindow : Control, IControlDuplicateState
 
     public void SetChildren(List<string> childIds)
     {
-        var flow = FlowContainer();
+        var flow = CameraContentTarget(positioned: false);
         if (flow == null) return;
 
         var wanted = new List<string>(childIds);

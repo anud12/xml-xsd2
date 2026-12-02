@@ -83,6 +83,20 @@ public class UiSlabSmokeTests : Steps
     }
 
     [TestCase]
+    public void Given_module_archive_the_slab_should_reconstruct_window_camera_json()
+    {
+        CleanupArchive();
+        AddFileToArchive("module/camera-index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
+            .EnsureDllAccessible().ProcessArchive();
+        var nodes = UiStateReader.GetNodes();
+        var window = nodes.First(n => n.GetProperty("id").GetString() == "slab-camera");
+        var camera = window.GetProperty("options").GetProperty("camera");
+        Assertions.AssertThat(camera.GetProperty("pan").GetBoolean()).IsTrue();
+        Assertions.AssertThat(camera.GetProperty("zoom").GetString()).IsEqual("pointerAnchor");
+        Assertions.AssertThat(camera.GetProperty("limit").GetProperty("offset").GetDouble()).IsEqual(0.0);
+    }
+
+    [TestCase]
     public void Given_module_archive_the_slab_delta_should_carry_add_ops()
     {
         CleanupArchive();

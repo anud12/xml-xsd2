@@ -97,10 +97,19 @@ public class TestClass : Steps {
     }
 
     // Locates the TypeScript compiler entrypoint (lib/tsc.js). npx normally
-    // resolves it, but the Godot host has no PATH, so probe the npm global
-    // root, the node install dir, and common local caches.
+    // resolves it, but the Godot host has no PATH, so probe local node_modules
+    // caches (walked up from the working dir), the npm global root, and the
+    // node install dir. When several copies exist (e.g. a stale one bundled
+    // inside ts-node), the newest compiler wins: the committed type
+    // declarations require TS 5.4+ (NoInfer).
     private static string ResolveTsc() {
         var candidates = new List<string>();
+        var local = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (local != null)
+        {
+            candidates.Add(Path.Combine(local.FullName, "node_modules"));
+            local = local.Parent;
+        }
         var home = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
         var npmGlobal = OperatingSystem.IsWindows()
             ? Path.Combine(home, "AppData", "Roaming", "npm", "node_modules")
@@ -110,16 +119,44 @@ public class TestClass : Steps {
         var nodeDir = Path.GetDirectoryName(ResolveNode());
         if (!string.IsNullOrEmpty(nodeDir)) candidates.Add(Path.Combine(nodeDir, "node_modules"));
 
+        string best = null; int bestVersion = -1;
         foreach (var searchDir in candidates.Distinct())
         {
             if (!Directory.Exists(searchDir)) continue;
-            var match = Directory
+            var matches = Directory
                 .GetFiles(searchDir, "tsc.js", SearchOption.AllDirectories)
-                .FirstOrDefault(f => f.Contains(Path.Combine("typescript", "lib")));
-            if (match != null) return match;
+                .Where(f => f.Contains(Path.Combine("typescript", "lib")))
+                .ToList();
+            foreach (var match in matches)
+            {
+                var version = ReadTypescriptVersion(match);
+                if (version > bestVersion) { bestVersion = version; best = match; }
+            }
         }
-        return null;
+        return best;
     }
+
+    /// Encodes major.minor.patch of the typescript package next to tsc.js as
+    /// one comparable integer (0 when it cannot be read).
+    private static int ReadTypescriptVersion(string tscJs) {
+        try
+        {
+            // tsc.js lives at <typescript>/lib/tsc.js; the package.json is two
+            // levels up.
+            var pkg = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(tscJs), "..", "..", "package.json"));
+            if (!File.Exists(pkg)) return 0;
+            var m = System.Text.RegularExpressions.Regex.Match(
+                File.ReadAllText(pkg), RegexVersion);
+            if (!m.Success) return 0;
+            return int.Parse(m.Groups[1].Value) * 1_000_000
+                 + int.Parse(m.Groups[2].Value) * 1_000
+                 + int.Parse(m.Groups[3].Value);
+        }
+        catch { return 0; }
+    }
+
+    // Matches "version": "major.minor.patch" in a typescript package.json.
+    private const string RegexVersion = @"""version""\s*:\s*""(\d+)\.(\d+)\.(\d+)""";
 
     private static bool RunTsc(string nodeExe, string tscJs, string workingDir, string project) {
         var psi = new ProcessStartInfo(nodeExe) {

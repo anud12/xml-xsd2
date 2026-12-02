@@ -673,7 +673,12 @@ public partial class UiWindow
     internal (int CellX, int CellY, bool HasCell) ResolveDropCell(Vector2 globalMouse)
     {
         // Convert global → local for this window.
-        var local = GetGlobalTransform().AffineInverse() * globalMouse;
+        var local = CameraActive ? ScreenToContent(globalMouse) : GetGlobalTransformWithCanvas().AffineInverse() * globalMouse;
+        if (CameraActive)
+        {
+            var clipLocal = CameraClip!.GetGlobalTransformWithCanvas().AffineInverse() * globalMouse;
+            if (!CameraClip.GetRect().HasPoint(clipLocal)) return (-1, -1, false);
+        }
 
         // Header strips and space beyond the tracks are view-level drops.
         // Inside the grid, use exactly the same signed-key walk as clicks/hover.
@@ -1045,6 +1050,7 @@ public partial class UiWindow
 
     public override void _ExitTree()
     {
+        EndCameraGesture();
         base._ExitTree();
         // Deregister from the drop-target registry.
         if (_dropTarget && _dropTargetRegistry.Remove(this))

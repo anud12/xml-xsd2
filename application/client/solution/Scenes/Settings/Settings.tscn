@@ -18,9 +18,9 @@ anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
 offset_left = 200.0
-offset_top = -200.0
+offset_top = -330.0
 offset_right = -200.0
-offset_bottom = 200.0
+offset_bottom = 330.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
@@ -56,6 +56,136 @@ text = "Borderless:"
 [node name="BorderlessOption" type="CheckButton" parent="Content/BorderlessRow"]
 layout_mode = 2
 text = "Borderless Fullscreen"
+
+[node name="CameraTitle" type="Label" parent="Content"]
+layout_mode = 2
+text = "Camera"
+
+[node name="CameraModeRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraModeLabel" type="Label" parent="Content/CameraModeRow"]
+layout_mode = 2
+text = "Pan mode:"
+
+[node name="CameraModeOption" type="OptionButton" parent="Content/CameraModeRow"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+
+[node name="CameraKeysRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraKeysLabel" type="Label" parent="Content/CameraKeysRow"]
+layout_mode = 2
+text = "Pan keys (up/down/left/right):"
+
+[node name="CameraPanKeyUp" type="LineEdit" parent="Content/CameraKeysRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+placeholder_text = "Up"
+
+[node name="CameraPanKeyDown" type="LineEdit" parent="Content/CameraKeysRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+placeholder_text = "Down"
+
+[node name="CameraPanKeyLeft" type="LineEdit" parent="Content/CameraKeysRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+placeholder_text = "Left"
+
+[node name="CameraPanKeyRight" type="LineEdit" parent="Content/CameraKeysRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+placeholder_text = "Right"
+
+[node name="CameraKeyHint" type="Label" parent="Content"]
+layout_mode = 2
+text = "(Godot key names, e.g. Up, W, Space, F1)"
+
+[node name="CameraPanSpeedRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraPanSpeedLabel" type="Label" parent="Content/CameraPanSpeedRow"]
+layout_mode = 2
+text = "Pan speed (px/s):"
+
+[node name="CameraPanSpeed" type="SpinBox" parent="Content/CameraPanSpeedRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+min_value = 0.0
+max_value = 4000.0
+step = 10.0
+
+[node name="CameraEdgePanRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraEdgePanLabel" type="Label" parent="Content/CameraEdgePanRow"]
+layout_mode = 2
+text = "Edge panning:"
+
+[node name="CameraEdgePanOption" type="CheckButton" parent="Content/CameraEdgePanRow"]
+layout_mode = 2
+text = "Enabled"
+
+[node name="CameraEdgePanSpeedRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraEdgePanSpeedLabel" type="Label" parent="Content/CameraEdgePanSpeedRow"]
+layout_mode = 2
+text = "Edge pan speed (px/s):"
+
+[node name="CameraEdgePanSpeed" type="SpinBox" parent="Content/CameraEdgePanSpeedRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+min_value = 0.0
+max_value = 4000.0
+step = 10.0
+
+[node name="CameraZoomSensitivityRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraZoomSensitivityLabel" type="Label" parent="Content/CameraZoomSensitivityRow"]
+layout_mode = 2
+text = "Zoom sensitivity:"
+
+[node name="CameraZoomSensitivity" type="SpinBox" parent="Content/CameraZoomSensitivityRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+min_value = 0.0
+max_value = 2.0
+step = 0.01
+value = 0.33
+
+[node name="CameraPanBindingRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraPanBindingLabel" type="Label" parent="Content/CameraPanBindingRow"]
+layout_mode = 2
+text = "Pan button:"
+
+[node name="CameraPanBindingOption" type="OptionButton" parent="Content/CameraPanBindingRow"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+
+[node name="CameraRotateRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CameraRotateLabel" type="Label" parent="Content/CameraRotateRow"]
+layout_mode = 2
+text = "Rotate button:"
+
+[node name="CameraRotateOption" type="OptionButton" parent="Content/CameraRotateRow"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
 
 [node name="ApplyButton" type="Button" parent="Content"]
 custom_minimum_size = Vector2(0, 48)

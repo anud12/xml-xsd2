@@ -76,11 +76,13 @@ const entry = (hostApi) => {
                 background: { animation: portrait, fill: { width: "fit", height: "fit", keepAspectRatio: true } },
                 onHover: {
                     window: () => ({
-                        options: { panel: {
+                        options: {
+                            panel: {
                                 width: 190, height: 110, title: "MCV cell", layout: "column",
                                 pinnable: { key: "P" },
                                 position: { cursor: { offset: { x: 12, y: 12 } } },
-                            } },
+                            }
+                        },
                         children: [
                             hostApi.ui.panel("minimap-stats-x-row", { panel: { layout: "row" } }, [
                                 hostApi.ui.text("minimap-stats-x-label", "Cell X: "),
@@ -101,6 +103,16 @@ const entry = (hostApi) => {
     ]);
     hostApi.ui.window("mcv-window", {
         panel: { width: 280, height: 140, title: "MCV", layout: "row" },
+        camera: {
+            edgePan: true,
+            pan: true,
+            keyboardPan: true,
+            zoom: "viewportCenterAnchor",
+            limit: {
+                offset: 20,
+                overscroll: "keepInside"
+            }
+        }
     }, [
         hostApi.ui.panel("mcv-portrait", {
             panel: {

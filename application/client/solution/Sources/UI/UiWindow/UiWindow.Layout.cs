@@ -19,13 +19,17 @@ public partial class UiWindow
         var positioned = GetNodeOrNull<ScrollContainer>("scroll")?.GetNodeOrNull<Control>("positioned");
         if (positioned != null) return positioned;
         // The flow container is a direct child, or nested inside the overflow
-        // scroll wrapper when one axis scrolls (the wrapper hosts the box/grid).
+        // scroll wrapper when one axis scrolls (the wrapper hosts the box/grid),
+        // or nested inside the camera transform layer when the window has an
+        // active camera (EnsureCameraNodes reparents the box/grid under it).
         return (Node)GetNodeOrNull<BoxContainer>("box")
             ?? (Node)GetNodeOrNull<UiGrid>("grid")
             ?? (Node)(GetNodeOrNull<ScrollContainer>("scroll")?
                 .GetNodeOrNull<BoxContainer>("box"))
             ?? (Node)(GetNodeOrNull<ScrollContainer>("scroll")?
-                .GetNodeOrNull<UiGrid>("grid"));
+                .GetNodeOrNull<UiGrid>("grid"))
+            ?? (Node)(_camera?.GetNodeOrNull<BoxContainer>("box"))
+            ?? (Node)(_camera?.GetNodeOrNull<UiGrid>("grid"));
     }
 
     /// The flow content's combined minimum size (zero when there is no flow
@@ -55,6 +59,7 @@ public partial class UiWindow
                     extent = new Vector2(Math.Max(extent.X, child.Position.X + child.Size.X),
                         Math.Max(extent.Y, child.Position.Y + child.Size.Y));
             positioned.CustomMinimumSize = extent;
+            if (CameraActive) { EnsureCameraNodes(); ReapplyCameraLimits(); }
         }
         if (_windowExplicitSize != Vector2.Zero) return;
         CustomMinimumSize = GetNodeOrNull<ScrollContainer>("scroll") != null
@@ -314,6 +319,7 @@ public partial class UiWindow
             flow = content;
         }
         AttachFlowInScroll(current, scrollH, scrollV, flow);
+        if (CameraActive) EnsureCameraNodes();
         // Track headers use view-origin coordinates and must not inherit the
         // ScrollContainer's content translation. Keep them above the viewport.
         foreach (var kv in _children)

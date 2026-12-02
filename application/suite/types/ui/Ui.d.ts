@@ -203,7 +203,7 @@ export type UiNodeReference = { readonly id: string };
 // cell is resolved by the same group-grid resolver as clicks, or null for non-group nodes.
 export type UiHoverContext = { window: WindowReference; node: UiNodeReference; cursor: { x: number; y: number }; rect: { x: number; y: number; width: number; height: number }; cell: { x: number; y: number } | null };
 /** A window's usual options and child references, without a caller-supplied id. */
-export type WindowDeclaration = { options?: UiPanelOptions; children?: UiChildren };
+export type WindowDeclaration = { options?: UiWindowOptions; children?: UiChildren };
 export type UiHoverOptions = {
   texture?: UiTexture;
   background?: UiTexture;
@@ -222,6 +222,28 @@ export type UiHoverOptions = {
  * `panel.*`). A `panel.overflow`, when present, requires `width`, `height`,
  * and `barSize`.
  */
+export type UiWindowOptions = UiPanelOptions & {
+  /** Per-window camera behaviors. Each behavior is opt-in and combines independently. */
+  camera?: {
+    /** Enable drag panning (mode chosen by client options: grab map or steer camera). */
+    pan?: boolean;
+    /** Pan this window with the player's directional bindings while it owns keyboard focus. */
+    keyboardPan?: boolean;
+    /** Wheel zoom anchor; omit to leave zoom disabled. */
+    zoom?: "pointerAnchor" | "viewportCenterAnchor";
+    /** Edge panning at the window's own edges: while the pointer is inside the window near one of its edges, the content pans away from it (also requires the player's edge-pan toggle). */
+    edgePan?: boolean;
+    /** In-plane rotation bound through player options. */
+    rotate?: boolean;
+    /** View constraint. Omit to leave the view unconstrained. */
+    limit?: {
+      overscroll: "allowOutside" | "keepInside";
+      /** Finite, non-negative viewport-logical pixels (constant across zoom levels). */
+      offset: number;
+    };
+  };
+};
+
 export type UiPanelOptions = {
   panel: {
     /** Key used to pin or unpin a transient window (Godot key name, e.g. "P" or "F1"). */
@@ -548,8 +570,8 @@ export interface UiPanelComponent extends UiParentComponent<UiPanelOptions, UiCh
 }
 
 /** The only factory that creates a window — the only top-level surface (positioned by x/y/anchor, explicitly sized or sized to content). */
-export interface UiWindowComponent extends UiParentComponent<UiPanelOptions, UiChildren, UiParentExpression> {
-  (id: string, options?: UiPanelOptions, children?: UiChildren): UiParentExpression;
+export interface UiWindowComponent extends UiParentComponent<UiWindowOptions, UiChildren, UiParentExpression> {
+  (id: string, options?: UiWindowOptions, children?: UiChildren): UiParentExpression;
 }
 
 /**

@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 use super::UiNode as DomainNode;
 use super::UiDeltaOp as DomainDeltaOp;
 
-pub const UI_ABI_VERSION: u32 = 14;
+pub const UI_ABI_VERSION: u32 = 15;
 /// Sentinel string offset: "no string" (absent value/src/optional option).
 pub const NO_STR: u32 = u32::MAX;
 
@@ -314,6 +314,23 @@ pub struct UiNodeOptions {
     pub droppable: u32,
     /// Raw panel.position configuration, interpreted by the client.
     pub position: u32,
+    /// Window camera behavior flags: bit 0 (1) = pan, bit 1 (2) = keyboardPan,
+    /// bit 2 (4) = edgePan, bit 3 (8) = rotate. Zoom is encoded in
+    /// `camera_zoom_mode`; a camera is active when any flag is set, or
+    /// `camera_zoom_mode != 0`, or `camera_has_limit != 0`.
+    pub camera_flags: u8,
+    /// Camera wheel-zoom anchor: 0 = disabled, 1 = pointerAnchor,
+    /// 2 = viewportCenterAnchor.
+    pub camera_zoom_mode: u8,
+    /// 1 when the declaration includes `camera.limit`; distinguishes an omitted
+    /// limit from an enabled limit with offset 0.
+    pub camera_has_limit: u8,
+    /// Camera limit overscroll mode: 0 = allowOutside, 1 = keepInside. Only
+    /// meaningful when `camera_has_limit != 0`.
+    pub camera_limit_mode: u8,
+    /// Camera limit offset in viewport-logical pixels (finite, non-negative).
+    /// Only meaningful when `camera_has_limit != 0`.
+    pub camera_limit_offset: f32,
 }
 
 /// `UiNodeOptions::overflow` flags (per-axis overflow handling).
@@ -860,6 +877,11 @@ fn empty_options() -> UiNodeOptions {
         draggable: NO_STR,
         droppable: NO_STR,
         position: NO_STR,
+        camera_flags: 0,
+        camera_zoom_mode: 0,
+        camera_has_limit: 0,
+        camera_limit_mode: 0,
+        camera_limit_offset: 0.0,
     }
 }
 
@@ -1442,11 +1464,49 @@ fn node_to_abi(node: &DomainNode, slab: &mut Slab, r: &NodeRegions) -> UiNode {
     }
 }
 
+fn parse_camera(opts: &Map<String, Value>, o: &mut UiNodeOptions) {
+    let Some(camera) = opts.get("camera").and_then(Value::as_object) else {
+        return;
+    };
+    for (key, bit) in [("pan", 1), ("keyboardPan", 2), ("edgePan", 4), ("rotate", 8)] {
+        if camera.get(key).and_then(Value::as_bool) == Some(true) {
+            o.camera_flags |= bit;
+        }
+    }
+    match camera.get("zoom") {
+        None => {}
+        Some(Value::String(mode)) if mode == "pointerAnchor" => o.camera_zoom_mode = 1,
+        Some(Value::String(mode)) if mode == "viewportCenterAnchor" => o.camera_zoom_mode = 2,
+        Some(_) => eprintln!("ui: invalid camera.zoom value; zoom disabled"),
+    }
+    if let Some(limit) = camera.get("limit").and_then(Value::as_object) {
+        let Some(offset) = limit.get("offset").and_then(Value::as_f64) else {
+            if limit.contains_key("offset") {
+                eprintln!("ui: invalid camera.limit.offset; limit omitted");
+            }
+            return;
+        };
+        if !offset.is_finite() || offset < 0.0 || !(offset as f32).is_finite() {
+            eprintln!("ui: invalid camera.limit.offset; limit omitted");
+            return;
+        }
+        o.camera_has_limit = 1;
+        o.camera_limit_offset = offset as f32;
+        match limit.get("overscroll").and_then(Value::as_str) {
+            Some("keepInside") => o.camera_limit_mode = 1,
+            Some("allowOutside") | None => o.camera_limit_mode = 0,
+            Some(_) => eprintln!("ui: invalid camera.limit.overscroll; using allowOutside"),
+        }
+    }
+}
+
 fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptions {
     let mut o = empty_options();
     let Some(opts) = opts.as_object() else {
         return o;
     };
+    // Camera configuration is top-level and independent from panel/screen.
+    parse_camera(opts, &mut o);
     // Panel config is nested under `panel` (the canonical node-options shape);
     // screen nodes nest theirs under `screen` instead. Progress presentation
     // and sector metadata stay top-level on `opts`.
@@ -1969,6 +2029,61 @@ mod tests {
         }
     }
 
+    fn camera_abi(json: &str) -> UiNodeOptions {
+        let value: Value = serde_json::from_str(json).unwrap();
+        let mut slab = Slab::measuring(0);
+        let regions = NodeRegions {
+            children: ptr::null_mut(), col_tracks: ptr::null_mut(), row_tracks: ptr::null_mut(),
+            layers: ptr::null_mut(), steps: ptr::null_mut(), arg_bases: Vec::new(),
+        };
+        options_to_abi(&value, &mut slab, &regions)
+    }
+
+    #[test]
+    fn camera_parses_combined_flags_zoom_and_limit() {
+        let o = camera_abi(r#"{"panel":{},"camera":{"pan":true,"keyboardPan":true,"edgePan":true,"rotate":true,"zoom":"pointerAnchor","limit":{"overscroll":"keepInside","offset":12.5}}}"#);
+        assert_eq!(o.camera_flags, 15);
+        assert_eq!(o.camera_zoom_mode, 1);
+        assert_eq!(o.camera_has_limit, 1);
+        assert_eq!(o.camera_limit_mode, 1);
+        assert_eq!(o.camera_limit_offset, 12.5);
+    }
+
+    #[test]
+    fn camera_parses_individual_flags_and_both_zoom_modes() {
+        for (flag, bit) in [("pan", 1), ("keyboardPan", 2), ("edgePan", 4), ("rotate", 8)] {
+            let json = format!(r#"{{"camera":{{"{flag}":true}}}}"#);
+            assert_eq!(camera_abi(&json).camera_flags, bit);
+        }
+        assert_eq!(camera_abi(r#"{"camera":{"zoom":"pointerAnchor"}}"#).camera_zoom_mode, 1);
+        assert_eq!(camera_abi(r#"{"camera":{"zoom":"viewportCenterAnchor"}}"#).camera_zoom_mode, 2);
+    }
+
+    #[test]
+    fn camera_rejects_invalid_values_and_distinguishes_limit_presence() {
+        let invalid_zoom = camera_abi(r#"{"camera":{"zoom":true}}"#);
+        assert_eq!(invalid_zoom.camera_zoom_mode, 0);
+        assert_eq!(camera_abi(r#"{"camera":{"limit":{"overscroll":"mystery","offset":0}}}"#).camera_limit_mode, 0);
+        let omitted = camera_abi(r#"{"camera":{}}"#);
+        assert_eq!(omitted.camera_has_limit, 0);
+        let zero = camera_abi(r#"{"camera":{"limit":{"overscroll":"allowOutside","offset":0}}}"#);
+        assert_eq!(zero.camera_has_limit, 1);
+        assert_eq!(zero.camera_limit_offset, 0.0);
+        for json in [
+            r#"{"camera":{"limit":{"overscroll":"keepInside","offset":-1}}}"#,
+            r#"{"camera":{"limit":{"offset":1e39}}}"#,
+        ] {
+            assert_eq!(camera_abi(json).camera_has_limit, 0);
+        }
+        let non_object = camera_abi(r#"{"camera":true}"#);
+        assert_eq!(non_object.camera_flags, 0);
+        assert_eq!(non_object.camera_zoom_mode, 0);
+        assert_eq!(non_object.camera_has_limit, 0);
+        let absent = camera_abi(r#"{}"#);
+        assert_eq!((absent.camera_flags, absent.camera_zoom_mode, absent.camera_has_limit,
+            absent.camera_limit_mode, absent.camera_limit_offset), (0, 0, 0, 0, 0.0));
+    }
+
     #[test]
     fn abi_sizes_are_stable() {
         let s = abi_sizes();
@@ -1985,12 +2100,12 @@ mod tests {
         assert_eq!(s.size_background, 48);
         assert_eq!(s.size_paint_spec, 12);
         assert_eq!(s.size_on_hover, 48);
-        assert_eq!(s.size_options, 520);
-        assert_eq!(s.size_node, 568);
+        assert_eq!(s.size_options, 528);
+        assert_eq!(s.size_node, 576);
         assert_eq!(s.size_animation, 24);
         assert_eq!(s.size_snapshot, 40);
         assert_eq!(s.size_delta, 32);
-        assert_eq!(s.size_delta_op, 576);
+        assert_eq!(s.size_delta_op, 584);
         // Pointer offsets land on 8-byte boundaries.
         for off in [
             s.off_node_children,

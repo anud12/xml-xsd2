@@ -1379,10 +1379,11 @@ function (root) {
         },
         window: function (id, options, children) {
             var panel = (options && typeof options.panel === 'object') ? options.panel : {};
+            var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
             return parentHandle(register({
                 id: id,
                 kind: 'window',
-                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel)))) },
+                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel)))), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
                 children: childIds(children)
             }));
         },

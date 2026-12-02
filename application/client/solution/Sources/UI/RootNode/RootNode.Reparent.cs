@@ -24,15 +24,16 @@ public partial class RootNode
         if ((hasXY || anchorChild) && !(parent.FlowContainer() is Control content
             && content.Name == "positioned" && (node.Id.StartsWith(parent.TrackItemPrefix) || node.Id.StartsWith(parent.TrackEmptyPrefix))))
         {
-            if (win.GetParent() != parent)
+            var target = (parent.CameraActive && parent.CameraContent != null) ? parent.CameraContent! : (Node)parent;
+            if (win.GetParent() != target)
             {
                 (win.GetParent() as Node)?.RemoveChild(win);
-                parent.AddChild(win);
+                target.AddChild(win);
             }
         }
         else
         {
-            var flow = parent.FlowContainer();
+            var flow = parent.CameraContentTarget(positioned: false);
             if (flow == null)
             {
                 // Parent has no flow container yet (e.g. text node): keep the

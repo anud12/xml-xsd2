@@ -6,7 +6,7 @@ export default (hostApi) => {
     id: string.of("hero"),
     numberMap: { hp: number.of(7), max: number.of(10) },
   });
-  hostApi.ui.window("slab-win", { panel: { width: 200, height: 100 } }, [
+  hostApi.ui.window("slab-win", { panel: { width: 200, height: 100 }, camera: { pan: true, zoom: "pointerAnchor", limit: { overscroll: "allowOutside", offset: 0 } } }, [
     hostApi.ui.text("slab-text", "slab", font),
     hostApi.ui.field("slab-field", {
       entity: hero,

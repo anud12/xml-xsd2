@@ -216,6 +216,7 @@ public partial class RootNode : Godot.Panel
         CurrentFrame++;
         Paint();
         UpdateHoverTracking();
+        UpdateCameraKeyboardPan(GetProcessDeltaTime());
         UpdatePinIndicators();
     }
 

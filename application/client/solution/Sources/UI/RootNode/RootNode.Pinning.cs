@@ -1,4 +1,5 @@
 using Godot;
+using NewGameProject.UI;
 
 namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
 
@@ -11,10 +12,40 @@ public partial class RootNode
     static bool TryPinKey(string text, out Key key) =>
         Enum.TryParse(text, true, out key) && Enum.IsDefined(typeof(Key), key) && !char.IsDigit(text.FirstOrDefault());
 
+    static bool TryCameraKey(string text, out Key key) =>
+        Enum.TryParse(text, true, out key) && Enum.IsDefined(typeof(Key), key);
+
     public override void _UnhandledKeyInput(InputEvent evt)
     {
-        if (evt is InputEventKey { Pressed: true, Echo: false } input && HandlePinKey(input.Keycode))
-            GetViewport().SetInputAsHandled();
+        if (evt is InputEventKey input)
+        {
+            var target = FocusedCameraWindow;
+            if (target is { CameraActive: true, Visible: true } && (target.CameraFlagsForInput & 2) != 0)
+            {
+                var bindings = new[] { UiCameraOptions.PanKeyUp, UiCameraOptions.PanKeyDown, UiCameraOptions.PanKeyLeft, UiCameraOptions.PanKeyRight };
+                if (bindings.Any(name => TryCameraKey(name, out var key) && key == input.Keycode))
+                {
+                    if (input.Pressed) _cameraPanKeysHeld.Add(input.Keycode);
+                    else _cameraPanKeysHeld.Remove(input.Keycode);
+                    if (input.Pressed) GetViewport().SetInputAsHandled();
+                    return;
+                }
+            }
+            if (input.Pressed && !input.Echo && HandlePinKey(input.Keycode))
+                GetViewport().SetInputAsHandled();
+        }
+    }
+
+    void UpdateCameraKeyboardPan(double delta)
+    {
+        var target = FocusedCameraWindow;
+        if (target is not { CameraActive: true, Visible: true } || (target.CameraFlagsForInput & 2) == 0) return;
+        Vector2 direction = Vector2.Zero;
+        if (TryCameraKey(UiCameraOptions.PanKeyUp, out var up) && _cameraPanKeysHeld.Contains(up)) direction.Y--;
+        if (TryCameraKey(UiCameraOptions.PanKeyDown, out var down) && _cameraPanKeysHeld.Contains(down)) direction.Y++;
+        if (TryCameraKey(UiCameraOptions.PanKeyLeft, out var left) && _cameraPanKeysHeld.Contains(left)) direction.X--;
+        if (TryCameraKey(UiCameraOptions.PanKeyRight, out var right) && _cameraPanKeysHeld.Contains(right)) direction.X++;
+        if (direction != Vector2.Zero) target.ApplyPanDelta(direction.Normalized() * UiCameraOptions.PanSpeed * (float)delta);
     }
 
     // Pointer takes priority; otherwise the most recently hovered/created window.
