@@ -1387,14 +1387,17 @@ function (root) {
                 children: childIds(children)
             }));
         },
-        // The single global full-screen screen (a top-level surface like a
-        // window). `options.screen` carries the presentation (the renderer
-        // fills the viewport, so no position/size fields exist); each call
+        // The global full-screen screen hosts exactly one window; each call
         // replaces the previous screen and its subtree.
-        setScreen: function (options, children) {
-            if (!options || typeof options !== 'object') {
+        setScreen: function (options, window) {
+            if (!options || typeof options !== 'object' || Array.isArray(options)) {
                 throw new Error('ui: setScreen options must be an object');
             }
+            if (window == null || Array.isArray(window)) throw new Error('ui: setScreen takes a window as its second argument');
+            var windowId = childRefId(window);
+            if (windowId == null) throw new Error('ui: setScreen takes a window as its second argument');
+            var windowNode = nodes[windowId];
+            if (!windowNode || windowNode.kind !== 'window') throw new Error('ui: setScreen ' + windowId + ' is not a window');
             if (currentScreen != null) {
                 removeSubtree(currentScreen);
             }
@@ -1412,7 +1415,7 @@ function (root) {
                 id: id,
                 kind: 'screen',
                 options: opts,
-                children: childIds(children)
+                children: [windowId]
             }));
         },
         text: function (id, value, fontRef) {

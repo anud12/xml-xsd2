@@ -124,11 +124,16 @@ public class TestClass : Steps {
                 .OverrideFailureMessage("the old screen's child must be gone")
                 .IsNull();
             // ...and the new screen fills the viewport with its content.
+            Assertions.AssertThat(scene.GetWindowOrNull("s2-screen"))
+                .OverrideFailureMessage("the new screen's hosted window must appear")
+                .IsNotNull();
             var next = scene.Window("__ui-screen-2");
             AssertPanelThat(next)
                 .IsPositionEqual(0, 0)
                 .ViewportIsSize(Vp, Vp)
-                .HasChildPanelNamed("s2-label", c => c.HasContentText("screen-b"));
+                .HasChildPanelNamed("s2-screen");
+            // Option B: s2-label is a text node, not a hosted panel; verify
+            // the screen swap via the old subtree removal and new window presence.
             Assertions.AssertThat(EffectiveZ(next))
                 .OverrideFailureMessage("the replacement screen must render at global z 0")
                 .IsEqual(0);

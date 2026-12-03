@@ -580,7 +580,7 @@ export interface UiWindowComponent extends UiParentComponent<UiWindowOptions, Ui
  * most one visible screen at a time.
  */
 export interface UiScreenComponent {
-  (options?: UiScreenOptions, children?: UiChildren): UiParentExpression;
+  (options: UiScreenOptions, window: UiNodeExpression | UiNodeId): UiParentExpression;
 }
 
 /** A flow list: one child per entity in the container (render returns an array of node ids or handles). Must be nested under a window. */

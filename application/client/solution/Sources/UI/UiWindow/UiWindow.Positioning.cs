@@ -49,6 +49,13 @@ public partial class UiWindow
     /// window's top-left coordinates in parent space; the anchor option
     /// places the window's top-left corner at the parent's anchor point
     /// when no x/y is given (default anchor center).
+    public void PositionScreenChild(Vector2 viewportSize)
+    {
+        Position = Vector2.Zero;
+        Size = new Vector2(Mathf.Max(_windowExplicitSize.X, viewportSize.X),
+            Mathf.Max(_windowExplicitSize.Y, viewportSize.Y));
+    }
+
     public void PositionWithin(Rect2 parentRect, UiNodeData node, string? parentAnchorChild = null)
     {
         if (!_isWindow) return;

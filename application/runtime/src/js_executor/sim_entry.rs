@@ -176,7 +176,8 @@ if (globalThis.__entityBlueprintFactory) {
     if(H.dragAndDropChannel)u.dragAndDropChannel=H.dragAndDropChannel;
   }
   // panel is a plain flow container (a division): only ui.window creates a
-  // window and ui.setScreen the screen (the top-level surfaces). A standalone
+  // window and ui.setScreen a screen that hosts a window and fills the viewport
+  // (declared size is a minimum). A standalone
   // (window-less, screen-less) node is a no-op — it registers but is never
   // added to the view.
   if(H){

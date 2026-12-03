@@ -23,7 +23,7 @@ export default (hostApi) => {
     apply: ctx => ctx.teleportTo({ groupId: map, entityId: mcv, x: ctx.args.x, y: ctx.args.y, clamp: true }),
   });
 
-  hostApi.ui.setScreen({ screen: { anchorChild: "center" } }, [
+  hostApi.ui.setScreen({ screen: { anchorChild: "center" } }, hostApi.ui.window("minimap-screen", { panel: { anchorChild: "center" } }, [
     hostApi.ui.groupView("mcv-map-view", {
       group: map,
       list: "members",
@@ -64,5 +64,5 @@ export default (hostApi) => {
     }, item => hostApi.ui.window(item.id + "-map-cell", { panel: {} }, [
       hostApi.ui.panel(item.id + "-map-marker", { panel: { width: 32, height: 32, background: { animation: marker, fill } } }),
     ])),
-  ]);
+  ]));
 };

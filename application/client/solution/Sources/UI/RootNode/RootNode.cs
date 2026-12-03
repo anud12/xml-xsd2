@@ -618,7 +618,13 @@ public partial class RootNode : Godot.Panel
                 // idempotent (each repaint would drift the child's position).
                 parentRect = new Rect2(Vector2.Zero, parentWin.Size);
             }
-            win.PositionWithin(parentRect, node, FirstChildAnchor(node, byId));
+            bool isScreenWindow = parentWin != null && _parentOfCache.TryGetValue(kv.Key, out var parentId)
+                && byId.TryGetValue(parentId, out var parentNode) && parentNode.Kind == UiNodeKind.Screen
+                && node.Kind == UiNodeKind.Window;
+            if (isScreenWindow)
+                win.PositionScreenChild(Size);
+            else
+                win.PositionWithin(parentRect, node, FirstChildAnchor(node, byId));
         }
         // Resolve dependencies after ordinary layout, in stable ID order. A
         // cycle uses the ordinary-layout position for the broken edge.

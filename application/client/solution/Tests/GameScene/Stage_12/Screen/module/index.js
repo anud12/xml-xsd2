@@ -20,7 +20,7 @@ export default (hostApi) => {
       onClick: () => {
         hostApi.ui.setScreen(
           { screen: { background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } }} },
-          [hostApi.ui.text("s2-label", "screen-b", font)]
+          hostApi.ui.window("s2-screen", { panel: {} }, [hostApi.ui.text("s2-label", "screen-b", font)])
         );
       },
     },
@@ -29,7 +29,7 @@ export default (hostApi) => {
   // The current screen: full viewport, below app buttons and windows.
   hostApi.ui.setScreen(
     { screen: { background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } }} },
-    [target]
+    target
   );
 
   // A regular window: above the screen.

@@ -33,8 +33,8 @@ globalThis.__uiTransport = {
 
 /// Live .ui factories on `globalThis.host.ui`, installed before the SHIM
 /// fills the rest of the hostApi (its `if(!...)` guards keep these).
-/// `window` and `setScreen` are the top-level surface factories (a window,
-/// or the single global full-screen screen); `panel` is a plain division. A
+/// `window` and `setScreen` are the top-level surface factories. A screen hosts
+/// a window, fills the viewport, and its declared size is a minimum; `panel` is a plain division. A
 /// standalone (window-less, screen-less) node is a no-op — it registers but
 /// is never added to the view. `__uiEntitiesFor` is the container-list
 /// entity lookup the UI ticks use (a list node's `options.container` names a
@@ -216,8 +216,8 @@ if (__uih && globalThis.host) {
   __u.text = __uih.text;
   __u.setFont = __uih.setFont;
   __u.window = __uih.window;
-  // setScreen creates the single global full-screen screen (a top-level
-  // surface like a window; each call replaces the previous screen).
+  // setScreen creates the single global screen, which hosts a window, fills
+  // the viewport, and treats declared size as a minimum; each call replaces it.
   __u.setScreen = __uih.setScreen;
   __u.field = __uih.field;
   __u.image = __uih.image;
@@ -228,7 +228,8 @@ if (__uih && globalThis.host) {
   __u.sectorGrid = __uih.sectorGrid;
   __u.trackView = __uih.trackView;
   // panel is a plain flow container (a division): only ui.window creates a
-  // window and ui.setScreen the screen. A standalone (window-less,
+  // window and ui.setScreen a screen that hosts a window and fills the viewport
+  // (declared size is a minimum). A standalone (window-less,
   // screen-less) node is a no-op — it registers but is never added to the
   // view.
   __u.panel = __uih.div;

@@ -136,10 +136,10 @@ test('removed and recreated source retains pin state and reuses its declaration'
   const args = { node: 'source', window: 'parent' };
   const pin = { node: 'source', window: 'source:hover-window', pinned: true };
   const source = () => host.div('source', { panel: { onHover: { window: () => ({ children: [host.text('child', 'value')] }) } } }, []);
-  host.setScreen({}, [source()]);
+  host.setScreen({}, host.window('source-screen-window', {}, [source()]));
   host.hoverWindowEvent('ui:hover-window:enter', args);
   host.hoverWindowPinned(pin);
-  host.setScreen({}, []);
+  host.setScreen({}, host.window('source-screen-window-2', {}, []));
   assert.ok(host.snapshot().some(n => n.id === 'source:hover-window'));
   source();
   host.hoverWindowEvent('ui:hover-window:enter', args);

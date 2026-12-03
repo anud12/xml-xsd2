@@ -1320,9 +1320,28 @@ export default (hostApi) => {
 
     const SCREEN_MODULE: &str = r#"
 export default (hostApi) => {
-  hostApi.ui.setScreen({ screen: { background: 'art/screen.png' } }, [
+  const screenOptions = { screen: { background: 'art/screen.png' } };
+  const initialWindow = hostApi.ui.window('screen-window', {}, [
     hostApi.ui.text('screen-text', 'game')
   ]);
+  hostApi.ui.setScreen(screenOptions, initialWindow);
+  for (const [options, second] of [
+    [null, initialWindow], [{}, undefined], [{}, null], [{}, []],
+    [{}, hostApi.ui.div('not-window', {}, [])], [[], initialWindow]
+  ]) {
+    let error = '';
+    try { hostApi.ui.setScreen(options, second); }
+    catch (e) { error = String(e && e.message || e); }
+    if (!error.includes('ui:')) throw new Error('expected ui: validation error, got ' + error);
+    const nodes = globalThis.__uiHost.snapshot();
+    if (!nodes.some(n => n.id === 'screen-window'))
+      throw new Error('previous screen removed after failed validation');
+  }
+  const secondWindow = hostApi.ui.window('second-window', {}, [hostApi.ui.text('second-text', 'again')]);
+  hostApi.ui.setScreen(screenOptions, 'second-window');
+  const screen = globalThis.__uiHost.snapshot().find(n => n.kind === 'screen');
+  if (!screen || !screen.children.includes('second-window'))
+    throw new Error('window id string was not hosted by screen');
 };
 "#;
 
@@ -1342,18 +1361,20 @@ export default (hostApi) => {
             .expect("screen node missing");
         assert!(screen["id"].as_str().unwrap().starts_with("__ui-screen-"));
         assert_eq!(screen["options"]["screen"]["background"], "art/screen.png");
-        assert!(screen["children"].as_array().unwrap().iter().any(|c| c == "screen-text"));
-        // The screen's children reach the view (the screen is a top-level
-        // surface, like a window).
-        let text = nodes
-            .iter()
-            .find(|n| n["id"] == "screen-text")
-            .expect("screen child missing");
-        assert_eq!(text["value"], "game");
+        assert!(screen["children"].as_array().unwrap().iter().any(|c| c == "second-window"));
+        let window = nodes.iter().find(|n| n["id"] == "second-window")
+            .expect("screen window missing");
+        assert_eq!(window["kind"], "window");
+        assert!(window["children"].as_array().unwrap().iter().any(|c| c == "second-text"));
+        let text = nodes.iter().find(|n| n["id"] == "second-text")
+            .expect("window child missing");
+        assert_eq!(text["value"], "again");
         let delta: serde_json::Value = serde_json::from_str(
             &fetch_ui_delta_json().unwrap()).unwrap();
-        assert!(delta["ops"].as_array().unwrap().iter().any(|o|
-            o["op"] == "add" && o["node"]["kind"] == "screen"));
+        let ops = delta["ops"].as_array().unwrap();
+        assert!(ops.iter().any(|o| o["op"] == "add" && o["node"]["kind"] == "screen"));
+        assert!(ops.iter().any(|o| o["op"] == "add" && o["node"]["id"] == "second-window"
+            && o["node"]["kind"] == "window"));
     }
 
     #[test]

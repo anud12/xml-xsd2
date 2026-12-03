@@ -30,7 +30,9 @@ public partial class Anchor : Steps {
             scene.AssertPanelThat("anchor-first").IsPositionEqual(450, 450);
             scene.AssertPanelThat("anchor-second").IsPositionEqual(23, 34);
             scene.AssertPanelThat("anchor-xy").IsPositionEqual(12, 34);
-            scene.AssertPanelThat("screen-anchor-first").IsPositionEqual(450, 450);
+            scene.AssertPanelThat("screen-anchor-first")
+                .IsPositionEqual(0, 0)
+                .ViewportIsSize(1000, 1000);
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

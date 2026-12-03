@@ -63,8 +63,19 @@ const entry: ModuleEntrypoint = (hostApi) => {
     loop: true,
   });
 
-  hostApi.ui.setScreen({screen: {anchorChild: "center"}}, [
-    hostApi.ui.trackView("mcv-map-view", {
+  hostApi.ui.setScreen({screen: {anchorChild: "center"}}, hostApi.ui.window("mcv-map-view", {
+    panel: {width: MAP_WIDTH, height: MAP_HEIGHT, anchorChild: "center"},
+    camera: {
+      edgePan: true,
+      pan: true,
+      keyboardPan: true,
+      zoom: "viewportCenterAnchor",
+      // limit: {
+      //   offset: 20,
+      //   overscroll: "keepInside"
+      // }
+    },
+  }, [hostApi.ui.trackView("mcv-map-view-content", {
       panel: {
         width: MAP_WIDTH, height: MAP_HEIGHT, resize: true,
         onClick: (ctx) => {
@@ -109,8 +120,7 @@ const entry: ModuleEntrypoint = (hostApi) => {
           ],
         }),
       },
-    })]),
-  ]);
+    })])]));
 
 
   hostApi.ui.window("mcv-window", {
