@@ -43,7 +43,11 @@ public partial class UiWindow
             _titleBar.Color = new Color(0.13f, 0.14f, 0.18f);
             _titleBar.MouseFilter = MouseFilterEnum.Stop;
             _titleBar.SetAnchorsPreset(LayoutPreset.TopWide);
-            _titleBar.OffsetBottom = TitleBarHeight;
+            var border = _isWindow && !_isDivision && !_borderOutsidePlacement ? _borderWidth : 0f;
+            _titleBar.OffsetLeft = border;
+            _titleBar.OffsetTop = border;
+            _titleBar.OffsetRight = -border;
+            _titleBar.OffsetBottom = border + TitleBarHeight;
             AddChild(_titleBar);
             _titleLabel = new Label
             {
@@ -55,6 +59,7 @@ public partial class UiWindow
             _titleLabel.SetAnchorsPreset(LayoutPreset.FullRect);
             _titleBar.AddChild(_titleLabel);
             _titleBar.GuiInput += OnTitleBarGuiInput;
+            ApplyCameraClipInsets();
         }
         _titleLabel.Text = title;
         if (titleValue.ValueKind == JsonValueKind.Object
@@ -138,26 +143,45 @@ public partial class UiWindow
         }
     }
 
-    /// Insets the flow container (and any folded text label) below the title
-    /// strip. Re-applied on every apply: EnsureFlowContainer recreates the
-    /// container when the layout mode changes, so the inset must re-assert.
+    /// Insets flow content under FullRect (0,0,1,1) anchors: positive left/top
+    /// and negative right/bottom offsets move each edge inward. Re-applied on
+    /// every apply because EnsureFlowContainer may recreate the container.
+    void ApplyBorderContentInset() => ApplyTitleInset(_titleBar == null ? 0f : TitleBarHeight);
+
     void ApplyTitleInset(float top)
     {
+        float border = _isWindow && !_isDivision ? _borderWidth : 0f;
+        top += border;
         var scroll = GetNodeOrNull<ScrollContainer>("scroll");
         if (scroll != null)
         {
             // The scroll wrapper is the window's direct child and carries the
             // title inset; the flow container inside it sits at its origin.
+            scroll.OffsetLeft = border;
             scroll.OffsetTop = top;
+            scroll.OffsetRight = border;
+            scroll.OffsetBottom = border;
             if (FlowContainer() is Control inner) inner.OffsetTop = 0;
             return;
         }
         var box = GetNodeOrNull<BoxContainer>("box");
-        if (box != null) box.OffsetTop = top;
+        if (box != null)
+        {
+            box.OffsetLeft = border;
+            box.OffsetTop = top;
+            box.OffsetRight = -border;
+            box.OffsetBottom = -border;
+        }
         var grid = GetNodeOrNull<UiGrid>("grid");
-        if (grid != null) grid.OffsetTop = top;
+        if (grid != null)
+        {
+            grid.OffsetLeft = border;
+            grid.OffsetTop = top;
+            grid.OffsetRight = -border;
+            grid.OffsetBottom = -border;
+        }
         var text = GetNodeOrNull<Label>("text");
-        if (text != null) text.OffsetTop = top;
+        if (text != null) { text.OffsetLeft = border; text.OffsetTop = top; text.OffsetRight = -border; text.OffsetBottom = -border; }
     }
 
     void OnTitleBarGuiInput(InputEvent evt)

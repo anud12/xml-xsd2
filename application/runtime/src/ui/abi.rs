@@ -234,12 +234,10 @@ pub struct UiNodeOptions {
     pub on_click: UiOnClick,
     pub on_hover: UiOnHover,
     pub container: u32,
-    /// Resizable axis bitmask: bit 0 (1) = horizontal (left/right edges),
-    /// bit 1 (2) = vertical (top/bottom edges). 0 = not resizable. Each axis
-    /// is opt-in; `resizable_keep_aspect` locks the ratio and only applies
-    /// when both bits are set.
-    pub resizable: u8,
-    pub resizable_keep_aspect: u8,
+    /// border.resize axis flags; serialized back into the border object in OptionsJson
+    pub resize_horizontal: u8,
+    pub resize_vertical: u8,
+    pub resize_keep_aspect: u8,
     pub portal_arrow: u8,
     pub unlinked: u8,
     pub portal_line: u8,
@@ -333,6 +331,8 @@ pub struct UiNodeOptions {
     /// Camera limit offset in viewport-logical pixels (finite, non-negative).
     /// Only meaningful when `camera_has_limit != 0`.
     pub camera_limit_offset: f32,
+    /// Border placement: 0 = inside (default), 1 = outside.
+    pub border_placement: u8,
 }
 
 /// `UiNodeOptions::overflow` flags (per-axis overflow handling).
@@ -806,8 +806,9 @@ fn empty_options() -> UiNodeOptions {
             js_handler: NO_STR,
         },
         container: NO_STR,
-        resizable: 0,
-        resizable_keep_aspect: 0,
+        resize_horizontal: 0,
+        resize_vertical: 0,
+        resize_keep_aspect: 0,
         portal_arrow: 0,
         unlinked: 0,
         portal_line: 0,
@@ -885,6 +886,7 @@ fn empty_options() -> UiNodeOptions {
         camera_has_limit: 0,
         camera_limit_mode: 0,
         camera_limit_offset: 0.0,
+        border_placement: 0,
     }
 }
 
@@ -1557,6 +1559,12 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     o.layout = parse_layout(panel, slab, r.col_tracks, r.row_tracks);
     o.background = parse_background(panel, slab, r.layers);
     if let Some(border) = panel.get("border").and_then(|b| b.as_object()) {
+        o.border_placement = (border.get("placement").and_then(Value::as_str) == Some("outside")) as u8;
+        if let Some(resize) = border.get("resize").and_then(Value::as_object) {
+            o.resize_horizontal = opt_bool(resize, "horizontal") as u8;
+            o.resize_vertical = opt_bool(resize, "vertical") as u8;
+            o.resize_keep_aspect = opt_bool(resize, "keepAspectRatio") as u8;
+        }
         match border.get("texture") {
             Some(Value::String(s)) if !s.is_empty() => {
                 o.border_texture = slab.intern(s);
@@ -1673,22 +1681,6 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     } else {
         0
     };
-    // resizable: object { horizontal?, vertical?, keepAspectRatio? }. Each axis
-    // is opt-in (disabled unless explicitly true); keepAspectRatio locks the
-    // ratio and only applies when both axes are enabled. A non-object value is
-    // ignored (the old bare-boolean form is gone).
-    if let Some(v) = panel.get("resizable").filter(|v| v.is_object()) {
-        let mut r = 0u8;
-        if v.get("horizontal").and_then(|b| b.as_bool()).unwrap_or(false) {
-            r |= 1;
-        }
-        if v.get("vertical").and_then(|b| b.as_bool()).unwrap_or(false) {
-            r |= 2;
-        }
-        o.resizable = r;
-        let ka = v.get("keepAspectRatio").and_then(|b| b.as_bool()).unwrap_or(false);
-        o.resizable_keep_aspect = ka as u8;
-    }
     o.portal_arrow = opt_bool(opts, "portalArrow") as u8;
     o.unlinked = opt_bool(opts, "unlinked") as u8;
     o.portal_line = opt_bool(opts, "portalLine") as u8;

@@ -28,11 +28,12 @@ public readonly struct UiPaintSpec
     public readonly bool FitHeight;
     public readonly int SliceWidth;
     public readonly int SliceHeight;
+    public readonly bool CenterOpen;
 
     public UiPaintSpec(
         bool tileWidth, bool tileHeight, bool keepAspect,
         bool fitWidth = false, bool fitHeight = false,
-        int sliceWidth = 0, int sliceHeight = 0)
+        int sliceWidth = 0, int sliceHeight = 0, bool centerOpen = false)
     {
         TileWidth = tileWidth;
         TileHeight = tileHeight;
@@ -41,6 +42,7 @@ public readonly struct UiPaintSpec
         FitHeight = fitHeight;
         SliceWidth = sliceWidth;
         SliceHeight = sliceHeight;
+        CenterOpen = centerOpen;
     }
 
     /// Full-rect cover: uniform scale, centered, overflow clipped.
@@ -52,7 +54,7 @@ public readonly struct UiPaintSpec
     /// Nine-slice frame: corners fixed at `margin`, edges and the (transparent)
     /// center stretched per the fill rules.
     public static UiPaintSpec Frame(int margin)
-        => new(false, false, false, false, false, margin, margin);
+        => new(false, false, false, false, false, margin, margin, true);
 
     /// Nine-slice frame with the center stretched per the fill rules.
     public static UiPaintSpec FrameCentered(int margin)
@@ -152,26 +154,39 @@ public static class UiTexturePainter
         CanvasItem ci, Rect2 r, UiPaintSpec spec, Texture2D tex,
         float tw, float th)
     {
-        // Slice geometry is clamped so the four corners always fit AND the
-        // source center band keeps at least one texel: the center band is
-        // [sw, tw - sw], which collapses to zero width when sw reaches tw/2,
-        // dropping the center fill. Capping sw at (tw - 1) / 2 guarantees
-        // tw - 2*sw >= 1. Source and destination corners share the clamped
-        // size, so a solid texture still fills the whole region.
-        var sw = Mathf.Max(0, Mathf.Min(Mathf.Min(spec.SliceWidth, (int)(r.Size.X / 2f)), (int)(tw - 1) / 2));
-        var sh = Mathf.Max(0, Mathf.Min(Mathf.Min(spec.SliceHeight, (int)(r.Size.Y / 2f)), (int)(th - 1) / 2));
-        if (sw == 0 && sh == 0)
+        // Destination margins honor the requested painted thickness (bounded
+        // by half the destination); source margins are independently bounded
+        // to retain at least one center texel in the texture.
+        var destSw = Mathf.Max(0, Mathf.Min(spec.SliceWidth, r.Size.X / 2f));
+        var destSh = Mathf.Max(0, Mathf.Min(spec.SliceHeight, r.Size.Y / 2f));
+        var srcSw = Mathf.Max(0, Mathf.Min(spec.SliceWidth, (int)(tw - 1) / 2));
+        var srcSh = Mathf.Max(0, Mathf.Min(spec.SliceHeight, (int)(th - 1) / 2));
+        if (srcSw == 0 && srcSh == 0)
         {
-            PaintFill(ci, r, Vector2.Zero, new Vector2(tw, th), spec, tex);
+            if (spec.CenterOpen)
+            {
+                var margin = Mathf.Min(spec.SliceWidth, Mathf.Min(r.Size.X / 2f, r.Size.Y / 2f));
+                var left = new Rect2(r.Position, new Vector2(margin, r.Size.Y));
+                var right = new Rect2(r.Position.X + r.Size.X - margin, r.Position.Y, margin, r.Size.Y);
+                var top = new Rect2(r.Position.X + margin, r.Position.Y, r.Size.X - 2f * margin, margin);
+                var bottom = new Rect2(r.Position.X + margin, r.Position.Y + r.Size.Y - margin, r.Size.X - 2f * margin, margin);
+                var source = new Rect2(Vector2.Zero, new Vector2(tw, th));
+                if (left.Size.X > 0) ci.DrawTextureRectRegion(tex, left, source);
+                if (right.Size.X > 0) ci.DrawTextureRectRegion(tex, right, source);
+                if (top.Size.X > 0 && top.Size.Y > 0) ci.DrawTextureRectRegion(tex, top, source);
+                if (bottom.Size.X > 0 && bottom.Size.Y > 0) ci.DrawTextureRectRegion(tex, bottom, source);
+            }
+            else PaintFill(ci, r, Vector2.Zero, new Vector2(tw, th), spec, tex);
             return;
         }
 
         // Source band boundaries (x, then y).
-        var sxl = new[] { 0f, (float)sw, (float)(tw - sw), tw };
-        var syl = new[] { 0f, (float)sh, (float)(th - sh), th };
-        // Destination band boundaries (the corners keep the clamped slice size).
-        var dxl = new[] { 0f, (float)sw, (float)(r.Size.X - sw), (float)r.Size.X };
-        var dyl = new[] { 0f, (float)sh, (float)(r.Size.Y - sh), (float)r.Size.Y };
+        var sxl = new[] { 0f, (float)srcSw, (float)(tw - srcSw), tw };
+        var syl = new[] { 0f, (float)srcSh, (float)(th - srcSh), th };
+        // Destination bands use the requested thickness, independently of
+        // the texture's natural slice dimensions.
+        var dxl = new[] { 0f, destSw, r.Size.X - destSw, r.Size.X };
+        var dyl = new[] { 0f, destSh, r.Size.Y - destSh, r.Size.Y };
 
         for (var j = 0; j < 3; j++)
         {
@@ -192,7 +207,8 @@ public static class UiTexturePainter
                 // stretches to its native size. Center: the full fill rule.
                 else if (i == 1 && j == 1)
                 {
-                    PaintFill(ci, dest, src.Position, src.Size, spec, tex);
+                    if (!spec.CenterOpen)
+                        PaintFill(ci, dest, src.Position, src.Size, spec, tex);
                 }
                 else if (j == 1) // left/right edge: free axis = height
                 {

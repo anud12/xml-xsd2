@@ -15,6 +15,11 @@ export default (hostApi) => {
   //   both            -> ratio locked (row 1) vs free (row 2)
 
   // --- Row 1: keepAspectRatio: true ---
+  const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: hostApi.runtime.number.of(1),
+  })
+
   hostApi.ui.window(
     "resizable-h",
     {
@@ -23,7 +28,12 @@ export default (hostApi) => {
         height: 100,
         x: 100,
         y: 100,
-        resizable: { horizontal: true, vertical: false, keepAspectRatio: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: false, keepAspectRatio: true },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -40,7 +50,12 @@ export default (hostApi) => {
         height: 100,
         x: 400,
         y: 100,
-        resizable: { vertical: true, horizontal: false, keepAspectRatio: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { vertical: true, horizontal: false, keepAspectRatio: true },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -57,7 +72,12 @@ export default (hostApi) => {
         height: 100,
         x: 700,
         y: 100,
-        resizable: { horizontal: true, vertical: true, keepAspectRatio: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true, keepAspectRatio: true },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -76,7 +96,12 @@ export default (hostApi) => {
         height: 100,
         x: 100,
         y: 300,
-        resizable: { horizontal: true, vertical: false },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: false },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -93,7 +118,12 @@ export default (hostApi) => {
         height: 100,
         x: 400,
         y: 300,
-        resizable: { vertical: true, horizontal: false },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { vertical: true, horizontal: false },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -110,7 +140,12 @@ export default (hostApi) => {
         height: 100,
         x: 700,
         y: 300,
-        resizable: { horizontal: true, vertical: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

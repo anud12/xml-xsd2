@@ -17,6 +17,7 @@ export default (hostApi) => {
         fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
       },
       border: {
+        placement: "inside",
         width: 3,
         texture: { animation: border, fill: { width: "stretch", height: "stretch" } },
       },

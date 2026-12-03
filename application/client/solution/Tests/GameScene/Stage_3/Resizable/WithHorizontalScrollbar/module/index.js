@@ -38,6 +38,11 @@ export default (hostApi) => {
   // 200x100 panel: the items are WIDER than the panel (horizontal overflow) and
   // the column is TALLER than the panel (vertical overflow), so BOTH scroll bars
   // appear. Matches "an entity list bigger than the width".
+  const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: hostApi.runtime.number.of(1),
+  })
+
   hostApi.ui.window(
     "resizable-hscroll",
     {
@@ -46,7 +51,12 @@ export default (hostApi) => {
         y: 100,
         width: 200,
         height: 100,
-        resizable: { horizontal: true, vertical: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true },
+        },
         overflow: {
           width: "scroll",
           height: "scroll",

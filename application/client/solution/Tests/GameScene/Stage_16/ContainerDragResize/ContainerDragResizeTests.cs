@@ -44,6 +44,7 @@ public class ContainerDragResizeTests : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .AddFileToArchive("module/drop_highlight.png", "drop_highlight.png")
                 .AddFileToArchive("module/panel_bg.png", "panel_bg.png")
                 .AddFileToArchive("module/item_bg.png", "item_bg.png")

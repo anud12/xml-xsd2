@@ -15,6 +15,10 @@ const entry = (hostApi) => {
         id: string.of("game"),
         numberMap: { ...interest.entityNumberMap, ...value.entityNumberMap },
     });
+    const border = hostApi.runtime.setAnimation(hostApi.runtime.string.of("inventory-title-tex"), {
+        frames: [{ sprite: hostApi.ui.getSpritePNG("assets/black_pixel.png") }],
+        duration: hostApi.runtime.number.of(1),
+    });
     // interest.initialize();
     // land.initialize();
     // value.initialize();
@@ -97,7 +101,13 @@ const entry = (hostApi) => {
                     window: () => ({
                         options: {
                             panel: {
-                                width: 190, height: 110, title: { name: "MCV cell", background: { animation: titleCellTex, fill: { width: "stretch", height: "stretch" } } }, layout: "column",
+                                width: 190,
+                                height: 110,
+                                title: {
+                                    name: "MCV cell",
+                                    background: { animation: titleCellTex, fill: { width: "stretch", height: "stretch" } }
+                                },
+                                layout: "column",
                                 pinnable: { key: "P" },
                                 position: { cursor: { offset: { x: 12, y: 12 } } },
                             }
@@ -120,7 +130,35 @@ const entry = (hostApi) => {
                 },
             })])]));
     hostApi.ui.window("mcv-window", {
-        panel: { width: 280, height: 140, title: { name: "MCV", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } }, layout: "row" },
+        panel: {
+            width: 280,
+            height: 140,
+            border: {
+                width: 50,
+                placement: "inside",
+                texture: {
+                    fill: {
+                        width: "tile",
+                        height: "tile"
+                    },
+                    animation: border,
+                },
+                resize: {
+                    horizontal: true,
+                    vertical: true,
+                }
+            },
+            title: {
+                name: "MCV",
+                background: {
+                    animation: titleTex,
+                    fill: {
+                        width: "stretch",
+                        height: "stretch"
+                    }
+                }
+            }, layout: "row"
+        },
         camera: {
             edgePan: true,
             pan: true,

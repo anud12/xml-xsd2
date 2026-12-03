@@ -15,6 +15,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .AddFileToArchive("module/title-texture.png", "title-texture.png")
                 .AddFileToArchive("module/title-frame-a.png", "title-frame-a.png")
                 .AddFileToArchive("module/title-frame-b.png", "title-frame-b.png")
@@ -74,6 +75,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();
 
@@ -108,6 +110,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();
 
@@ -143,6 +146,7 @@ public partial class TestClass : Steps {
     public async Task Given_multi_frame_title_background_it_advances_over_ticks() {
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
             .AddFileToArchive("module/title-frame-a.png", "title-frame-a.png")
             .AddFileToArchive("module/title-frame-b.png", "title-frame-b.png")
             .EnsureDllAccessible()

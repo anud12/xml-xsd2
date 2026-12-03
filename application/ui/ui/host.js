@@ -513,19 +513,24 @@ function (root) {
     function resolveBorderOptions(options) {
         if (!options || typeof options !== 'object') return options;
         var b = options.border;
-        if (!b || typeof b !== 'object') return options;
+        if (!b || typeof b !== 'object' || Array.isArray(b)) return options;
         if (b.texture == null || typeof b.texture === 'string') return options;
-        var copy = {};
-        for (var k in options) {
-            if (Object.prototype.hasOwnProperty.call(options, k)) copy[k] = options[k];
+        b.texture = resolveSlotVisual(b.texture);
+        return options;
+    }
+
+    function validateWindowBorder(panel, id) {
+        var border = panel && panel.border;
+        if (!border || typeof border !== 'object' || Array.isArray(border)) return;
+        var texture = border.texture;
+        var validTexture = typeof texture === 'string' && texture.length > 0
+            || texture != null && typeof texture === 'object' && texture.animation != null;
+        if (!validTexture || typeof border.width !== 'number' || !Number.isFinite(border.width) || border.width <= 0) {
+            throw new Error('ui: window "' + id + '" border requires texture (UiTexture) and width (number)');
         }
-        var border = {};
-        for (var bk in b) {
-            if (Object.prototype.hasOwnProperty.call(b, bk)) border[bk] = b[bk];
+        if (border.placement !== 'inside' && border.placement !== 'outside') {
+            throw new Error('ui: window "' + id + '" border.placement must be "inside" or "outside"');
         }
-        border.texture = resolveSlotVisual(b.texture);
-        copy.border = border;
-        return copy;
     }
 
     // An overflow scrollbar's texture slots (`overflow.texture.track/grabber`)
@@ -1407,6 +1412,8 @@ function (root) {
             var panel = (options && typeof options.panel === 'object') ? options.panel : {};
             panel = normalizeOptions(panel);
             validateWindowTitle(panel, id);
+            // Strict border validation is window-only; other UI nodes remain permissive.
+            validateWindowBorder(panel, id);
             var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
             return parentHandle(register({
                 id: id,
@@ -1891,6 +1898,8 @@ function (root) {
                 state.pending = false;
             }
         },
+        // debug/test accessor: the live node object the per-tick snapshot serializes; snapshot() returns copies
+        liveNode: function (id) { return nodes[id]; },
         snapshot: function () {
             var out = [];
             // Preparation can remove a derived subtree; iterate a stable list.

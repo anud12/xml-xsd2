@@ -147,6 +147,18 @@ public static class UiSlab
             if (o.BorderTexture != UiAbi.NoStr)
                 border.Append("\"texture\":").Append(JsonEscaped(Str(arena, o.BorderTexture))).Append(',');
             border.Append("\"width\":").Append(Num(o.BorderWidth));
+            if (o.ResizeHorizontal != 0 || o.ResizeVertical != 0 || o.ResizeKeepAspect != 0)
+            {
+                var rz = new StringBuilder("\"resize\":{");
+                if (o.ResizeHorizontal != 0) rz.Append("\"horizontal\":true");
+                if (o.ResizeVertical != 0) { if (o.ResizeHorizontal != 0) rz.Append(','); rz.Append("\"vertical\":true"); }
+                if (o.ResizeKeepAspect != 0) { if (o.ResizeHorizontal != 0 || o.ResizeVertical != 0) rz.Append(','); rz.Append("\"keepAspectRatio\":true"); }
+                rz.Append('}');
+                border.Append(',').Append(rz);
+            }
+            border.Append(o.BorderPlacement == 1
+                ? ",\"placement\":\"outside\""
+                : ",\"placement\":\"inside\"");
             border.Append(",\"paint\":").Append(SerializePaint(o.BorderPaint));
             border.Append('}');
             Add("border", border.ToString());
@@ -158,31 +170,6 @@ public static class UiSlab
         AddStr("group", o.Container);
         if (o.ContainerView != 0)
             Add("containerView", "true");
-        if (o.Resizable != 0)
-        {
-            // Re-emit the per-axis object form the Positioning reader consumes:
-            // { horizontal?, vertical?, keepAspectRatio? }.
-            var rz = new StringBuilder("{");
-            bool rzFirst = true;
-            if ((o.Resizable & 1) != 0)
-            {
-                rz.Append("\"horizontal\":true");
-                rzFirst = false;
-            }
-            if ((o.Resizable & 2) != 0)
-            {
-                if (!rzFirst) rz.Append(',');
-                rz.Append("\"vertical\":true");
-                rzFirst = false;
-            }
-            if (o.ResizableKeepAspect != 0)
-            {
-                if (!rzFirst) rz.Append(',');
-                rz.Append("\"keepAspectRatio\":true");
-            }
-            rz.Append('}');
-            Add("resizable", rz.ToString());
-        }
         if (o.PortalArrow != 0)
             Add("portalArrow", "true");
         if (o.Unlinked != 0)

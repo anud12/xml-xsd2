@@ -28,6 +28,11 @@ export default (hostApi) => {
     duration: number.of(1),
   })
 
+  const borderAnim = hostApi.runtime.setAnimation(string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: number.of(1),
+  })
+
   const child = (id) =>
     hostApi.ui.window(
       id,
@@ -50,7 +55,12 @@ export default (hostApi) => {
         width: 200,
         height: 200,
         layout: "column",
-        resizable: { horizontal: true, vertical: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true },
+        },
         overflow: {
           width: "show",
           height: "scroll",

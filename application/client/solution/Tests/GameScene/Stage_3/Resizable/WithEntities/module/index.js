@@ -27,6 +27,11 @@ export default (hostApi) => {
     entityListMap: { members: [entA, entB] },
   })
 
+  const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: hostApi.runtime.number.of(1),
+  })
+
   hostApi.ui.window(
     "resizable-entities",
     {
@@ -35,7 +40,12 @@ export default (hostApi) => {
         height: 200,
         x: 350,
         y: 100,
-        resizable: { horizontal: true, vertical: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true },
+        },
         background: { animation: texture, fill: { width: "stretch", height: "stretch" } },
       },
     },

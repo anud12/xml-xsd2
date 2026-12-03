@@ -24,6 +24,11 @@
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
 
+  const borderAnim = hostApi.runtime.setAnimation(string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: number.of(1),
+  })
+
   // Drop affordance: a solid-color overlay shown over a container window
   // while a compatible drag hovers it (the highlight is the visual cue that
   // the entity can be released there).
@@ -165,7 +170,15 @@ export default (hostApi) => {
           y: 100,
           width: 220,
           height: 300,
-          resizable: { horizontal: true, vertical: true },
+          border: {
+            placement: "inside",
+            width: 3,
+            texture: {
+              animation: borderAnim,
+              fill: { width: "stretch", height: "stretch" },
+            },
+            resize: { horizontal: true, vertical: true },
+          },
           background: { animation: panelBg, fill: { width: "stretch", height: "stretch" } },
           droppable: LAND.droppable(),
         },

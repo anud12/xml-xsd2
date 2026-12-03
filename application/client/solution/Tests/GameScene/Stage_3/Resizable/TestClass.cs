@@ -14,6 +14,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .AddFileToArchive("module/texture.png", "texture.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();
@@ -49,6 +50,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .AddFileToArchive("module/texture.png", "texture.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();
@@ -84,6 +86,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .AddFileToArchive("module/texture.png", "texture.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();

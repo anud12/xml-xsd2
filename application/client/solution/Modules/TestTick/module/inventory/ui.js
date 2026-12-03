@@ -35,7 +35,6 @@ export const inventoryUi = (hostApi) => {
                     grabber: { animation: portrait, fill: { width: "stretch", height: "stretch" } },
                 },
             },
-            resizable: { horizontal: true, vertical: true },
             background: {
                 animation: track,
                 fill: { width: "stretch", height: "stretch" },

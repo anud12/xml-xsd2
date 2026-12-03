@@ -181,12 +181,9 @@ public static class UiAbi
         public UiOnClick OnClick;
         public UiOnHover OnHover;
         public uint Container;
-        // Resizable axis bitmask: bit 0 (1) = horizontal (left/right edges),
-        // bit 1 (2) = vertical (top/bottom edges). 0 = not resizable. Each
-        // axis is opt-in; ResizableKeepAspect locks the ratio and only applies
-        // when both bits are set.
-        public byte Resizable;
-        public byte ResizableKeepAspect;
+        public byte ResizeHorizontal;
+        public byte ResizeVertical;
+        public byte ResizeKeepAspect;
         public byte PortalArrow;
         public byte Unlinked;
         public byte PortalLine;
@@ -230,6 +227,8 @@ public static class UiAbi
         public byte CameraHasLimit;
         public byte CameraLimitMode;
         public float CameraLimitOffset;
+        // Border placement: 0 = inside (default), 1 = outside.
+        public byte BorderPlacement;
     }
 
     public const byte OverflowHScroll = 1;

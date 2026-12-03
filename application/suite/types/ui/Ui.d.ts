@@ -264,7 +264,23 @@ export type UiPanelOptions = {
     anchorChild?: "top-left" | "top" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom" | "bottom-right";
     align?: AlignOption;
     background?: UiTexture | (() => UiTexture);
-    border?: { texture?: UiTexture; thickness?: number; width?: number; height?: number };
+    /** Border texture and nine-slice margin. When present, both fields are required. */
+    border?: {
+      texture: UiTexture;
+      width: number;
+      /** Where the border is drawn relative to the declared size. Default
+       * "inside". "inside": the window keeps its declared width/height and
+       * the content area is inset by `width` on each side. "outside": the
+       * content keeps its declared size and the window grows by `width` on
+       * each side. Window concept — no effect on divisions. */
+      placement: "inside" | "outside";
+      /** Per-axis user drag-resize; the border's outer edge is the manipulation boundary; hit thickness equals border.width. */
+      resize?: {
+        horizontal?: boolean;
+        vertical?: boolean;
+        keepAspectRatio?: boolean;
+      };
+    };
     onHover?: UiHoverOptions;
     onClick?: (ctx: UiClickContext) => void;
     layout?: UiLayout;
@@ -274,22 +290,6 @@ export type UiPanelOptions = {
      * `texture` (the scrollbar track/grabber textures).
      */
     overflow?: UiOverflow;
-    /**
-     * Per-axis user drag-resize for a window (explicitly sized panel). Each
-     * axis is opt-in (disabled unless set `true`): `horizontal` enables the
-     * left/right edges, `vertical` the top/bottom edges (a corner is where the
-     * two enabled axes overlap). `keepAspectRatio` locks the width:height ratio
-     * to the declared size so a drag grows/shrinks both axes in proportion (the
-     * dominant edge wins); it only takes effect when both axes are enabled.
-     */
-    resizable?: {
-      /** Enable horizontal resize (left/right edges). Default `false`. */
-      horizontal?: boolean;
-      /** Enable vertical resize (top/bottom edges). Default `false`. */
-      vertical?: boolean;
-      /** Lock the width:height ratio; only applies when both axes are enabled. */
-      keepAspectRatio?: boolean;
-    };
     /**
      * Window title: drawn as a title strip across the top of the window with
      * the text centered, and makes the window draggable by the strip

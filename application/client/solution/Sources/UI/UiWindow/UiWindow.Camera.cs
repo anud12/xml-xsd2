@@ -93,7 +93,6 @@ public partial class UiWindow
             _cameraClip.AddChild(_camera);
         }
         var scroll = GetNodeOrNull<ScrollContainer>("scroll");
-        float titleInset = _titleBar == null ? 0f : TitleBarHeight;
         if (scroll != null)
         {
             // ScrollContainer remains the viewport and owns the scroll offset;
@@ -112,15 +111,13 @@ public partial class UiWindow
         else
         {
             _cameraClip.SetAnchorsPreset(LayoutPreset.FullRect, true);
-            _cameraClip.OffsetLeft = 0;
-            _cameraClip.OffsetTop = titleInset;
-            _cameraClip.OffsetRight = _cameraClip.OffsetBottom = 0;
             if (_cameraClip.GetParent() != this)
             {
                 _cameraClip.GetParent()?.RemoveChild(_cameraClip);
                 AddChild(_cameraClip);
             }
         }
+        ApplyCameraClipInsets();
         if (_camera.GetParent() != _cameraClip)
         {
             _camera.GetParent()?.RemoveChild(_camera);
@@ -146,6 +143,17 @@ public partial class UiWindow
             _cameraInputWired = true;
         }
         _cameraClip.MouseFilter = MouseFilterEnum.Stop;
+    }
+
+    void ApplyCameraClipInsets()
+    {
+        if (_cameraClip == null || !GodotObject.IsInstanceValid(_cameraClip)) return;
+        if (GetNodeOrNull<ScrollContainer>("scroll") != null) return;
+        float borderInset = _isWindow && !_isDivision ? _borderWidth : 0f;
+        float titleInset = (_titleBar == null ? 0f : TitleBarHeight) + borderInset;
+        _cameraClip.OffsetLeft = borderInset;
+        _cameraClip.OffsetTop = titleInset;
+        _cameraClip.OffsetRight = _cameraClip.OffsetBottom = -borderInset;
     }
 
     void RemoveCameraNodes()
@@ -349,7 +357,8 @@ public partial class UiWindow
             // For a titled window the top band starts at the content top
             // (below the title strip): hovering the strip drags the window,
             // it must not also edge-pan.
-            bounds.Position = new Vector2(bounds.Position.X, bounds.Position.Y + (_titleBar != null ? TitleBarHeight : 0f));
+            if (_titleBar != null)
+                bounds.Position = new Vector2(bounds.Position.X, _titleBar.GetGlobalRect().End.Y);
             // The simulated mouse (test hook) is authoritative when set,
             // matching the steer branch below; in the real game it is null
             // and the live viewport mouse is used.

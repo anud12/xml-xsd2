@@ -16,6 +16,7 @@ public class TestClass : Steps {
             CleanupArchive();
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();
 
@@ -24,11 +25,12 @@ public class TestClass : Steps {
             var plane = scene.Window("plane");
             Assertions.AssertThat(plane).IsNotNull();
             // Declared 400x200 view of the 10x5 container (cell pitch 40x40).
-            Assertions.AssertThat(plane.Size).IsEqual(new Vector2(400, 200));
+            // Host content is inset by the 3px border on each side (400-6, 200-6).
+            Assertions.AssertThat(plane.Size).IsEqual(new Vector2(394, 194));
 
             // Resizability lives on the host window: grow its bottom-right
             // corner by +100 on both axes. The container view is a division that
-            // stretches to fill the host, so it follows to 500x300. The marker
+            // stretches to fill host content, so it follows to 494x294. The marker
             // geometry stays pinned to the declared 400x200 extent (the runtime
             // position pass uses the frozen viewWidth/viewHeight), so the marker
             // for container cell (6,3) still sits at local (240,120).
@@ -36,7 +38,7 @@ public class TestClass : Steps {
             Assertions.AssertThat(host).IsNotNull();
             Drag(host, new Vector2(398, 198), new Vector2(100, 100));
             await runner.SimulateFrames(2);
-            Assertions.AssertThat(plane.Size).IsEqual(new Vector2(500, 300));
+            Assertions.AssertThat(plane.Size).IsEqual(new Vector2(494, 294));
 
             // Click the (240,120) marker. Resolving against the declared size
             // gives col=(240/400)*10=6, row=(120/200)*5=3 -> cell (6,3).

@@ -8,7 +8,7 @@ export default (hostApi) => {
     panel: {
       width: 120,
       height: 120,
-      border: { texture: { animation: border, fill: { width: "stretch", height: "stretch" } } },
+      border: { placement: "inside", width: 1, texture: { animation: border, fill: { width: "stretch", height: "stretch" } } },
     },
   })
 }

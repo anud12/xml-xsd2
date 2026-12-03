@@ -63,6 +63,9 @@ public partial class UiWindow
             ? _windowExplicitSize
             : SizeToContent();
         if (childSize == Vector2.Zero) childSize = new Vector2(100f, 100f);
+        var declaredSize = childSize;
+        bool outsideBorder = _borderOutsidePlacement;
+        if (outsideBorder) childSize += new Vector2(_borderWidth * 2f, _borderWidth * 2f);
         if (_userSize != Vector2.Zero) childSize = _userSize;
         if (_hasUserPosition)
             Position = _userPosition;
@@ -84,8 +87,11 @@ public partial class UiWindow
             Position -= scroll.Position;
         if (_userSize != Vector2.Zero)
             Size = _userSize;
-        else if (_windowExplicitSize != Vector2.Zero)
-            Size = _windowExplicitSize;
+        else if (_windowExplicitSize != Vector2.Zero || outsideBorder)
+            Size = outsideBorder
+                ? new Vector2(Mathf.Max(2f * _borderWidth, declaredSize.X + 2f * _borderWidth), Mathf.Max(2f * _borderWidth, declaredSize.Y + 2f * _borderWidth))
+                : _windowExplicitSize;
+        ApplyBorderContentInset();
     }
 
     Vector2 SizeToContent()
@@ -115,16 +121,20 @@ public partial class UiWindow
         var opts = ParseOptions(node);
         ParseWindowGeometry(opts);
         ApplyCameraOptions(opts);
-        // resizable: object { horizontal?, vertical?, keepAspectRatio? } — each
-        // axis is opt-in (a window is resizable on an axis only when that axis
-        // is set true). Only meaningful for windows (explicitly sized panels).
+        // Border controls both the resize edge hit thickness and resize axes.
         if (opts.ValueKind == JsonValueKind.Object
-            && opts.TryGetProperty("resizable", out var rz)
-            && rz.ValueKind == JsonValueKind.Object)
+            && opts.TryGetProperty("border", out var bd)
+            && bd.ValueKind == JsonValueKind.Object)
         {
-            _resizableHorizontal = RzTrue(rz, "horizontal");
-            _resizableVertical = RzTrue(rz, "vertical");
-            _resizableKeepAspect = RzTrue(rz, "keepAspectRatio");
+            _borderWidth = BdFloat(bd, "width");
+            _borderOutsidePlacement = !_isDivision && bd.TryGetProperty("placement", out var placement)
+                && placement.ValueKind == JsonValueKind.String && placement.GetString() == "outside";
+            if (bd.TryGetProperty("resize", out var rz) && rz.ValueKind == JsonValueKind.Object)
+            {
+                _resizableHorizontal = RzTrue(rz, "horizontal");
+                _resizableVertical = RzTrue(rz, "vertical");
+                _resizableKeepAspect = RzTrue(rz, "keepAspectRatio");
+            }
         }
         _resizable = _resizableHorizontal || _resizableVertical;
         if (_resizable)
@@ -225,6 +235,10 @@ public partial class UiWindow
     }
 
     /// True when `obj[prop]` is a truthy flag (JSON true, or a non-zero number).
+    static float BdFloat(JsonElement obj, string prop)
+        => obj.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number
+            ? (float)v.GetDouble() : 0f;
+
     static bool RzTrue(JsonElement obj, string prop)
         => obj.TryGetProperty(prop, out var v)
             && (v.ValueKind == JsonValueKind.True

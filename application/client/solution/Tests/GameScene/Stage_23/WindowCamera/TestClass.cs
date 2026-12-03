@@ -19,7 +19,8 @@ public partial class TestClass : Steps
         UiCameraOptions.PanKeyLeft = "Left"; UiCameraOptions.PanKeyRight = "Right";
         UiCameraOptions.PanKeyUp = "Up"; UiCameraOptions.PanKeyDown = "Down";
         AddFileToArchive("module/index.js", "index.js")
-            .AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/title-tex.png", "title-tex.png")
+            .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png").AddFileToArchive("module/title-tex.png", "title-tex.png")
             .AddFileToArchive("module/bg-checker.png", "bg-checker.png")
             .AddFileToArchive("module/bg-stripes.png", "bg-stripes.png")
             .EnsureDllAccessible().ProcessArchive();
@@ -122,13 +123,14 @@ public partial class TestClass : Steps
         Assertions.AssertThat(window.Size.X).IsEqual(before.X + 35);
         Assertions.AssertThat(window.Size.Y).IsEqual(before.Y);
         await AssertPanelThat(window).AssertRenderMatches("resize_after_right.png");
-        Assertions.AssertThat(clip.Size.X).IsEqual(window.Size.X);
+        // 155 − 2×3 border = inner content rect.
+        Assertions.AssertThat(clip.Size.X).IsEqual(window.Size.X - 6);
         Assertions.AssertThat(float.IsFinite(window.CameraScale) && window.CameraScale > 0).IsTrue();
         await DragGrip("__resizeGripBottom", new Vector2(0, 25));
         Assertions.AssertThat(window.Size.X).IsEqual(before.X + 35);
         Assertions.AssertThat(window.Size.Y).IsEqual(before.Y + 25);
         await AssertPanelThat(window).AssertRenderMatches("resize_after_bottom.png");
-        Assertions.AssertThat(clip.Size).IsEqual(window.Size);
+        Assertions.AssertThat(clip.Size).IsEqual(window.Size - new Vector2(6, 6));
         Assertions.AssertThat(float.IsFinite(window.CameraScale) && window.CameraScale > 0).IsTrue();
 
         async Task DragGrip(string name, Vector2 delta)

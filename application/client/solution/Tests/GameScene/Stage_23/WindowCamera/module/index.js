@@ -1,6 +1,13 @@
 export default (hostApi) => {
-  const titleTex = hostApi.runtime.setAnimation(hostApi.runtime.string.of("stage23-camera-title-tex"), {
-    frames: [{ sprite: hostApi.ui.getSpritePNG("title-tex.png") }],
+  const titleTex = hostApi.runtime.setAnimation(
+    hostApi.runtime.string.of("stage23-camera-title-tex"),
+    {
+      frames: [{ sprite: hostApi.ui.getSpritePNG("title-tex.png") }],
+      duration: hostApi.runtime.number.of(1),
+    },
+  )
+  const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
     duration: hostApi.runtime.number.of(1),
   })
   const plain = { panel: { width: 120, height: 80 } }
@@ -59,7 +66,19 @@ export default (hostApi) => {
   )
   hostApi.ui.window(
     "camera-title",
-    { ...p, panel: { ...p.panel, x: 20, y: 200, title: { name: "Drag", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } } }, camera: { pan: true } },
+    {
+      ...p,
+      panel: {
+        ...p.panel,
+        x: 20,
+        y: 200,
+        title: {
+          name: "Drag",
+          background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+        },
+      },
+      camera: { pan: true },
+    },
     [],
   )
   hostApi.ui.window(
@@ -103,7 +122,17 @@ export default (hostApi) => {
     "camera-resize",
     {
       ...p,
-      panel: { ...p.panel, x: 340, y: 200, resizable: { horizontal: true, vertical: true } },
+      panel: {
+        ...p.panel,
+        x: 340,
+        y: 200,
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true },
+        },
+      },
       camera: { pan: true },
     },
     [
@@ -138,7 +167,17 @@ export default (hostApi) => {
     "camera-edge",
     {
       ...p,
-      panel: { ...p.panel, x: 330, y: 495, width: 160, height: 100, title: { name: "Edge", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } } },
+      panel: {
+        ...p.panel,
+        x: 330,
+        y: 495,
+        width: 160,
+        height: 100,
+        title: {
+          name: "Edge",
+          background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+        },
+      },
       camera: { edgePan: true },
     },
     content("camera-edge-content"),

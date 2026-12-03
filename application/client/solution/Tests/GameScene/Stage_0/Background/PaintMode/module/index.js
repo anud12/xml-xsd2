@@ -26,6 +26,7 @@ export default (hostApi) => {
       },
       // Nine-slice with a 3px frame; the (transparent) source center stretches.
       border: {
+        placement: "inside",
         width: 3,
         texture: {
           animation: border,

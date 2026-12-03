@@ -20,6 +20,7 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/border.png", "border.png")
                 .AddFileToArchive("module/panel_bg.png", "panel_bg.png")
                 .AddFileToArchive("module/item.png", "item.png")
                 .AddFileToArchive("module/scroll_track.png", "scroll_track.png")

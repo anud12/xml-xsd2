@@ -42,6 +42,28 @@ test('title animation handle is normalized before transport', () => {
   assert.deepStrictEqual(node.options.panel.title.background.animation, { name: 'title-still', duration: 2, loop: true });
   assert.strictEqual(Object.getPrototypeOf(node.options.panel.title.background.animation), Object.prototype);
 });
+test('window border resolves texture in place and validates required fields', () => {
+  host.clear(); registered = [];
+  const panel = { border: { texture: { animation: { name: 'border-anim' }, fill: { width: 'stretch', height: 'stretch' } }, width: 3, resize: { horizontal: true, vertical: true }, placement: 'outside' } };
+  globalThis.__registeredAnimations = { 'border-anim': { frames: ['border.png'], duration: 2, loop: true } };
+  host.window('bordered', { panel }, []);
+  const live = host.liveNode('bordered');
+  assert.strictEqual(live.options.panel, panel);
+  assert.strictEqual(panel.border.texture.animation, 'border.png');
+  assert.deepStrictEqual(panel.border.texture.fill, { width: 'stretch', height: 'stretch' });
+  assert.deepStrictEqual(live.options.panel.border.resize, { horizontal: true, vertical: true });
+  assert.strictEqual(host.snapshot().find(n => n.id === 'bordered').options.panel.border.placement, 'outside');
+  panel.width = 42;
+  assert.strictEqual(live.options.panel.width, 42);
+  assert.strictEqual(host.snapshot().find(n => n.id === 'bordered').options.panel.width, 42);
+  host.clear(); registered = [];
+  assert.throws(() => host.window('x', { panel: { border: { width: 3 } } }, []), /border requires/);
+  host.clear(); registered = [];
+  assert.throws(() => host.window('y', { panel: { border: { texture: 'valid' } } }, []), /border requires/);
+  host.clear(); registered = [];
+  assert.throws(() => host.window('z', { panel: { border: { texture: 'valid', width: 3, placement: 'sideways' } } }, []), /ui: window "z" border\.placement must be "inside" or "outside"/);
+  assert.throws(() => host.window('missing-placement', { panel: { border: { texture: 'valid', width: 3 } } }, []), /ui: window "missing-placement" border\.placement must be "inside" or "outside"/);
+});
 test('non-object camera is dropped', () => {
   for (const camera of [true, false, null, [], 'camera']) {
     const node = registerWindow(camera);

@@ -1,6 +1,11 @@
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
 
+  const borderAnim = hostApi.runtime.setAnimation(string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: number.of(1),
+  })
+
   hostApi.runtime.setEntity({
     id: hostApi.runtime.string.of("node-1"),
     numberMap: { column: number.of(0), row: number.of(0) },
@@ -41,7 +46,15 @@ export default (hostApi) => {
         y: 10,
         width: 400,
         height: 200,
-        resizable: { horizontal: true, vertical: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: {
+            animation: borderAnim,
+            fill: { width: "stretch", height: "stretch" },
+          },
+          resize: { horizontal: true, vertical: true },
+        },
       },
     },
     [

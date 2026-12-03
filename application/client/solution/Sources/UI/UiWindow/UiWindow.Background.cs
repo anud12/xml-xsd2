@@ -41,12 +41,24 @@ public partial class UiWindow
             MoveChild(_bodyFill, 0);
             _bodyFill.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         }
+        InsetBackground(_bodyFill);
         _bodyFill.Color = Color.FromHtml(colorText);
+    }
+
+    void InsetBackground(Control surface)
+    {
+        var border = _isWindow && !_isDivision && !_borderOutsidePlacement ? _borderWidth : 0f;
+        surface.OffsetLeft = border;
+        surface.OffsetTop = border;
+        surface.OffsetRight = -border;
+        surface.OffsetBottom = -border;
     }
 
     void ApplyBackground(JsonElement opts)
     {
         ApplyBodyFill(opts);
+        if (GetNodeOrNull<UiTextureSurface>("background") is { } existing)
+            InsetBackground(existing);
         if (opts.ValueKind == JsonValueKind.Object
             && opts.TryGetProperty("portalArrow", out var pa)
             && pa.ValueKind == JsonValueKind.True)
@@ -554,6 +566,7 @@ public partial class UiWindow
             MoveChild(surf, 0);
             surf.SetAnchorsPreset(LayoutPreset.FullRect, true);
         }
+        InsetBackground(surf);
         surf.Update(paint, texture);
     }
 }

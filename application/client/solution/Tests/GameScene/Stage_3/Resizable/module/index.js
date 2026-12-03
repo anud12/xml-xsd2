@@ -4,6 +4,11 @@ export default (hostApi) => {
     frames: [{ sprite: hostApi.ui.getSpritePNG("texture.png") }],
     duration: hostApi.runtime.number.of(1),
   })
+  const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
+    duration: hostApi.runtime.number.of(1),
+  })
+
   hostApi.ui.window(
     "resizable",
     {
@@ -12,7 +17,12 @@ export default (hostApi) => {
         height: 200,
         x: 100,
         y: 100,
-        resizable: { horizontal: true, vertical: true },
+        border: {
+          placement: "inside",
+          width: 3,
+          texture: { animation: borderAnim, fill: { width: "stretch", height: "stretch" } },
+          resize: { horizontal: true, vertical: true },
+        },
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

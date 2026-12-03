@@ -35,6 +35,7 @@ public partial class UiWindow
     bool _resizing;
     const int EdgeLeft = 1, EdgeRight = 2, EdgeTop = 4, EdgeBottom = 8;
     const float ResizeHitZone = 6f; // px edge/corner hit thickness
+    int ResizeHitZoneNow => (int)Math.Max(_borderWidth, ResizeHitZone);
     // On-top edge grips: keep the 6px resize hit zones reachable even when
     // content (e.g. an entity list) fills the window to its edges.
     Godot.Control[] _resizeGrips;
@@ -414,10 +415,12 @@ public partial class UiWindow
         var w = Size.X;
         var h = Size.Y;
         int edge = 0;
-        if (local.X <= ResizeHitZone) edge |= EdgeLeft;
-        if (local.X >= w - ResizeHitZone) edge |= EdgeRight;
-        if (local.Y <= ResizeHitZone) edge |= EdgeTop;
-        if (local.Y >= h - ResizeHitZone) edge |= EdgeBottom;
+        // Keep the host hit test aligned with the grips and configured border.
+        var hitZone = ResizeHitZoneNow;
+        if (local.X <= hitZone) edge |= EdgeLeft;
+        if (local.X >= w - hitZone) edge |= EdgeRight;
+        if (local.Y <= hitZone) edge |= EdgeTop;
+        if (local.Y >= h - hitZone) edge |= EdgeBottom;
         // Mask out disabled axes (opt-in per axis): a disabled axis contributes
         // no edges, so a corner over a disabled axis degrades to the single
         // enabled edge (or nothing when neither axis is enabled there).
@@ -442,13 +445,13 @@ public partial class UiWindow
         var grips = new List<Godot.Control>();
         if (_resizableHorizontal)
         {
-            grips.Add(CreateResizeGrip("__resizeGripLeft",   0f, 0f, 0f, 1f,  0f,           0f,           ResizeHitZone, 0f));
-            grips.Add(CreateResizeGrip("__resizeGripRight",  1f, 0f, 1f, 1f, -ResizeHitZone, 0f,           0f,           0f));
+            grips.Add(CreateResizeGrip("__resizeGripLeft",   0f, 0f, 0f, 1f,  0f,           0f,           ResizeHitZoneNow, 0f));
+            grips.Add(CreateResizeGrip("__resizeGripRight",  1f, 0f, 1f, 1f, -ResizeHitZoneNow, 0f,           0f,           0f));
         }
         if (_resizableVertical)
         {
-            grips.Add(CreateResizeGrip("__resizeGripTop",    0f, 0f, 1f, 0f,  0f,           0f,           0f,           ResizeHitZone));
-            grips.Add(CreateResizeGrip("__resizeGripBottom", 0f, 1f, 1f, 1f,  0f,          -ResizeHitZone, 0f,           0f));
+            grips.Add(CreateResizeGrip("__resizeGripTop",    0f, 0f, 1f, 0f,  0f,           0f,           0f,           ResizeHitZoneNow));
+            grips.Add(CreateResizeGrip("__resizeGripBottom", 0f, 1f, 1f, 1f,  0f,          -ResizeHitZoneNow, 0f,           0f));
         }
         _resizeGrips = grips.ToArray();
     }

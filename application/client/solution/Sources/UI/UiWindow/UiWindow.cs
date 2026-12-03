@@ -61,6 +61,8 @@ public partial class UiWindow : Control, IControlDuplicateState
     bool _resizableHorizontal;
     bool _resizableVertical;
     bool _resizableKeepAspect;
+    float _borderWidth;
+    bool _borderOutsidePlacement;
     Vector2 _userSize = Vector2.Zero;
     bool _hasUserPosition;
     Vector2 _userPosition = Vector2.Zero;

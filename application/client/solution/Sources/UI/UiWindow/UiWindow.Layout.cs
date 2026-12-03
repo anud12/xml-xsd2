@@ -201,6 +201,8 @@ public partial class UiWindow
         // `border.paint` carries the resolved fill (default a nine-slice frame
         // at `width`); an explicit paint overrides it.
         var paint = ParsePaintSpec(border, "paint", UiPaintSpec.Frame(width));
+        paint = new UiPaintSpec(paint.TileWidth, paint.TileHeight, paint.KeepAspect,
+            paint.FitWidth, paint.FitHeight, paint.SliceWidth, paint.SliceHeight, true);
         surf.Update(paint, ImageTexture.CreateFromImage(img));
     }
 
@@ -682,7 +684,7 @@ public partial class UiWindow
 
     BoxContainer CreateBox(bool vertical)
     {
-        var box = new BoxContainer { Name = "box", Vertical = vertical };
+        var box = new InsetBox { Name = "box", Vertical = vertical };
         box.AddThemeConstantOverride("separation", 0);
         box.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(box);
