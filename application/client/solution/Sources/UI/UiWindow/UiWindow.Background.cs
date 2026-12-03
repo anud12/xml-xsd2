@@ -482,7 +482,10 @@ public partial class UiWindow
             return;
         }
         _animTexture = CreateTextureTimed(data);
-        SetBackground(_animTexture);
+        if (_titleAnimationSurface != null)
+            _titleAnimationSurface.Update(_titleAnimationPaint, _animTexture);
+        else
+            SetBackground(_animTexture);
     }
 
     string? _currentFramePath;

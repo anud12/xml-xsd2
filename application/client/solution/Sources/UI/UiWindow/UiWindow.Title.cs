@@ -1,4 +1,6 @@
 using Godot;
+using NewGameProject.UI;
+using RuntimeInterop = NewGameProject.Runtime.RuntimeInterop;
 using System.Text.Json;
 
 namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
@@ -8,6 +10,8 @@ namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
 public partial class UiWindow
 {
     const float TitleBarHeight = 20f;
+    UiTextureSurface? _titleAnimationSurface;
+    UiPaintSpec _titleAnimationPaint = UiPaintSpec.Cover;
 
     /// options.title: draws a title strip across the window top with the
     /// title text centered, and makes the window draggable by the strip
@@ -16,7 +20,10 @@ public partial class UiWindow
     /// edge/corner resize hit zones keep precedence over the strip.
     void ApplyTitle(JsonElement opts)
     {
-        var title = TryStr(opts, "title");
+        var titleValue = opts.ValueKind == JsonValueKind.Object && opts.TryGetProperty("title", out var tv) ? tv : default;
+        var title = titleValue.ValueKind == JsonValueKind.String ? titleValue.GetString()
+            : titleValue.ValueKind == JsonValueKind.Object && titleValue.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString()
+            : null;
         if (string.IsNullOrEmpty(title))
         {
             if (_titleBar != null)
@@ -50,7 +57,85 @@ public partial class UiWindow
             _titleBar.GuiInput += OnTitleBarGuiInput;
         }
         _titleLabel.Text = title;
+        if (titleValue.ValueKind == JsonValueKind.Object
+            && (!titleValue.TryGetProperty("background", out var background)
+                || background.ValueKind == JsonValueKind.Null
+                || background.ValueKind == JsonValueKind.Undefined))
+        {
+            // Enforcement lives in the JS host; the ABI collapses string/object titles so C# cannot distinguish them.
+            _titleBar.Color = new Color(0.13f, 0.14f, 0.18f);
+            ApplyTitleInset(TitleBarHeight);
+            return;
+        }
+        ApplyTitleBackground(titleValue);
         ApplyTitleInset(TitleBarHeight);
+    }
+
+    void ApplyTitleBackground(JsonElement title)
+    {
+        if (_titleBar == null) return;
+        var surface = _titleBar.GetNodeOrNull<UiTextureSurface>("__titleBackground");
+        _titleBar.Color = new Color(0.13f, 0.14f, 0.18f);
+        if (title.ValueKind != JsonValueKind.Object || !title.TryGetProperty("background", out var background))
+        {
+            if (surface != null) { _titleBar.RemoveChild(surface); surface.QueueFree(); }
+            _titleAnimationSurface = null;
+            return;
+        }
+        if (surface == null)
+        {
+            surface = new UiTextureSurface { Name = "__titleBackground", MouseFilter = MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
+            surface.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            _titleBar.AddChild(surface);
+            _titleBar.MoveChild(surface, 0);
+        }
+        _titleAnimationSurface = surface;
+        _titleAnimationPaint = ResolveUiTexturePaint(background);
+
+        // Animation backgrounds share the body's frame clock and frame loader;
+        // resolve the first frame synchronously in test mode.
+        if (background.ValueKind == JsonValueKind.Object
+            && background.TryGetProperty("name", out var directName)
+            && directName.ValueKind == JsonValueKind.String)
+        {
+            var name = directName.GetString();
+            if (!string.IsNullOrEmpty(name))
+            {
+                if (_animName != name)
+                {
+                    _animName = name;
+                    _animDurationTicks = 1;
+                    _animLoop = false;
+                    _animStartTime = UiState.GetOrSetAnimStartTime(_nodeId);
+                    _animLastElapsed = -1;
+                    _currentFramePath = null;
+                }
+                if (background.TryGetProperty("duration", out var duration) && duration.ValueKind == JsonValueKind.Number)
+                    _animDurationTicks = Math.Max(1, (int)duration.GetDouble());
+                if (background.TryGetProperty("loop", out var loop) && loop.ValueKind == JsonValueKind.True)
+                    _animLoop = true;
+                if (_titleAnimationSurface.Texture == null) AdvanceAnimationFrame(true);
+                if (_titleAnimationSurface != null) return;
+            }
+        }
+
+        if (background.ValueKind == JsonValueKind.String)
+        {
+            var path = background.GetString();
+            if (!string.IsNullOrEmpty(path) && RuntimeInterop.GetFileFromArchive().TryGetValue(path, out var data))
+            {
+                var tex = CreateTextureTimed(data);
+                surface.Update(_titleAnimationPaint, tex);
+                return;
+            }
+        }
+        var texture = ResolveUiTexture(background);
+        if (texture != null) surface.Update(_titleAnimationPaint, texture);
+        else
+        {
+            _titleAnimationSurface = null;
+            surface.QueueFree();
+        }
     }
 
     /// Insets the flow container (and any folded text label) below the title

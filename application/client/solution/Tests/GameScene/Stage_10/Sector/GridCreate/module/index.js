@@ -1,6 +1,6 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const cave = hostApi.world.sectorGrid(hostApi.runtime.string.of("cave"));
+  const cave = hostApi.world.sectorGrid(hostApi.runtime.string.of("cave"))
   hostApi.runtime.setEntity({
     id: hostApi.runtime.string.of("room-a"),
     entityListMap: { members: [] },
@@ -17,5 +17,5 @@ export default (hostApi) => {
         },
       ],
     },
-  });
-};
+  })
+}

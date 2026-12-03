@@ -1,11 +1,9 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const background = hostApi.runtime.setAnimation(hostApi.runtime.string.of("background"), {
-    frames: [
-      { sprite: hostApi.ui.getSpritePNG("background.png") },
-    ],
+    frames: [{ sprite: hostApi.ui.getSpritePNG("background.png") }],
     duration: hostApi.runtime.number.of(1),
-  });
+  })
 
   // Fit fill: uniform scale (min), centered, letterboxed (contain).
   hostApi.ui.window("fitted", {
@@ -17,5 +15,5 @@ export default (hostApi) => {
         fill: { width: "fit", height: "fit" },
       },
     },
-  });
+  })
 }

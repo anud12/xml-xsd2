@@ -442,17 +442,43 @@ function (root) {
         return ref;
     }
 
+    function validateWindowTitle(panel, id) {
+        var title = panel && panel.title;
+        if (title == null || typeof title !== 'object' || Array.isArray(title)) return;
+        var background = title.background;
+        var valid = typeof background === 'string' && background.length > 0
+            || background != null && typeof background === 'object' && !Array.isArray(background)
+                && (background.animation != null || background.name != null);
+        if (!valid) throw new Error('ui: window "' + id + '" title.background is required (UiTexture)');
+    }
+
     function normalizeOptions(options) {
         if (!options || typeof options !== 'object') return options;
-        if (options.background == null) return options;
-        var bg = backgroundRef(options.background);
-        if (bg === options.background) return options;
-        var copy = {};
-        for (var k in options) {
-            if (Object.prototype.hasOwnProperty.call(options, k)) copy[k] = options[k];
+        var title = options.title;
+        var normalizeTitle = title != null && typeof title === 'object' && !Array.isArray(title)
+            && title.background != null && typeof title.background !== 'string';
+        if (normalizeTitle) {
+            var titleBackground = backgroundRef(title.background);
+            if (titleBackground !== title.background) {
+                title.background = titleBackground;
+            }
         }
-        copy.background = bg;
-        return copy;
+        if (options.background == null) return options;
+        var copy = null;
+        function out() {
+            if (!copy) {
+                copy = {};
+                for (var k in options) {
+                    if (Object.prototype.hasOwnProperty.call(options, k)) copy[k] = options[k];
+                }
+            }
+            return copy;
+        }
+        if (options.background != null) {
+            var bg = backgroundRef(options.background);
+            if (bg !== options.background) out().background = bg;
+        }
+        return copy || options;
     }
 
     function resolveHoverOptions(options) {
@@ -1379,11 +1405,13 @@ function (root) {
         },
         window: function (id, options, children) {
             var panel = (options && typeof options.panel === 'object') ? options.panel : {};
+            panel = normalizeOptions(panel);
+            validateWindowTitle(panel, id);
             var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
             return parentHandle(register({
                 id: id,
                 kind: 'window',
-                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel)))), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
+                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
                 children: childIds(children)
             }));
         },

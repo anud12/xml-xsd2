@@ -19,7 +19,7 @@ public partial class TestClass : Steps
         UiCameraOptions.PanKeyLeft = "Left"; UiCameraOptions.PanKeyRight = "Right";
         UiCameraOptions.PanKeyUp = "Up"; UiCameraOptions.PanKeyDown = "Down";
         AddFileToArchive("module/index.js", "index.js")
-            .AddFileToArchive("module/manifest.json", "manifest.json")
+            .AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/title-tex.png", "title-tex.png")
             .AddFileToArchive("module/bg-checker.png", "bg-checker.png")
             .AddFileToArchive("module/bg-stripes.png", "bg-stripes.png")
             .EnsureDllAccessible().ProcessArchive();

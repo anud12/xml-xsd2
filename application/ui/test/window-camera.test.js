@@ -20,6 +20,28 @@ test('camera survives normalization and unrelated options are discarded', () => 
   assert.notStrictEqual(node.options.camera, camera);
   assert.deepStrictEqual(Object.keys(node.options), ['panel', 'camera']);
 });
+test('title object requires a UiTexture background while legacy strings remain valid', () => {
+  host.clear(); registered = [];
+  assert.throws(() => host.window('missing-bg', { panel: { title: { name: 'X' } } }),
+    /ui: window "missing-bg" title\.background is required \(UiTexture\)/);
+  host.clear(); registered = [];
+  host.window('plain-title', { panel: { title: 'Plain' } });
+  assert.strictEqual(registered[0].options.panel.title, 'Plain');
+});
+test('panel title object and background survive window normalization', () => {
+  const title = { name: 't', background: { animation: { name: 'some-anim' }, fill: { width: 'stretch', height: 'stretch' } } };
+  const node = registerWindow(null, { panel: { title } });
+  assert.strictEqual(node.options.panel.title.name, 't');
+  assert.deepStrictEqual(node.options.panel.title.background, title.background);
+});
+test('title animation handle is normalized before transport', () => {
+  host.clear(); registered = [];
+  const animation = { name: 'title-still', toJSON() { return this.name; } };
+  globalThis.__registeredAnimations = { 'title-still': { frames: ['still.png'], duration: 2, loop: true } };
+  const node = registerWindow(null, { panel: { title: { name: 'Title', background: { animation, fill: { width: 'stretch', height: 'stretch' } } } } });
+  assert.deepStrictEqual(node.options.panel.title.background.animation, { name: 'title-still', duration: 2, loop: true });
+  assert.strictEqual(Object.getPrototypeOf(node.options.panel.title.background.animation), Object.prototype);
+});
 test('non-object camera is dropped', () => {
   for (const camera of [true, false, null, [], 'camera']) {
     const node = registerWindow(camera);

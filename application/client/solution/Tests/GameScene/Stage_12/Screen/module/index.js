@@ -1,13 +1,11 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const font = hostApi.ui.setFont({ file: "fonts/Ubuntu-Regular.ttf", size: 16, color: "#FFFFFF" });
-  const {number, string} = hostApi.runtime;
+  const font = hostApi.ui.setFont({ file: "fonts/Ubuntu-Regular.ttf", size: 16, color: "#FFFFFF" })
+  const { number, string } = hostApi.runtime
   const texture = hostApi.runtime.setAnimation(string.of("texture"), {
-    frames: [
-      { sprite: hostApi.ui.getSpritePNG("texture.png") },
-    ],
+    frames: [{ sprite: hostApi.ui.getSpritePNG("texture.png") }],
     duration: number.of(1),
-  });
+  })
 
   // Screen A's clickable child: swaps the current screen to screen B.
   const target = hostApi.ui.window("s1-target", {
@@ -16,21 +14,40 @@ export default (hostApi) => {
       y: 50,
       width: 100,
       height: 40,
-      background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
+      background: {
+        animation: texture,
+        fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+      },
       onClick: () => {
         hostApi.ui.setScreen(
-          { screen: { background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } }} },
-          hostApi.ui.window("s2-screen", { panel: {} }, [hostApi.ui.text("s2-label", "screen-b", font)])
-        );
+          {
+            screen: {
+              background: {
+                animation: texture,
+                fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+              },
+            },
+          },
+          hostApi.ui.window("s2-screen", { panel: {} }, [
+            hostApi.ui.text("s2-label", "screen-b", font),
+          ]),
+        )
       },
     },
-  });
+  })
 
   // The current screen: full viewport, below app buttons and windows.
   hostApi.ui.setScreen(
-    { screen: { background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } }} },
-    target
-  );
+    {
+      screen: {
+        background: {
+          animation: texture,
+          fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+        },
+      },
+    },
+    target,
+  )
 
   // A regular window: above the screen.
   hostApi.ui.window("top-win", {
@@ -39,7 +56,10 @@ export default (hostApi) => {
       y: 400,
       width: 50,
       height: 50,
-      background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
+      background: {
+        animation: texture,
+        fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+      },
     },
-  });
-};
+  })
+}

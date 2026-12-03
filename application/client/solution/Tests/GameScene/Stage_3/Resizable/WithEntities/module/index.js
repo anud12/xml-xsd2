@@ -8,43 +8,51 @@
  */
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const { number, string } = hostApi.runtime;
+  const { number, string } = hostApi.runtime
 
   const texture = hostApi.runtime.setAnimation(string.of("texture"), {
     frames: [{ sprite: hostApi.ui.getSpritePNG("texture.png") }],
     duration: number.of(1),
-  });
+  })
   const itemTexture = hostApi.runtime.setAnimation(string.of("item"), {
     frames: [{ sprite: hostApi.ui.getSpritePNG("item.png") }],
     duration: number.of(1),
-  });
+  })
 
   // Two child entities that the panel renders through its entityList.
-  const entA = hostApi.runtime.setEntity({ id: string.of("ent-a") });
-  const entB = hostApi.runtime.setEntity({ id: string.of("ent-b") });
+  const entA = hostApi.runtime.setEntity({ id: string.of("ent-a") })
+  const entB = hostApi.runtime.setEntity({ id: string.of("ent-b") })
   const entContainer = hostApi.runtime.setEntity({
     id: string.of("ent-container"),
     entityListMap: { members: [entA, entB] },
-  });
+  })
 
-  hostApi.ui.window("resizable-entities", {
-    panel: {
-      width: 200,
-      height: 200,
-      x: 350,
-      y: 100,
-      resizable: { horizontal: true, vertical: true },
-      background: { animation: texture, fill: { width: "stretch", height: "stretch" } },
+  hostApi.ui.window(
+    "resizable-entities",
+    {
+      panel: {
+        width: 200,
+        height: 200,
+        x: 350,
+        y: 100,
+        resizable: { horizontal: true, vertical: true },
+        background: { animation: texture, fill: { width: "stretch", height: "stretch" } },
+      },
     },
-  }, [
-    hostApi.ui.entityList("ents", { group: entContainer, list: "members" }, (entity) => [
-      hostApi.ui.window(entity.id, {
-        panel: {
-          width: 60,
-          height: 20,
-          background: { animation: itemTexture, fill: { width: "stretch", height: "stretch" } },
-        },
-      }, []),
-    ]),
-  ]);
+    [
+      hostApi.ui.entityList("ents", { group: entContainer, list: "members" }, (entity) => [
+        hostApi.ui.window(
+          entity.id,
+          {
+            panel: {
+              width: 60,
+              height: 20,
+              background: { animation: itemTexture, fill: { width: "stretch", height: "stretch" } },
+            },
+          },
+          [],
+        ),
+      ]),
+    ],
+  )
 }

@@ -1,4 +1,2 @@
 /** @type {ModuleEntrypoint} */
-export default (hostApi) => {
-  
-}
+export default (hostApi) => {}

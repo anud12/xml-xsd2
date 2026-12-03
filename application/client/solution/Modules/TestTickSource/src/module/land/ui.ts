@@ -17,6 +17,11 @@ export const landUi = (hostApi: HostApi) => {
     duration: hostApi.runtime.number.of(1),
   });
 
+  const titleTex = hostApi.runtime.setAnimation(hostApi.runtime.string.of("land-title-tex"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("assets/black_pixel.png") }],
+    duration: hostApi.runtime.number.of(1),
+  });
+
   const portrait = hostApi.runtime.setAnimation(hostApi.runtime.string.of("land-portrait"), {
     frames: getLandSprites(hostApi).map(value => ({ sprite: value })),
     duration: hostApi.runtime.number.of(1),
@@ -29,7 +34,7 @@ export const landUi = (hostApi: HostApi) => {
       y: 250,
       width: 190,
       height: 400,
-      title: "Lands",
+      title: { name: "Lands", background: {animation: titleTex, fill: {width: "stretch", height: "stretch" as const}} },
       layout: "column",
       background: {
         animation: track,

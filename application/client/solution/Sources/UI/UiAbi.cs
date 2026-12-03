@@ -203,6 +203,7 @@ public static class UiAbi
         public byte ProgressOrientation;
         public uint ProgressSteps;
         public uint Title;
+        public UiBackground TitleBackground;
         public uint PinnableKey;
         public uint BodyColor;
         public byte HasFont;

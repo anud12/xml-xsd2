@@ -1,17 +1,13 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const background = hostApi.runtime.setAnimation(hostApi.runtime.string.of("background"), {
-    frames: [
-      { sprite: hostApi.ui.getSpritePNG("background.png") },
-    ],
+    frames: [{ sprite: hostApi.ui.getSpritePNG("background.png") }],
     duration: hostApi.runtime.number.of(1),
-  });
+  })
   const border = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
-    frames: [
-      { sprite: hostApi.ui.getSpritePNG("border.png") },
-    ],
+    frames: [{ sprite: hostApi.ui.getSpritePNG("border.png") }],
     duration: hostApi.runtime.number.of(1),
-  });
+  })
 
   // Every textured slot is the unified { animation, fill, nineSlice? } shape.
   // The explicit fills flow through the whole pipeline (module -> host.js ->
@@ -47,5 +43,5 @@ export default (hostApi) => {
         },
       },
     },
-  });
+  })
 }

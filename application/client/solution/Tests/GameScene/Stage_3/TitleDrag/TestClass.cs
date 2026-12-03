@@ -1,6 +1,7 @@
 using GdUnit4.Examples.Basics.Setup.Sources.UI;
 using Godot;
 using NewGameProject.Tests.XUnit;
+using NewGameProject.Runtime;
 using Vector2 = Godot.Vector2;
 
 namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.TitleDrag;
@@ -14,6 +15,9 @@ public partial class TestClass : Steps {
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
+                .AddFileToArchive("module/title-texture.png", "title-texture.png")
+                .AddFileToArchive("module/title-frame-a.png", "title-frame-a.png")
+                .AddFileToArchive("module/title-frame-b.png", "title-frame-b.png")
                 .EnsureDllAccessible()
                 .ProcessArchive();
 
@@ -31,6 +35,19 @@ public partial class TestClass : Steps {
             Assertions.AssertThat((float)titleBar.Size.Y)
                 .OverrideFailureMessage("title bar strip height should be 20")
                 .IsEqual(20f);
+            var texturedBar = scene.Window("titled-texture").GetNode<Godot.ColorRect>("__titleBar");
+            var titleSurface = texturedBar.GetNodeOrNull<UiTextureSurface>("__titleBackground");
+            Assertions.AssertThat(titleSurface != null && titleSurface.Texture != null)
+                .OverrideFailureMessage("textured title should have a populated UiTextureSurface")
+                .IsTrue();
+            Assertions.AssertThat((float)titleSurface.Size.Y)
+                .OverrideFailureMessage("title surface height should be 20")
+                .IsEqual(20f);
+            var resizableTitle = scene.Window("titled-resizable").GetNode<Godot.Label>("__titleBar/__titleLabel");
+            Assertions.AssertThat(resizableTitle.Text)
+                .OverrideFailureMessage("legacy string title should render its label")
+                .IsEqual("Resizable");
+
             var label = panel.GetNode<Godot.Label>("__titleBar/__titleLabel");
             Assertions.AssertThat(label.Text)
                 .OverrideFailureMessage("title label should show the title text")
@@ -118,6 +135,46 @@ public partial class TestClass : Steps {
                 .OverrideFailureMessage($"Error: {e.Message}\n{e.StackTrace}")
                 .IsFalse();
         }
+    }
+
+    [TestCategory("Step_3")]
+    [TestCase(Timeout = 10_000)]
+    [RequireGodotRuntime]
+    public async Task Given_multi_frame_title_background_it_advances_over_ticks() {
+        AddFileToArchive("module/index.js", "index.js")
+            .AddFileToArchive("module/manifest.json", "manifest.json")
+            .AddFileToArchive("module/title-frame-a.png", "title-frame-a.png")
+            .AddFileToArchive("module/title-frame-b.png", "title-frame-b.png")
+            .EnsureDllAccessible()
+            .ProcessArchive();
+
+        var scene = await AttachUiScene();
+        var window = scene.Window("titled-animated");
+        var point = window.GlobalPosition + new Vector2(15, 10);
+        // Capture the initial rendered frame color, then advance the RUNTIME
+        // clock (not just rendered frames) so the animation can move.
+        using var beforeImage = runner.Scene().GetViewport().GetTexture().GetImage();
+        var before = beforeImage.GetPixel((int)point.X, (int)point.Y);
+        bool beforeRed = before.R > 0.6f && before.G < 0.4f && before.B < 0.4f;
+        bool beforeBlue = before.B > 0.6f && before.G < 0.4f && before.R < 0.4f;
+        Assertions.AssertThat(beforeRed || beforeBlue)
+            .OverrideFailureMessage($"Expected a saturated initial title frame (red or blue), got {before}")
+            .IsTrue();
+
+        // duration=1 with 2 frames -> 1 tick per frame; advance the runtime clock by
+        // 2 ticks (a full frame period) and pump a frame so _Process advances it.
+        RuntimeInterop.RunIteration(2);
+        await runner.SimulateFrames(1);
+        using var afterImage = runner.Scene().GetViewport().GetTexture().GetImage();
+        var after = afterImage.GetPixel((int)point.X, (int)point.Y);
+        bool afterRed = after.R > 0.6f && after.G < 0.4f && after.B < 0.4f;
+        bool afterBlue = after.B > 0.6f && after.G < 0.4f && after.R < 0.4f;
+        Assertions.AssertThat(afterRed || afterBlue)
+            .OverrideFailureMessage($"Expected a saturated advanced title frame (red or blue), got {after}")
+            .IsTrue();
+        Assertions.AssertThat(beforeRed != afterRed || beforeBlue != afterBlue)
+            .OverrideFailureMessage($"Expected the title frame to change (was {before}, now {after})")
+            .IsTrue();
     }
 
     /// Presses the window's local point, drags by the given offset, releases —

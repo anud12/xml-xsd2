@@ -5,12 +5,12 @@
 // ListReadOnlyExpression<StringReadOnlyExpression> — not the original
 // ListReadOnlyExpression<EntityReadOnlyExpression>.
 /** @type {import("module_types/primitives/ListExpression").ListReadOnlyExpression<import("module_types/dataExpression/Entity").EntityReadOnlyExpression>} */
-const list = /** @type {any} */ (globalThis);
+const list = /** @type {any} */ (globalThis)
 
-const mapped = list.map((e) => e.id);
+const mapped = list.map((e) => e.id)
 
 // Fails the lint unless `mapped` is exactly a list of the mapped element type.
 /** @type {import("module_types/primitives/ListExpression").ListReadOnlyExpression<import("module_types/primitives/stringExpression").StringReadOnlyExpression>} */
-const mappedIsStringList = mapped;
+const mappedIsStringList = mapped
 
-export default mappedIsStringList;
+export default mappedIsStringList

@@ -1,12 +1,14 @@
 /** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
-  const { string, number } = runtime;
-  const ids = ["entity-a", "entity-b", "entity-c"];
-  const entities = ids.map(id => runtime.setEntity({
-    id: string.of(id),
-    stringMap: { label: string.of(id) },
-    numberMap: { touched: number.of(0) },
-  }));
+  const { string, number } = runtime
+  const ids = ["entity-a", "entity-b", "entity-c"]
+  const entities = ids.map((id) =>
+    runtime.setEntity({
+      id: string.of(id),
+      stringMap: { label: string.of(id) },
+      numberMap: { touched: number.of(0) },
+    }),
+  )
   /** @typedef {typeof entities[number]} Entity */
   const selection = ui.setSlot("selection", {
     initial: { entity: entities[0], label: string.of("none"), stats: { count: number.of(0) } },
@@ -17,20 +19,23 @@ export default ({ ui, runtime }) => {
         stats: { count: current.stats.count.sum(number.of(1)) },
       }),
     },
-  });
+  })
 
   const touch = runtime.setEffect({
     name: string.of("touch-selected"),
     prepare: (_ctx, /** @type {{ entity: Entity, count: number }} */ input) => input,
     apply: (ctx, { entity: target, count }) => {
-      ctx.getMutableEntityBy({ filters: [entity => entity.isSameEntity(target)] })
-        .forEach((entity) => entity.number_map.put("touched", () => runtime.maybe.of(number.of(count))));
+      ctx
+        .getMutableEntityBy({ filters: [(entity) => entity.isSameEntity(target)] })
+        .forEach((entity) =>
+          entity.number_map.put("touched", () => runtime.maybe.of(number.of(count))),
+        )
     },
-  });
+  })
   const useSelection = runtime.setAction({
     name: string.of("use-selection"),
     apply: (ctx) => ctx.emitEffect(touch, ctx.args),
-  });
+  })
 
   /** @returns {import("../../../../../../../module_types/ui/Ui").UiTexture} */
   const texture = (name, file) => ({
@@ -39,34 +44,55 @@ export default ({ ui, runtime }) => {
       duration: number.of(1),
     }),
     fill: { width: "stretch", height: "stretch" },
-  });
-  const idle = texture("entity-idle", "idle.png");
-  const selected = texture("entity-selected", "selected.png");
+  })
+  const idle = texture("entity-idle", "idle.png")
+  const selected = texture("entity-selected", "selected.png")
 
   entities.forEach((entity, index) => {
-    ui.window(`select-${ids[index]}`, {
-      panel: {
-        x: 20 + index * 120, y: 50, width: 100, height: 80,
-        background: () => selection.state.stats.count.isGreaterThan(number.of(0))
-          .ifTrue(() => selection.state.entity.isSameEntity(entity).ifTrue(() => selected).or(() => idle))
-          .or(() => idle),
-        onClick: (ctx) => ctx.emitSetter(selection.setters.select, entity),
+    ui.window(
+      `select-${ids[index]}`,
+      {
+        panel: {
+          x: 20 + index * 120,
+          y: 50,
+          width: 100,
+          height: 80,
+          background: () =>
+            selection.state.stats.count
+              .isGreaterThan(number.of(0))
+              .ifTrue(() =>
+                selection.state.entity
+                  .isSameEntity(entity)
+                  .ifTrue(() => selected)
+                  .or(() => idle),
+              )
+              .or(() => idle),
+          onClick: (ctx) => ctx.emitSetter(selection.setters.select, entity),
+        },
       },
-    }, []);
-  });
+      [],
+    )
+  })
 
-  ui.window("use-selection", {
-    panel: {
-      x: 20, y: 130, width: 160, height: 80,
-      onClick: (ctx) => {
-        selection.state.stats.count.isGreaterThan(number.of(0)).ifTrue(() => {
-          ctx.emitAction(useSelection, {
-            entity: selection.state.entity,
-            count: selection.state.stats.count,
-          });
-          return selection.state.stats.count;
-        });
+  ui.window(
+    "use-selection",
+    {
+      panel: {
+        x: 20,
+        y: 130,
+        width: 160,
+        height: 80,
+        onClick: (ctx) => {
+          selection.state.stats.count.isGreaterThan(number.of(0)).ifTrue(() => {
+            ctx.emitAction(useSelection, {
+              entity: selection.state.entity,
+              count: selection.state.stats.count,
+            })
+            return selection.state.stats.count
+          })
+        },
       },
     },
-  }, [ui.field("selected-entity", { value: selection.state.label })]);
-};
+    [ui.field("selected-entity", { value: selection.state.label })],
+  )
+}

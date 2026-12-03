@@ -15,6 +15,11 @@ export const inventoryUi = (hostApi: HostApi) => {
     duration: hostApi.runtime.number.of(1),
   });
 
+  const titleTex = hostApi.runtime.setAnimation(hostApi.runtime.string.of("inventory-title-tex"), {
+    frames: [{sprite: hostApi.ui.getSpritePNG("assets/black_pixel.png")}],
+    duration: hostApi.runtime.number.of(1),
+  });
+
   const portrait = hostApi.runtime.setAnimation(hostApi.runtime.string.of("inventory-portrait"), {
     frames: getLandSprites(hostApi).map(value => ({sprite: value})),
     duration: hostApi.runtime.number.of(1),
@@ -28,7 +33,7 @@ export const inventoryUi = (hostApi: HostApi) => {
       y: 100,
       width: 300,
       height: 100,
-      title: "Inventory",
+      title: { name: "Inventory", background: {animation: titleTex, fill: {width: "stretch", height: "stretch" as const}} },
       layout: "row",
       overflow: {
         width: "scroll",

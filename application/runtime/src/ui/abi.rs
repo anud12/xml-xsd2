@@ -270,6 +270,8 @@ pub struct UiNodeOptions {
     /// title strip across the window top and the user can drag the window
     /// by it.
     pub title: u32,
+    /// Title bar background color or archived image path (NO_STR when absent).
+    pub title_background: UiBackground,
     /// Pin key from panel.pinnable.key, or NO_STR when absent.
     pub pinnable_key: u32,
     /// Optional HTML color for a normal-Z window body fill.
@@ -842,6 +844,7 @@ fn empty_options() -> UiNodeOptions {
         progress_orientation: 0,
         progress_steps: 100,
         title: NO_STR,
+        title_background: UiBackground { kind: UI_BG_NONE, loop_: 0, duration: 0.0, path: NO_STR, name: NO_STR, map: NO_STR, layer_count: 0, layers: std::ptr::null(), paint: UiPaintSpec::stretch() },
         pinnable_key: NO_STR,
         body_color: NO_STR,
         has_font: 0,
@@ -1172,6 +1175,7 @@ fn parse_background(
             Value::String(s) if !s.is_empty() => {
                 b.kind = UI_BG_STATIC;
                 b.path = slab.intern(s);
+                b.name = slab.intern(s);
             }
             Value::Object(m) => {
                 if m.get("animation").is_some() {
@@ -1202,6 +1206,11 @@ fn parse_background_ref(
     layer_base: *mut UiMapLayer,
 ) {
     match v {
+        Value::String(s) if !s.is_empty() => {
+            b.kind = UI_BG_STATIC;
+            b.path = slab.intern(s);
+            b.name = slab.intern(s);
+        }
         Value::Object(m) => {
             if m.get("name").and_then(|n| n.as_str()).is_some() {
                 b.kind = UI_BG_ANIMATION;
@@ -1524,7 +1533,17 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     o.anchor = opt_str(panel, "anchor", slab);
     o.anchor_child = opt_str(panel, "anchorChild", slab);
     o.align = opt_str(panel, "align", slab);
-    o.title = opt_str(panel, "title", slab);
+    let title = panel.get("title");
+    if let Some(title) = title {
+        if let Some(name) = title.as_str() {
+            o.title = if name.is_empty() { NO_STR } else { slab.intern(name) };
+        } else if let Some(title) = title.as_object() {
+            o.title = title.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| slab.intern(s)).unwrap_or(NO_STR);
+            let mut title_options = Map::new();
+            if let Some(background) = title.get("background") { title_options.insert("background".into(), background.clone()); }
+            o.title_background = parse_background(&title_options, slab, r.layers);
+        }
+    }
     if let Some(axes) = opts.get("resolvedTrackAxes") {
         o.resolved_track_axes = slab.intern(&axes.to_string());
     }
@@ -2040,6 +2059,19 @@ mod tests {
     }
 
     #[test]
+    fn title_background_bare_string_is_preserved_as_static_name() {
+        let value: Value = serde_json::from_str(r#"{"kind":"window","id":"t1","options":{"panel":{"title":{"name":"N","background":{"animation":"bare-anim-name","fill":{"width":"stretch","height":"stretch"}}}}}}"#).unwrap();
+        let mut slab = Slab::measuring(0);
+        let regions = NodeRegions {
+            children: ptr::null_mut(), col_tracks: ptr::null_mut(), row_tracks: ptr::null_mut(),
+            layers: ptr::null_mut(), steps: ptr::null_mut(), arg_bases: Vec::new(),
+        };
+        let opt = options_to_abi(&value["options"], &mut slab, &regions);
+        assert_eq!(opt.title_background.kind, UI_BG_STATIC);
+        assert_eq!(cstr(slab.arena_buf.as_ptr(), opt.title_background.name), "bare-anim-name");
+    }
+
+    #[test]
     fn camera_parses_combined_flags_zoom_and_limit() {
         let o = camera_abi(r#"{"panel":{},"camera":{"pan":true,"keyboardPan":true,"edgePan":true,"rotate":true,"zoom":"pointerAnchor","limit":{"overscroll":"keepInside","offset":12.5}}}"#);
         assert_eq!(o.camera_flags, 15);
@@ -2100,12 +2132,12 @@ mod tests {
         assert_eq!(s.size_background, 48);
         assert_eq!(s.size_paint_spec, 12);
         assert_eq!(s.size_on_hover, 48);
-        assert_eq!(s.size_options, 528);
-        assert_eq!(s.size_node, 576);
+        assert_eq!(s.size_options, 584);
+        assert_eq!(s.size_node, 632);
         assert_eq!(s.size_animation, 24);
         assert_eq!(s.size_snapshot, 40);
         assert_eq!(s.size_delta, 32);
-        assert_eq!(s.size_delta_op, 584);
+        assert_eq!(s.size_delta_op, 640);
         // Pointer offsets land on 8-byte boundaries.
         for off in [
             s.off_node_children,

@@ -1,6 +1,6 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const {number, string} = hostApi.runtime;
+  const { number, string } = hostApi.runtime
 
   const sequence = hostApi.runtime.setAnimation(string.of("sequence"), {
     frames: [
@@ -12,15 +12,22 @@ export default (hostApi) => {
     ],
     duration: number.of(5),
     loop: true,
-  });
+  })
 
-  hostApi.ui.window("loopPanel", {
-    panel: {
-      width: 100,
-      height: 100,
-      x: 100,
-      y: 100,
-      background: { animation: sequence, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
+  hostApi.ui.window(
+    "loopPanel",
+    {
+      panel: {
+        width: 100,
+        height: 100,
+        x: 100,
+        y: 100,
+        background: {
+          animation: sequence,
+          fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+        },
+      },
     },
-  }, []);
+    [],
+  )
 }

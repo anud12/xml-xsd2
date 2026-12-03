@@ -134,6 +134,7 @@ export type UiTexture = {
  */
 export type UiBackground = UiTexture;
 
+
 /**
  * Grid layout tracks. Modules use either weighted columns or explicit scale
  * tracks; the host consumes whatever shape the renderer supports.
@@ -295,7 +296,13 @@ export type UiPanelOptions = {
      * (native-window style). Only honored on window nodes. On a `resizable`
      * window the edge/corner resize hit zones keep precedence over the strip.
      */
-    title?: string;
+    /** Window title strip configuration. */
+    title?: {
+      /** Title text shown centered in the 20px strip. */
+      name: string;
+      /** Strip background — REQUIRED; the same texture api as `background`. */
+      background: UiTexture;
+    };
     /**
      * The entity's declared area polygons, drawn over the item sprite as a
      * solid outline (line color + thickness) and a translucent rgba body each.

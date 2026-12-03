@@ -8,7 +8,7 @@ public partial class TestClass : Steps
 {
     async Task<AssertScene> Setup()
     {
-        AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
+        AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/title-tex.png", "title-tex.png")
             .EnsureDllAccessible().ProcessArchive();
         SimulateMouse(Vector2.Zero);
         var scene = await AttachUiScene();

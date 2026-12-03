@@ -1,15 +1,14 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const {number, string, condition} = hostApi.runtime;
+  const { number, string, condition } = hostApi.runtime
 
   const first = hostApi.runtime.setAction({
     name: string.of("first"),
     apply: () => {
-      hostApi.runtime.log("___action-exists first action fired___");
-    }
-  });
+      hostApi.runtime.log("___action-exists first action fired___")
+    },
+  })
 
-  
   hostApi.runtime.setBehavior({
     name: string.of("action-exists-behavior"),
     priority: [
@@ -20,13 +19,10 @@ export default (hostApi) => {
           {
             label: "sequence",
             score: () => number.of(1),
-            do: (ctx) => [
-              ctx.action(first.name),
-              ctx.action(string.of("missing"))
-            ]
-          }
-        ]
-      }
-    ]
-  });
-};
+            do: (ctx) => [ctx.action(first.name), ctx.action(string.of("missing"))],
+          },
+        ],
+      },
+    ],
+  })
+}

@@ -8,42 +8,61 @@
  */
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const {string, number} = hostApi.runtime;
+  const { string, number } = hostApi.runtime
 
   const panelBg = hostApi.runtime.setAnimation(string.of("panelBg"), {
-    frames: [{sprite: hostApi.ui.getSpritePNG("panel_bg.png")}], duration: number.of(1),
-  });
+    frames: [{ sprite: hostApi.ui.getSpritePNG("panel_bg.png") }],
+    duration: number.of(1),
+  })
   const item = hostApi.runtime.setAnimation(string.of("item"), {
-    frames: [{sprite: hostApi.ui.getSpritePNG("item.png")}], duration: number.of(1),
-  });
+    frames: [{ sprite: hostApi.ui.getSpritePNG("item.png") }],
+    duration: number.of(1),
+  })
   // Scrollbar track / grabber textures (required by the overflow option).
   const scrollTrack = hostApi.runtime.setAnimation(string.of("scrollTrack"), {
-    frames: [{sprite: hostApi.ui.getSpritePNG("scroll_track.png")}], duration: number.of(1),
-  });
+    frames: [{ sprite: hostApi.ui.getSpritePNG("scroll_track.png") }],
+    duration: number.of(1),
+  })
   const scrollGrabber = hostApi.runtime.setAnimation(string.of("scrollGrabber"), {
-    frames: [{sprite: hostApi.ui.getSpritePNG("scroll_grabber.png")}], duration: number.of(1),
-  });
+    frames: [{ sprite: hostApi.ui.getSpritePNG("scroll_grabber.png") }],
+    duration: number.of(1),
+  })
 
-  const child = (id) => hostApi.ui.window(id, {
-    panel: {
-      width: 192, height: 40,
-      background: {animation: item, fill: {width: "stretch", height: "stretch"}},
-    },
-  }, []);
-
-  hostApi.ui.window("resizable-scroll", {
-    panel: {
-      x: 100, y: 100, width: 200, height: 200,
-      layout: "column",
-      resizable: { horizontal: true, vertical: true },
-      overflow: {
-        width: "show", height: "scroll", barSize: 8,
-        texture: {
-          track: {animation: scrollTrack, fill: {width: "stretch", height: "stretch"}},
-          grabber: {animation: scrollGrabber, fill: {width: "stretch", height: "stretch"}},
+  const child = (id) =>
+    hostApi.ui.window(
+      id,
+      {
+        panel: {
+          width: 192,
+          height: 40,
+          background: { animation: item, fill: { width: "stretch", height: "stretch" } },
         },
       },
-      background: {animation: panelBg, fill: {width: "stretch", height: "stretch"}},
+      [],
+    )
+
+  hostApi.ui.window(
+    "resizable-scroll",
+    {
+      panel: {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+        layout: "column",
+        resizable: { horizontal: true, vertical: true },
+        overflow: {
+          width: "show",
+          height: "scroll",
+          barSize: 8,
+          texture: {
+            track: { animation: scrollTrack, fill: { width: "stretch", height: "stretch" } },
+            grabber: { animation: scrollGrabber, fill: { width: "stretch", height: "stretch" } },
+          },
+        },
+        background: { animation: panelBg, fill: { width: "stretch", height: "stretch" } },
+      },
     },
-  }, [child("s1"), child("s2"), child("s3"), child("s4"), child("s5"), child("s6")]);
-};
+    [child("s1"), child("s2"), child("s3"), child("s4"), child("s5"), child("s6")],
+  )
+}

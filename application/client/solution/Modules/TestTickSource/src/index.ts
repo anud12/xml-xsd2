@@ -57,6 +57,16 @@ const entry: ModuleEntrypoint = (hostApi) => {
     loop: true,
   });
 
+  const titleTex = hostApi.runtime.setAnimation(string.of("mcv-title-tex"), {
+    frames: [{sprite: hostApi.ui.getSpritePNG("assets/black_pixel.png")}],
+    duration: number.of(1),
+  });
+
+  const titleCellTex = hostApi.runtime.setAnimation(string.of("mcv-cell-title-tex"), {
+    frames: [{sprite: hostApi.ui.getSpritePNG("assets/black_pixel.png")}],
+    duration: number.of(1),
+  });
+
   const mapCell = hostApi.runtime.setAnimation(string.of("mcv-map-cell"), {
     frames: [{sprite: hostApi.ui.getSpritePNG("assets/map-cell.png")}],
     duration: number.of(1),
@@ -99,7 +109,7 @@ const entry: ModuleEntrypoint = (hostApi) => {
         window: () => ({
           options: {
             panel: {
-              width: 190, height: 110, title: "MCV cell", layout: "column",
+              width: 190, height: 110, title: { name: "MCV cell", background: {animation: titleCellTex, fill: {width: "stretch", height: "stretch"}} }, layout: "column",
               pinnable: {key: "P"},
               position: {cursor: {offset: {x: 12, y: 12}}},
             }
@@ -124,7 +134,7 @@ const entry: ModuleEntrypoint = (hostApi) => {
 
 
   hostApi.ui.window("mcv-window", {
-    panel: {width: 280, height: 140, title: "MCV", layout: "row"},
+    panel: {width: 280, height: 140, title: { name: "MCV", background: {animation: titleTex, fill: {width: "stretch", height: "stretch"}} }, layout: "row"},
     camera: {
       edgePan: true,
       pan: true,

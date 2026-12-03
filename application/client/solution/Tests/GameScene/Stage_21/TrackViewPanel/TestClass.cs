@@ -15,7 +15,7 @@ public partial class TestClass : Steps
             CleanupArchive();
             AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
                 .AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/window-bg.png", "window-bg.png")
-                .AddFileToArchive("module/outline.png", "outline.png").AddFileToArchive("module/tooltip-bg.png", "tooltip-bg.png")
+                .AddFileToArchive("module/outline.png", "outline.png").AddFileToArchive("module/tooltip-bg.png", "tooltip-bg.png").AddFileToArchive("module/title-tex.png", "title-tex.png")
                 .EnsureDllAccessible().ProcessArchive();
             SimulateMouse(Vector2.Zero);
             var scene = await AttachUiScene();
@@ -47,7 +47,7 @@ public partial class TestClass : Steps
             CleanupArchive();
             AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
                 .AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/window-bg.png", "window-bg.png")
-                .AddFileToArchive("module/outline.png", "outline.png").AddFileToArchive("module/tooltip-bg.png", "tooltip-bg.png")
+                .AddFileToArchive("module/outline.png", "outline.png").AddFileToArchive("module/tooltip-bg.png", "tooltip-bg.png").AddFileToArchive("module/title-tex.png", "title-tex.png")
                 .EnsureDllAccessible().ProcessArchive();
             SimulateMouse(Vector2.Zero);
             var scene = await AttachUiScene();

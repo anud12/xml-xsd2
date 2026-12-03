@@ -4,22 +4,26 @@ export default (hostApi) => {
     file: "fonts/Ubuntu-Regular.ttf",
     size: 12,
     color: "#FFFFFF",
-  });
+  })
   const largeFont = hostApi.ui.setFont({
     file: "fonts/Ubuntu-Regular.ttf",
     size: 32,
     color: "#FFFFFF",
-  });
+  })
 
-  hostApi.ui.window("small-window", {
-    panel: { width: 200, height: 50, x: 100, y: 100 },
-  }, [
-    hostApi.ui.text("small-text", "Small", smallFont),
-  ]);
+  hostApi.ui.window(
+    "small-window",
+    {
+      panel: { width: 200, height: 50, x: 100, y: 100 },
+    },
+    [hostApi.ui.text("small-text", "Small", smallFont)],
+  )
 
-  hostApi.ui.window("large-window", {
-    panel: { width: 200, height: 60, x: 100, y: 200 },
-  }, [
-    hostApi.ui.text("large-text", "Large", largeFont),
-  ]);
-};
+  hostApi.ui.window(
+    "large-window",
+    {
+      panel: { width: 200, height: 60, x: 100, y: 200 },
+    },
+    [hostApi.ui.text("large-text", "Large", largeFont)],
+  )
+}

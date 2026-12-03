@@ -16,7 +16,7 @@ public partial class TestClass : Steps
         {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
-                .AddFileToArchive("module/hover.png", "hover.png")
+                .AddFileToArchive("module/hover.png", "hover.png").AddFileToArchive("module/title-tex.png", "title-tex.png")
                 .EnsureDllAccessible().ProcessArchive();
             SimulateMouse(new Vector2(0, 0));
             var scene = await AttachUiScene();

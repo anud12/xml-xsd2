@@ -1,69 +1,78 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const {number, string} = hostApi.runtime;
+  const { number, string } = hostApi.runtime
   hostApi.runtime.setAction({
     name: string.of("parentHover:enter"),
     apply: () => {
-      hostApi.runtime.log("___parent hover enter fired line___");
-    }
-  });
+      hostApi.runtime.log("___parent hover enter fired line___")
+    },
+  })
   hostApi.runtime.setAction({
     name: string.of("parentHover:exit"),
     apply: () => {
-      hostApi.runtime.log("___parent hover exit fired line___");
-    }
-  });
+      hostApi.runtime.log("___parent hover exit fired line___")
+    },
+  })
   hostApi.runtime.setAction({
     name: string.of("childHover:enter"),
     apply: () => {
-      hostApi.runtime.log("___child hover enter fired line___");
-    }
-  });
+      hostApi.runtime.log("___child hover enter fired line___")
+    },
+  })
   hostApi.runtime.setAction({
     name: string.of("childHover:exit"),
     apply: () => {
-      hostApi.runtime.log("___child hover exit fired line___");
-    }
-  });
+      hostApi.runtime.log("___child hover exit fired line___")
+    },
+  })
   const parentHover = hostApi.runtime.setAction({
     name: string.of("parentHover"),
     apply: () => {
-      hostApi.runtime.log("___parentHover fired line___");
-    }
-  });
+      hostApi.runtime.log("___parentHover fired line___")
+    },
+  })
   const childHover = hostApi.runtime.setAction({
     name: string.of("childHover"),
     apply: () => {
-      hostApi.runtime.log("___childHover fired line___");
-    }
-  });
-  const texture = hostApi.runtime.setAnimation(string.of("texture"), {
-    frames: [
-      { sprite: hostApi.ui.getSpritePNG("texture.png") },
-    ],
-    duration: number.of(1),
-  });
-  hostApi.ui.window("parent", {
-    panel: {
-      width: 100,
-      height: 100,
-      background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
-      onHover: {
-        emitAction: parentHover,
-      },
+      hostApi.runtime.log("___childHover fired line___")
     },
-  }, [
-    hostApi.ui.window("child", {
+  })
+  const texture = hostApi.runtime.setAnimation(string.of("texture"), {
+    frames: [{ sprite: hostApi.ui.getSpritePNG("texture.png") }],
+    duration: number.of(1),
+  })
+  hostApi.ui.window(
+    "parent",
+    {
       panel: {
-        width: 20,
-        height: 20,
-        x: 40,
-        y: 40,
+        width: 100,
+        height: 100,
+        background: {
+          animation: texture,
+          fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+        },
         onHover: {
-          emitAction: childHover,
-          stopPropagation: true,
+          emitAction: parentHover,
         },
       },
-    }, [])
-  ])
+    },
+    [
+      hostApi.ui.window(
+        "child",
+        {
+          panel: {
+            width: 20,
+            height: 20,
+            x: 40,
+            y: 40,
+            onHover: {
+              emitAction: childHover,
+              stopPropagation: true,
+            },
+          },
+        },
+        [],
+      ),
+    ],
+  )
 }

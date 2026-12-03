@@ -1,8 +1,8 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const { number, string } = hostApi.runtime;
+  const { number, string } = hostApi.runtime
 
-  const cave = hostApi.world.sectorGrid(string.of("cave"));
+  const cave = hostApi.world.sectorGrid(string.of("cave"))
 
   // A single-cell sector at [1,1] with openings on all four boundary edges.
   // No neighbouring sector exists, so none of these openings can link; every
@@ -22,34 +22,45 @@ export default (hostApi) => {
         { cell: [0, 0], side: "W", start: number.of(0), length: number.of(1) },
       ],
     },
-  });
+  })
 
   // Solid-color textures for the view background and the cells.
   const viewbg = hostApi.runtime.setAnimation(string.of("viewbg"), {
     frames: [{ sprite: hostApi.ui.getSpritePNG("viewbg.png") }],
     duration: number.of(1),
-  });
+  })
   const cell = hostApi.runtime.setAnimation(string.of("cell"), {
     frames: [{ sprite: hostApi.ui.getSpritePNG("cell.png") }],
     duration: number.of(1),
-  });
+  })
 
   // A top-down view of the grid. The lone cell (1,1) sits at local 44..76;
   // its four unlinked openings render as shafts on the cell's boundary edges.
-  hostApi.ui.sectorGrid("caveview", {
-    grid: cave,
-    cellSize: 40,
-    cellGap: 8,
-    panel: {
-      width: 700,
-      height: 400,
-      x: 200,
-      y: 200,
-      background: { animation: viewbg, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
+  hostApi.ui.sectorGrid(
+    "caveview",
+    {
+      grid: cave,
+      cellSize: 40,
+      cellGap: 8,
+      panel: {
+        width: 700,
+        height: 400,
+        x: 200,
+        y: 200,
+        background: {
+          animation: viewbg,
+          fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+        },
+      },
     },
-  }, (item) => hostApi.ui.window(item.id, {
-    panel: {
-      background: { animation: cell, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
-    },
-  }));
-};
+    (item) =>
+      hostApi.ui.window(item.id, {
+        panel: {
+          background: {
+            animation: cell,
+            fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+          },
+        },
+      }),
+  )
+}

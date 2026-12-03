@@ -14,7 +14,7 @@ public partial class TestClass : Steps {
     [RequireGodotRuntime]
     public async Task Given_testtick_minimap_when_empty_tile_clicked_mcv_teleports() {
         CleanupArchive();
-        AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").EnsureDllAccessible().ProcessArchive();
+        AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").AddFileToArchive("module/title-tex.png", "title-tex.png").EnsureDllAccessible().ProcessArchive();
         var scene = await AttachUiScene();
         RuntimeInterop.RunIteration();
         await runner.SimulateFrames(3);
@@ -59,7 +59,7 @@ public partial class TestClass : Steps {
     public async Task Minimap_teleport_under_stationary_cursor_shows_tooltip() {
         try {
             CleanupArchive();
-            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").EnsureDllAccessible().ProcessArchive();
+            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").AddFileToArchive("module/title-tex.png", "title-tex.png").EnsureDllAccessible().ProcessArchive();
             SimulateMouse(Vector2.Zero);
             var scene = await AttachUiScene();
             RuntimeInterop.RunIteration();
@@ -91,7 +91,7 @@ public partial class TestClass : Steps {
     public async Task Minimap_hover_shows_and_dismisses_stats() {
         try {
             CleanupArchive();
-            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").EnsureDllAccessible().ProcessArchive();
+            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").AddFileToArchive("module/title-tex.png", "title-tex.png").EnsureDllAccessible().ProcessArchive();
             SimulateMouse(new Vector2(0, 0));
             var scene = await AttachUiScene();
             RuntimeInterop.RunIteration();
@@ -156,7 +156,7 @@ public partial class TestClass : Steps {
     public async Task Minimap_tooltip_pin_freezes_and_drag_persists_until_unpin() {
         try {
             CleanupArchive();
-            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").EnsureDllAccessible().ProcessArchive();
+            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").AddFileToArchive("module/title-tex.png", "title-tex.png").EnsureDllAccessible().ProcessArchive();
             SimulateMouse(Vector2.Zero);
             var scene = await AttachUiScene();
             RuntimeInterop.RunIteration();
@@ -308,7 +308,7 @@ public partial class TestClass : Steps {
     public async Task Minimap_enter_and_boundary_hover_decisions() {
         try {
             CleanupArchive();
-            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").EnsureDllAccessible().ProcessArchive();
+            AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/tile.png", "tile.png").AddFileToArchive("module/marker.png", "marker.png").AddFileToArchive("module/title-tex.png", "title-tex.png").EnsureDllAccessible().ProcessArchive();
             var scene = await AttachUiScene();
             RuntimeInterop.RunIteration();
             await runner.SimulateFrames(3);

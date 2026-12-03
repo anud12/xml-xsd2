@@ -122,7 +122,14 @@ public static class UiSlab
         AddStr("anchor", o.Anchor);
         AddStr("anchorChild", o.AnchorChild);
         AddStr("align", o.Align);
-        AddStr("title", o.Title);
+        if (o.Title != UiAbi.NoStr)
+        {
+            var title = new StringBuilder("{\"name\":").Append(JsonEscaped(Str(arena, o.Title)));
+            var titleBackground = SerializeBackground(o.TitleBackground, arena);
+            if (titleBackground != null) title.Append(",\"background\":").Append(titleBackground);
+            title.Append('}');
+            Add("title", title.ToString());
+        }
         AddStr("bodyColor", o.BodyColor);
         if (o.PinnableKey != UiAbi.NoStr)
             Add("pinnable", "{\"key\":" + JsonEscaped(Str(arena, o.PinnableKey)) + "}");

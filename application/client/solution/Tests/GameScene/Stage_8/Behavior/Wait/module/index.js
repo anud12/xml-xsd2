@@ -1,20 +1,20 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
-  const {number, string, condition} = hostApi.runtime;
+  const { number, string, condition } = hostApi.runtime
 
   const first = hostApi.runtime.setAction({
     name: string.of("first"),
     apply: () => {
-      hostApi.runtime.log("___wait-test first action fired___");
-    }
-  });
+      hostApi.runtime.log("___wait-test first action fired___")
+    },
+  })
 
   const second = hostApi.runtime.setAction({
     name: string.of("second"),
     apply: () => {
-      hostApi.runtime.log("___wait-test second action fired___");
-    }
-  });
+      hostApi.runtime.log("___wait-test second action fired___")
+    },
+  })
 
   const guardBehavior = hostApi.runtime.setBehavior({
     name: string.of("wait-behavior"),
@@ -26,20 +26,16 @@ export default (hostApi) => {
           {
             label: "sequence",
             score: () => number.of(1),
-            do: (ctx) => [
-              ctx.action(first),
-              ctx.wait(number.of(2)),
-              ctx.action(second)
-            ]
-          }
-        ]
-      }
-    ]
-  });
+            do: (ctx) => [ctx.action(first), ctx.wait(number.of(2)), ctx.action(second)],
+          },
+        ],
+      },
+    ],
+  })
 
   hostApi.runtime.setEntity({
     id: string.of("guard"),
-    stringMap: { "state": string.of("idle") },
+    stringMap: { state: string.of("idle") },
     behavior: guardBehavior,
-  });
-};
+  })
+}
