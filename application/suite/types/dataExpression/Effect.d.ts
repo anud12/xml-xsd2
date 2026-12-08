@@ -8,9 +8,11 @@ import {EntityFilter} from "../EntityFilter";
 import {ListReadOnlyExpression} from "../primitives/ListExpression";
 
 /** Phantom key: carries the effect's `prepare` input type through the reference. */
-export const EffectInputType: unique symbol;
+export {EffectInputType} from "../../../module_types/dataExpression/Effect";
+import {EffectInputType} from "../../../module_types/dataExpression/Effect";
 /** Phantom key: carries the effect's `prepare` output type through the reference. */
-export const EffectOutputType: unique symbol;
+export {EffectOutputType} from "../../../module_types/dataExpression/Effect";
+import {EffectOutputType} from "../../../module_types/dataExpression/Effect";
 
 /**
  * A read-only reference to a registered effect, returned by

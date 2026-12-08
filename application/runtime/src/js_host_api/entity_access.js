@@ -21,7 +21,36 @@ globalThis.__entityIds = function () {
 
 globalThis.__writeEntity = function (entity) {
   if (globalThis.__nativeEntityDeclare) globalThis.__nativeEntityDeclare(JSON.stringify(entity));
-  else globalThis.__entityMap[entity.id] = entity;
+  else {
+    const previous = globalThis.__entityMap[entity.id];
+    if (previous) entity.vector2Extensions = previous.vector2Extensions;
+    globalThis.__entityMap[entity.id] = entity;
+  }
+};
+
+// Stable fixed module token: manifest identity is not available in a host.
+globalThis.__vector2Access = function (id, blueprint, op, x, y) {
+  const init = blueprint.__initial || blueprint.initial;
+  const numberOf = value => {
+    if (value && typeof value === 'object') value = value._raw !== undefined ? value._raw : value.value;
+    return typeof value === 'number' && isFinite(value) && Math.abs(value) < 9223372036854775808 ? Math.trunc(value) : NaN;
+  };
+  const initial = { x: numberOf(init.x), y: numberOf(init.y) };
+  if (globalThis.__nativeVector2)
+    return JSON.parse(globalThis.__nativeVector2(id, blueprint.key, op, initial.x, initial.y, x || 0, y || 0));
+  const entity = globalThis.__entityMap[id];
+  const modules = entity && entity.vector2Extensions;
+  const values = modules && modules.module;
+  const current = values && Object.prototype.hasOwnProperty.call(values, blueprint.key)
+    ? values[blueprint.key] : [initial.x, initial.y];
+  if (op === 'get' || !entity) return current;
+  // BigInt preserves two's-complement wrapping before returning JS numbers.
+  const wrapAdd = (a, b) => Number(BigInt.asIntN(64, BigInt(a) + BigInt(b)));
+  const next = op === 'add' ? [wrapAdd(current[0], x), wrapAdd(current[1], y)] : [Math.trunc(x), Math.trunc(y)];
+  const store = entity.vector2Extensions || (entity.vector2Extensions = Object.create(null));
+  const moduleStore = store.module || (store.module = Object.create(null));
+  moduleStore[blueprint.key] = next;
+  return next;
 };
 
 globalThis.__writeEntityField = function (id, map, key, value) {

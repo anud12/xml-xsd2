@@ -368,6 +368,7 @@
     <TypeScriptCompile Include="node_modules\suite\types\ui\index.d.ts" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="Tests\GameScene\Stage_24\EntityExtensions\Core\" />
     <Folder Include="Tests\GameScene\Stage_Temp\McvClickRepro\" />
     <Folder Include="Tests\GameScene\Step_1\" />
   </ItemGroup>

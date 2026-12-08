@@ -43,6 +43,12 @@ fn run_pending_effects_in_sim(
     // Rebuild the effect context against the context's live entity data.
 
     for effect_name in effects.iter() {
+        // A private pending-effect marker keeps the closure (including its blueprint)
+        // in the persistent simulation context until the next iteration.
+        if effect_name == "\0extension-vector2" {
+            let _ = super::sim_ctx::sim_with(ctx, |c| c.eval::<(), _>("var f = (globalThis.__extensionPending || []).shift(); if (f) { try { f(); } catch(e) { globalThis.__dbg = globalThis.__dbg || {}; globalThis.__dbg.applyErr = String(e); } }"));
+            continue;
+        }
         let found = lookup_effect(ctx, effect_name);
         if !found { continue; }
 
@@ -73,6 +79,51 @@ mod tests {
 
     fn lock_test() -> std::sync::MutexGuard<'static, ()> {
         crate::state::test_lock()
+    }
+
+    #[test]
+    fn deferred_vector2_requests_preserve_entity_key_and_publish() {
+        let _g = lock_test();
+        crate::state::clear_state();
+        super::super::sim_ctx::reset();
+        let mut files = HashMap::new();
+        files.insert("index.js".to_string(), r#"export default (hostApi) => {
+          const r = hostApi.runtime;
+          r.setEntity({id:r.string.of('actor')}); r.setEntity({id:r.string.of('button')});
+          globalThis.a = r.extensions.vector2({key:'a', initial:{x:1,y:2}, state:{
+            x:(e,n)=>e.number_map.put('published',()=>r.maybe.of(n)),
+            y:()=>{globalThis.calls=(globalThis.calls||0)+1;}
+          }});
+          globalThis.b = r.extensions.vector2({key:'b', initial:{x:20,y:30}});
+        };"#.to_string());
+        files.insert("manifest.json".to_string(), r#"{"entry":"index.js"}"#.to_string());
+        crate::module::process_module(&files, &mut Vec::new());
+        super::super::sim_ctx::install(&files).unwrap();
+        let ctx = super::super::sim_ctx::ctx().unwrap();
+        super::super::sim_ctx::sim_with(ctx, |c| c.eval::<(), _>(r#"
+          var actor = __entityProxy('actor');
+          var action = actor.withActionExtensions({}, [a,b]);
+          action.extensions.a.requestAdd({x:2,y:3});
+          action.extensions.a.requestAdd({x:4,y:5});
+          if (action.extensions.a.get().x.value !== 1 || globalThis.calls) throw Error('immediate');
+        "#)).unwrap();
+        assert_eq!(crate::state::pending_effects().lock().unwrap().len(), 2);
+        crate::ffi_mod::misc::run_iteration::runtime_run_iteration(1);
+        super::super::sim_ctx::sim_with(ctx, |c| c.eval::<(), _>(r#"
+          var latest = __entityProxy('actor').withReadOnlyExtensions([a,b]);
+          if (latest.extensions.a.get().x.value !== 7 || latest.extensions.a.get().y.value !== 10 || calls !== 2) throw Error('queue');
+          if (latest.extensions.b.get().x.value !== 20) throw Error('key');
+          var second = __entityProxy('button',true).withEffectExtensions({}, [a]);
+          if (second.extensions.a.get().x.value !== 1) throw Error('entity');
+          second.extensions.a.add({x:10,y:0});
+          if (latest.extensions.a.get().x.value !== 7 || second.extensions.a.get().x.value !== 11) throw Error('independence');
+          if (__entityProxy('actor').number_map.get('published').orElse(null).value !== 7) throw Error('publish');
+          __entityProxy('actor',true).number_map.put('published',()=>({value:99}));
+          if (latest.extensions.a.get().x.value !== 7) throw Error('authority');
+        "#)).unwrap();
+        process_pending_effects(&files, 2).unwrap();
+        super::super::sim_ctx::sim_with(ctx, |c| c.eval::<(), _>("if (calls !== 3) throw Error('repeated');")).unwrap();
+        super::super::sim_ctx::reset();
     }
 
     #[test]

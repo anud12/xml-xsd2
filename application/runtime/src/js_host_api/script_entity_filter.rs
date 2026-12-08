@@ -348,6 +348,57 @@ pub fn host_api_script_entity_filter() -> &'static str {
         return globalThis.__makeValueList(owners, globalThis.__entityProxy);
       }
     }, eid);
+    function extensionView(list, mode) {
+      globalThis.__vector2BlueprintFactory.validateList(list);
+      var extensions = Object.create(null);
+      function numberOf(value) {
+        if (value && typeof value === 'object') value = value._raw !== undefined ? value._raw : value.value;
+        return typeof value === 'number' && isFinite(value) && Math.abs(value) < 9223372036854775808 ? Math.trunc(value) : NaN;
+      }
+      function point(v) {
+        var x = numberOf(v && v.x), y = numberOf(v && v.y);
+        if (!isFinite(x) || !isFinite(y)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
+        return [x, y];
+      }
+      function magnitude(x, y) { return Math.min(Math.trunc(Math.sqrt(x*x + y*y)), 9223372036854775807); }
+      list.forEach(function (blueprint) {
+        function access(op, x, y) { return globalThis.__vector2Access(id, blueprint, op, x, y); }
+        var operations = {
+          get: function () { var v = access('get'); return { x: numValue(v[0]), y: numValue(v[1]) }; },
+          length: function () { var v = access('get'); return numValue(magnitude(v[0], v[1])); },
+          distanceTo: function (p) {
+            var v = access('get'), q = point(p);
+            return numValue(magnitude(q[0]-v[0], q[1]-v[1]));
+          }
+        };
+        if (mode === 'effect' && mutable) {
+          function write(op, v) {
+            var p = point(v);
+            var next = access(op, p[0], p[1]);
+            var state = blueprint.state || {};
+            if (typeof state.x === 'function') state.x(entity, numValue(next[0]));
+            if (typeof state.y === 'function') state.y(entity, numValue(next[1]));
+          }
+          operations.set = function (v) { write('set', v); };
+          operations.add = function (v) { write('add', v); };
+        }
+        if (mode === 'action') operations.requestAdd = function (v) {
+          var p = point(v), x = p[0], y = p[1];
+          globalThis.__extensionPending = globalThis.__extensionPending || [];
+          globalThis.__extensionPending.push(function () {
+            var target = globalThis.__entityProxy(id, true);
+            target.withEffectExtensions({}, [blueprint]).extensions[blueprint.key].add({x:x, y:y});
+          });
+          globalThis.__queueExtensionEffect();
+        };
+        extensions[blueprint.key] = operations;
+      });
+      var view = Object.assign({}, entity, { extensions: extensions });
+      return globalThis.__markEntityReference(view, eid);
+    }
+    entity.withReadOnlyExtensions = function (list) { return extensionView(list, 'read'); };
+    entity.withEffectExtensions = function (context, list) { return extensionView(list, 'effect'); };
+    entity.withActionExtensions = function (context, list) { return extensionView(list, 'action'); };
     if (!mutable) return entity;
 
     function selfProxy() { return globalThis.__entityProxy(id, true); }

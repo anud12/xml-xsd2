@@ -69,6 +69,9 @@ globalThis.hostApi=hostApi;
 if (globalThis.__stringBlueprintFactory) {
   hostApi.runtime.stringBlueprint = globalThis.__stringBlueprintFactory.create();
 }
+if (globalThis.__vector2BlueprintFactory) {
+  hostApi.runtime.extensions = globalThis.__vector2BlueprintFactory.create();
+}
 if (globalThis.__numberBlueprintFactory) {
   hostApi.runtime.numberBlueprint = globalThis.__numberBlueprintFactory.create();
 }

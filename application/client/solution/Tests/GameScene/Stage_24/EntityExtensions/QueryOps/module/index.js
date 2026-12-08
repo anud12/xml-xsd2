@@ -1,0 +1,30 @@
+export default (host) => {
+  const runtime = host.runtime
+  const { string, number, maybe } = runtime
+  const filter = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
+  const publish = (field) => (entity, value) => entity.number_map.put(field, () => maybe.of(value))
+  const position = runtime.extensions.vector2({
+    key: "position",
+    initial: { x: number.of(3), y: number.of(4) },
+  })
+  runtime.setEntity({
+    id: string.of("actor"),
+  })
+  const effect = runtime.setEffect({
+    name: string.of("exercise"),
+    apply: (ctx) => {
+      ctx.getMutableEntityBy(filter("actor")).map((e) => {
+        const view = e.withReadOnlyExtensions([position]).extensions.position
+        publish("length")(e, view.length())
+        publish("distance")(e, view.distanceTo({ x: number.of(6), y: number.of(8) }))
+      })
+    },
+  })
+  const action = runtime.setAction({
+    name: string.of("exercise-action"),
+    apply: (ctx) => ctx.emitEffect(effect, {}),
+  })
+  host.ui.window("exercise", {
+    panel: { x: 50, y: 50, width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
+  })
+}

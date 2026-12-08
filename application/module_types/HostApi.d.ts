@@ -18,6 +18,7 @@ import {SpriteMap, MapLayerBinding} from "./texture/SpriteMap";
 import {SetAnimationFunction, GetAnimationFunction} from "./dataExpression/animation/AnimationRegistration";
 import {AutonomyApi} from "./autonomy";
 import {BehaviorReadOnlyExpression} from "./dataExpression/behavior";
+import {ExtensionsApi} from "./dataExpression/entityExtensions";
 
 /**
  * World/sector namespace: `world.sectorGrid(id)` declares a named grid.
@@ -44,6 +45,7 @@ export type HostApi = {
     stringBlueprint: StringBlueprintApi,
     numberBlueprint: NumberBlueprintApi,
     entityBlueprint: EntityBlueprintApi,
+    extensions: ExtensionsApi,
     maybe: MaybeReadOnlyExpressionApi,
     temporal: TemporalExpressionApi,
 
