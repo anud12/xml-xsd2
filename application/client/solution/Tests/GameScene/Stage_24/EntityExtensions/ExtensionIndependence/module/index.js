@@ -26,11 +26,11 @@ export default (host) => {
     name: string.of("exercise"),
     apply: (ctx) => {
       ctx.getMutableEntityBy(filter("actor")).map((e) => {
-        e.withEffectExtensions(ctx, [position]).extensions.position.add({
-          x: number.of(3),
-          y: number.of(4),
+        e.withEffectExtensions(ctx, [position]).extensions.position.setCoordinates({
+          x: number.of(13),
+          y: number.of(24),
         })
-        e.withEffectExtensions(ctx, [velocity]).extensions.velocity.add({
+        e.withEffectExtensions(ctx, [velocity]).extensions.velocity.setCoordinates({
           x: number.of(1),
           y: number.of(0),
         })

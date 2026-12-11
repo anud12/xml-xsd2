@@ -14,17 +14,17 @@ export default (host) => {
     apply: (ctx) => {
       ctx.getMutableEntityBy(filter("actor")).map((e) => {
         const view = e.withEffectExtensions(ctx, [position]).extensions.position
-        view.add({ x: number.of(2.9), y: number.of(-1.5) })
+        view.setCoordinates({ x: number.of(2.9), y: number.of(-1.5) })
         publish("addX")(e, view.get().x)
         publish("addY")(e, view.get().y)
-        view.set({ x: number.of(4.9), y: number.of(-4.9) })
+        view.setCoordinates({ x: number.of(4.9), y: number.of(-4.9) })
         publish("setX")(e, view.get().x)
         publish("setY")(e, view.get().y)
         // sqrt(16 + 16) = 5.656...; truncation gives 5.
         publish("length")(e, view.length())
         // The point truncates to (1, 0): sqrt(3*3 + (-4)*(-4)) = 5.
         publish("distance")(e, view.distanceTo({ x: number.of(1.9), y: number.of(0) }))
-        view.set({ x: number.of(1), y: number.of(1) })
+        view.setCoordinates({ x: number.of(1), y: number.of(1) })
         // sqrt(2) truncates to 1.
         publish("unitLength")(e, view.length())
       })

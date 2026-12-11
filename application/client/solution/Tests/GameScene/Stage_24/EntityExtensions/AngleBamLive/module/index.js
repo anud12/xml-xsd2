@@ -1,0 +1,29 @@
+export default (host) => {
+  const runtime = host.runtime
+  const { string, number, maybe } = runtime
+  const byId = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
+  const publish = (entity, field, value) => entity.number_map.put(field, () => maybe.of(value))
+  const position = runtime.extensions.vector2({ key: "position", initial: { x: number.of(4), y: number.of(3) } })
+  const vectors = [
+    { id: "live", x: 0, y: 1 },
+  ]
+  for (const { id } of vectors) runtime.setEntity({ id: string.of(id) })
+  const effect = runtime.setEffect({
+    name: string.of("exercise"),
+    apply: (ctx) => {
+      for (const { id, x, y } of vectors) {
+        ctx.getMutableEntityBy(byId(id)).map((e) => {
+          const mutable = e.withEffectExtensions(ctx, [position]).extensions.position
+          mutable.setCoordinates({ x: number.of(x), y: number.of(y) })
+          const view = e.withReadOnlyExtensions([position]).extensions.position
+          publish(e, "bam", view.angleBinaryMeasurement())
+          publish(e, "deg", view.angleDegree())
+        })
+      }
+    },
+  })
+  const action = runtime.setAction({ name: string.of("exercise-action"), apply: (ctx) => ctx.emitEffect(effect, {}) })
+  host.ui.window("exercise", {
+    panel: { x: 50, y: 50, width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
+  })
+}

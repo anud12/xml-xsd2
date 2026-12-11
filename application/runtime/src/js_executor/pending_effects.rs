@@ -115,7 +115,7 @@ mod tests {
           if (latest.extensions.b.get().x.value !== 20) throw Error('key');
           var second = __entityProxy('button',true).withEffectExtensions({}, [a]);
           if (second.extensions.a.get().x.value !== 1) throw Error('entity');
-          second.extensions.a.add({x:10,y:0});
+          second.extensions.a.setCoordinates({x:11,y:2});
           if (latest.extensions.a.get().x.value !== 7 || second.extensions.a.get().x.value !== 11) throw Error('independence');
           if (__entityProxy('actor').number_map.get('published').orElse(null).value !== 7) throw Error('publish');
           __entityProxy('actor',true).number_map.put('published',()=>({value:99}));

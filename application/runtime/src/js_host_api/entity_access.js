@@ -23,7 +23,9 @@ globalThis.__writeEntity = function (entity) {
   if (globalThis.__nativeEntityDeclare) globalThis.__nativeEntityDeclare(JSON.stringify(entity));
   else {
     const previous = globalThis.__entityMap[entity.id];
-    if (previous) entity.vector2Extensions = previous.vector2Extensions;
+    if (previous) {
+      entity.vector2Extensions = previous.vector2Extensions;
+    }
     globalThis.__entityMap[entity.id] = entity;
   }
 };

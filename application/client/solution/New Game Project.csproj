@@ -369,6 +369,10 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Tests\GameScene\Stage_24\EntityExtensions\Core\" />
+    <Compile Update="Tests\GameScene\Stage_24\EntityExtensions\AngleBam\TestClass.cs" />
+    <Compile Update="Tests\GameScene\Stage_24\EntityExtensions\AngleBamDecimals\TestClass.cs" />
+    <Compile Update="Tests\GameScene\Stage_24\EntityExtensions\AngleBamLive\TestClass.cs" />
+    <Compile Update="Tests\GameScene\Stage_24\EntityExtensions\AngleBamWrite\TestClass.cs" />
     <Folder Include="Tests\GameScene\Stage_Temp\McvClickRepro\" />
     <Folder Include="Tests\GameScene\Step_1\" />
   </ItemGroup>

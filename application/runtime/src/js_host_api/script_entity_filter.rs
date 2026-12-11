@@ -361,11 +361,26 @@ pub fn host_api_script_entity_filter() -> &'static str {
         return [x, y];
       }
       function magnitude(x, y) { return Math.min(Math.trunc(Math.sqrt(x*x + y*y)), 9223372036854775807); }
+      function bam(x, y) {
+        var v = Math.atan2(y, x) * 65536 / (2 * Math.PI);
+        return ((v % 65536) + 65536) % 65536;
+      }
+      function roundedBam(x, y) { return Math.round(bam(x, y)) % 65536; }
       list.forEach(function (blueprint) {
         function access(op, x, y) { return globalThis.__vector2Access(id, blueprint, op, x, y); }
+        function currentAngle() {
+          var v = access('get');
+          return roundedBam(v[0], v[1]);
+        }
         var operations = {
           get: function () { var v = access('get'); return { x: numValue(v[0]), y: numValue(v[1]) }; },
           length: function () { var v = access('get'); return numValue(magnitude(v[0], v[1])); },
+          angleBinaryMeasurement: function () { return numValue(currentAngle()); },
+          angleDegree: function (decimals) {
+            var d = decimals === undefined ? 0 : numberOf(decimals);
+            if (!isFinite(d) || d < 0 || d > 13) throw new Error('runtime.extensions: vector2 angleDegree decimals must be an integer between 0 and 13');
+            return numValue(Math.trunc((currentAngle() * 45 / 8192) * Math.pow(10, d)));
+          },
           distanceTo: function (p) {
             var v = access('get'), q = point(p);
             return numValue(magnitude(q[0]-v[0], q[1]-v[1]));
@@ -379,15 +394,34 @@ pub fn host_api_script_entity_filter() -> &'static str {
             if (typeof state.x === 'function') state.x(entity, numValue(next[0]));
             if (typeof state.y === 'function') state.y(entity, numValue(next[1]));
           }
-          operations.set = function (v) { write('set', v); };
-          operations.add = function (v) { write('add', v); };
+          operations.setCoordinates = function (v) { write('set', v); };
+          function finite(value) {
+            if (value && typeof value === 'object') value = value._raw !== undefined ? value._raw : value.value;
+            if (typeof value !== 'number' || !isFinite(value)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
+            return value;
+          }
+          function polar(rad, length) {
+            length = numberOf(length);
+            if (!isFinite(length)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
+            write('set', {x: Math.trunc(length * Math.cos(rad)), y: Math.trunc(length * Math.sin(rad))});
+          }
+          operations.setAngleBinaryMeasurement = function (angle, length) {
+            var value = Math.trunc(finite(angle));
+            var wrapped = ((value % 65536) + 65536) % 65536;
+            polar(wrapped * 2 * Math.PI / 65536, length);
+          };
+          operations.setAngleDegrees = function (angle, length) {
+            polar(finite(angle) * Math.PI / 180, length);
+          };
         }
         if (mode === 'action') operations.requestAdd = function (v) {
           var p = point(v), x = p[0], y = p[1];
           globalThis.__extensionPending = globalThis.__extensionPending || [];
           globalThis.__extensionPending.push(function () {
-            var target = globalThis.__entityProxy(id, true);
-            target.withEffectExtensions({}, [blueprint]).extensions[blueprint.key].add({x:x, y:y});
+            var next = access('add', x, y);
+            var state = blueprint.state || {}, target = globalThis.__entityProxy(id, true);
+            if (typeof state.x === 'function') state.x(target, numValue(next[0]));
+            if (typeof state.y === 'function') state.y(target, numValue(next[1]));
           });
           globalThis.__queueExtensionEffect();
         };
