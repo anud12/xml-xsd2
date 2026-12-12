@@ -366,66 +366,184 @@ pub fn host_api_script_entity_filter() -> &'static str {
         return ((v % 65536) + 65536) % 65536;
       }
       function roundedBam(x, y) { return Math.round(bam(x, y)) % 65536; }
+      // Per-family operations builders, keyed by the blueprint's family
+      // discriminator `__family` (set by the runtime blueprint factory; the
+      // pathfinding factory tags 'pathfinding'). Absent => the vector2
+      // family, so legacy or manually-built blueprints keep vector2 behavior
+      // byte-identically. Each builder closes over (id, entity, mutable) and
+      // returns the operations object for ONE blueprint in ONE mode.
+      var extensionFamilies = {
+        vector2: function (blueprint, mode) {
+          function access(op, x, y) { return globalThis.__vector2Access(id, blueprint, op, x, y); }
+          function currentAngle() {
+            var v = access('get');
+            return roundedBam(v[0], v[1]);
+          }
+          var operations = {
+            get: function () { var v = access('get'); return { x: numValue(v[0]), y: numValue(v[1]) }; },
+            length: function () { var v = access('get'); return numValue(magnitude(v[0], v[1])); },
+            angleBinaryMeasurement: function () { return numValue(currentAngle()); },
+            angleDegree: function (decimals) {
+              var d = decimals === undefined ? 0 : numberOf(decimals);
+              if (!isFinite(d) || d < 0 || d > 13) throw new Error('runtime.extensions: vector2 angleDegree decimals must be an integer between 0 and 13');
+              return numValue(Math.trunc((currentAngle() * 45 / 8192) * Math.pow(10, d)));
+            },
+            distanceTo: function (p) {
+              var v = access('get'), q = point(p);
+              return numValue(magnitude(q[0]-v[0], q[1]-v[1]));
+            }
+          };
+          if (mode === 'effect' && mutable) {
+            function write(op, v) {
+              var p = point(v);
+              var next = access(op, p[0], p[1]);
+              var state = blueprint.state || {};
+              if (typeof state.x === 'function') state.x(entity, numValue(next[0]));
+              if (typeof state.y === 'function') state.y(entity, numValue(next[1]));
+            }
+            operations.setCoordinates = function (v) { write('set', v); };
+            function finite(value) {
+              if (value && typeof value === 'object') value = value._raw !== undefined ? value._raw : value.value;
+              if (typeof value !== 'number' || !isFinite(value)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
+              return value;
+            }
+            function polar(rad, length) {
+              length = numberOf(length);
+              if (!isFinite(length)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
+              write('set', {x: Math.trunc(length * Math.cos(rad)), y: Math.trunc(length * Math.sin(rad))});
+            }
+            operations.setAngleBinaryMeasurement = function (angle, length) {
+              var value = Math.trunc(finite(angle));
+              var wrapped = ((value % 65536) + 65536) % 65536;
+              polar(wrapped * 2 * Math.PI / 65536, length);
+            };
+            operations.setAngleDegrees = function (angle, length) {
+              polar(finite(angle) * Math.PI / 180, length);
+            };
+          }
+          if (mode === 'action') operations.requestAdd = function (v) {
+            var p = point(v), x = p[0], y = p[1];
+            globalThis.__extensionPending = globalThis.__extensionPending || [];
+            globalThis.__extensionPending.push(function () {
+              var next = access('add', x, y);
+              var state = blueprint.state || {}, target = globalThis.__entityProxy(id, true);
+              if (typeof state.x === 'function') state.x(target, numValue(next[0]));
+              if (typeof state.y === 'function') state.y(target, numValue(next[1]));
+            });
+            globalThis.__queueExtensionEffect();
+          };
+          return operations;
+        },
+        // Pathfinding family: read ops (get/goal/arrived/active) are always
+        // available; setGoal/clearGoal/advance exist only in effect mode on
+        // mutable entities. The action phase yields NO pathfinding mutation
+        // ops (actions only emit effects) — reads remain, per the mode table.
+        pathfinding: function (blueprint, mode) {
+          function routeState() {
+            if (!globalThis.__nativePathState) throw new Error('runtime.extensions: pathfinding requires the native entity bridge');
+            return JSON.parse(globalThis.__nativePathState(id, blueprint.key));
+          }
+          function targetView(s) {
+            return {
+              groupId: wrapString(s.group),
+              x: numValue(s.goal ? s.goal[0] : 0),
+              y: numValue(s.goal ? s.goal[1] : 0),
+              speed: numValue(s.speed / 65536)
+            };
+          }
+          var operations = {
+            get: function () {
+              var s = routeState();
+              var g = s.has_goal ? s.goal : [blueprint.__initial.x, blueprint.__initial.y];
+              return { x: numValue(g[0]), y: numValue(g[1]) };
+            },
+            goal: function () {
+              var s = routeState();
+              if (!s.has_goal) return absentMaybe;
+              var t = targetView(s);
+              return presentMaybe(t, t);
+            },
+            arrived: function () {
+              var s = routeState();
+              return conditionOf(!!(s.has_goal && !s.has_route && s.at_goal));
+            },
+            active: function () {
+              var s = routeState();
+              if (!s.has_route) return absentMaybe;
+              var t = targetView(s);
+              return presentMaybe(t, t);
+            }
+          };
+          if (mode === 'effect' && mutable) {
+            function fireGoal(maybeValue) {
+              var state = blueprint.state || {};
+              if (typeof state.goal === 'function') state.goal(entity, maybeValue);
+            }
+            function firePosition(x, y) {
+              var state = blueprint.state || {};
+              if (typeof state.x === 'function') state.x(entity, numValue(x));
+              if (typeof state.y === 'function') state.y(entity, numValue(y));
+            }
+            function finiteNumber(value, what) {
+              if (value && typeof value === 'object') value = value._raw !== undefined ? value._raw : value.value;
+              if (typeof value !== 'number' || !isFinite(value)) {
+                throw new Error('runtime.extensions: pathfinding target must carry finite numeric ' + what);
+              }
+              return value;
+            }
+            function routeTargetOf(t) {
+              if (!t || typeof t !== 'object') throw new Error('runtime.extensions: pathfinding target must be { groupId, x, y, speed }');
+              var groupId = globalThis.__entityId(t.groupId);
+              if (typeof groupId !== 'string' || groupId.length === 0) {
+                throw new Error('runtime.extensions: pathfinding target must carry a non-empty groupId');
+              }
+              return {
+                groupId: groupId,
+                x: finiteNumber(t.x, 'x'),
+                y: finiteNumber(t.y, 'y'),
+                speed: finiteNumber(t.speed, 'speed')
+              };
+            }
+            operations.setGoal = function (t) {
+              var target = routeTargetOf(t);
+              var r = JSON.parse(globalThis.__nativePathSetGoal(id, blueprint.key, target.groupId, Math.trunc(target.x), Math.trunc(target.y), target.speed));
+              if (r.fired === 'set') fireGoal(presentMaybe(targetView(r), targetView(r)));
+            };
+            operations.clearGoal = function () {
+              var r = JSON.parse(globalThis.__nativePathClearGoal(id, blueprint.key));
+              if (r.fired) fireGoal(absentMaybe);
+            };
+            // Optional per-request static-obstacle list: [[x,y],...] or
+            // [{x,y},...]. advance() itself takes no required argument.
+            operations.advance = function (blocked) {
+              var cells = '[]';
+              if (blocked !== undefined && blocked !== null) {
+                if (!Array.isArray(blocked)) throw new Error('runtime.extensions: pathfinding blocked must be an array of { x, y } cells');
+                var out = [];
+                for (var i = 0; i < blocked.length; i++) {
+                  var c = blocked[i];
+                  var bx = numberOf(Array.isArray(c) ? c[0] : (c && c.x));
+                  var by = numberOf(Array.isArray(c) ? c[1] : (c && c.y));
+                  if (!isFinite(bx) || !isFinite(by)) throw new Error('runtime.extensions: pathfinding blocked cells must be finite numbers');
+                  out.push([bx, by]);
+                }
+                cells = JSON.stringify(out);
+              }
+              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key, cells));
+              if (r.step) firePosition(r.x, r.y);
+              // Goal-empty fires on arrival (route done, goal retained inert)
+              // and on any clear transition (clearGoal-equivalent inside
+              // advance: speed<=0 stop, unreachable noop-with-clear).
+              if (r.arrived || r.goal_cleared) fireGoal(absentMaybe);
+            };
+          }
+          return operations;
+        }
+      };
       list.forEach(function (blueprint) {
-        function access(op, x, y) { return globalThis.__vector2Access(id, blueprint, op, x, y); }
-        function currentAngle() {
-          var v = access('get');
-          return roundedBam(v[0], v[1]);
-        }
-        var operations = {
-          get: function () { var v = access('get'); return { x: numValue(v[0]), y: numValue(v[1]) }; },
-          length: function () { var v = access('get'); return numValue(magnitude(v[0], v[1])); },
-          angleBinaryMeasurement: function () { return numValue(currentAngle()); },
-          angleDegree: function (decimals) {
-            var d = decimals === undefined ? 0 : numberOf(decimals);
-            if (!isFinite(d) || d < 0 || d > 13) throw new Error('runtime.extensions: vector2 angleDegree decimals must be an integer between 0 and 13');
-            return numValue(Math.trunc((currentAngle() * 45 / 8192) * Math.pow(10, d)));
-          },
-          distanceTo: function (p) {
-            var v = access('get'), q = point(p);
-            return numValue(magnitude(q[0]-v[0], q[1]-v[1]));
-          }
-        };
-        if (mode === 'effect' && mutable) {
-          function write(op, v) {
-            var p = point(v);
-            var next = access(op, p[0], p[1]);
-            var state = blueprint.state || {};
-            if (typeof state.x === 'function') state.x(entity, numValue(next[0]));
-            if (typeof state.y === 'function') state.y(entity, numValue(next[1]));
-          }
-          operations.setCoordinates = function (v) { write('set', v); };
-          function finite(value) {
-            if (value && typeof value === 'object') value = value._raw !== undefined ? value._raw : value.value;
-            if (typeof value !== 'number' || !isFinite(value)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
-            return value;
-          }
-          function polar(rad, length) {
-            length = numberOf(length);
-            if (!isFinite(length)) throw new Error('runtime.extensions: vector2 value must be finite numbers');
-            write('set', {x: Math.trunc(length * Math.cos(rad)), y: Math.trunc(length * Math.sin(rad))});
-          }
-          operations.setAngleBinaryMeasurement = function (angle, length) {
-            var value = Math.trunc(finite(angle));
-            var wrapped = ((value % 65536) + 65536) % 65536;
-            polar(wrapped * 2 * Math.PI / 65536, length);
-          };
-          operations.setAngleDegrees = function (angle, length) {
-            polar(finite(angle) * Math.PI / 180, length);
-          };
-        }
-        if (mode === 'action') operations.requestAdd = function (v) {
-          var p = point(v), x = p[0], y = p[1];
-          globalThis.__extensionPending = globalThis.__extensionPending || [];
-          globalThis.__extensionPending.push(function () {
-            var next = access('add', x, y);
-            var state = blueprint.state || {}, target = globalThis.__entityProxy(id, true);
-            if (typeof state.x === 'function') state.x(target, numValue(next[0]));
-            if (typeof state.y === 'function') state.y(target, numValue(next[1]));
-          });
-          globalThis.__queueExtensionEffect();
-        };
-        extensions[blueprint.key] = operations;
+        var builder = extensionFamilies[blueprint.__family || 'vector2'];
+        if (!builder) throw new Error('runtime.extensions: unknown extension family "' + blueprint.__family + '"');
+        extensions[blueprint.key] = builder(blueprint, mode);
       });
       var view = Object.assign({}, entity, { extensions: extensions });
       return globalThis.__markEntityReference(view, eid);
@@ -697,4 +815,60 @@ pub fn host_api_script_entity_filter() -> &'static str {
   };
 
 })();"#
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::state::entity_map;
+
+    // `number_map.remove(key)` on the mutable entity proxy (next to `put`):
+    // removes a present key, is a no-op on an absent key, and leaves the
+    // entity's other keys untouched. Follows the entity_access.rs host-API
+    // test style (install host API + native entity bridge, drive JS, then
+    // assert on the Rust entity store).
+    #[test]
+    fn number_map_remove_deletes_key_and_noops_when_absent() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        crate::js_host_api::entity_access::install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({ id: host.string.of('unit'), numberMap: { hp: 5, mp: 3 } });
+            let m = __entityProxy('unit', true);
+            if (m.number_map.get('hp').orElse(null).value !== 5) throw Error('seed');
+            let out = m.number_map.remove('hp');
+            // Consistent with put: the mutable proxy is returned for chaining.
+            if (!out || typeof out.number_map !== 'object') throw Error('chain');
+            if (__readEntity('unit').numberMap.hp !== undefined) throw Error('removed');
+            // Absent key: no-op, no error, nothing created.
+            m.number_map.remove('ghost');
+            if (__readEntity('unit').numberMap.ghost !== undefined) throw Error('ghost');
+            // Untouched keys survive.
+            if (__readEntity('unit').numberMap.mp !== 3) throw Error('untouched');
+            // The read-only proxy never exposes remove.
+            if (__entityProxy('unit').number_map.remove) throw Error('ro capability');
+        "#)).unwrap();
+        let unit = entity_map().lock().unwrap().get("unit").unwrap().clone();
+        assert!(!unit.number_map.contains_key("hp"));
+        assert!(!unit.number_map.contains_key("ghost"));
+        assert_eq!(unit.number_map.get("mp"), Some(&3.0));
+    }
+
+    // Removing from an unknown entity is also a no-op (the bridge looks the
+    // entity up and bails when absent), matching put's tolerant behavior.
+    #[test]
+    fn number_map_remove_on_unknown_entity_is_noop() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        crate::js_host_api::entity_access::install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            __entityProxy('missing', true).number_map.remove('hp');
+        "#)).unwrap();
+        assert!(!entity_map().lock().unwrap().contains_key("missing"));
+    }
 }

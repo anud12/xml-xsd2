@@ -1,4 +1,8 @@
 import {NumberReadOnlyExpression} from "../primitives/numberExpression";
+import {StringReadOnlyExpression} from "../primitives/stringExpression";
+import {MaybeReadOnlyExpression} from "../primitives/maybeExpression";
+import {ConditionReadOnlyExpression} from "../primitives/conditionExpression";
+import {Expression} from "../Expression";
 import {EntityMutableExpression} from "./Entity";
 
 export type Vector2Expression = { x: NumberReadOnlyExpression; y: NumberReadOnlyExpression };
@@ -22,8 +26,66 @@ export type Vector2Blueprint<Key extends string = string> = {
   };
 };
 
+/**
+ * A move target for the pathfinding extension: the group whose `sizeX`/`sizeY`
+ * bound the A* search, the goal cell, and the per-tick speed in GTU (Q16.16
+ * fixed point in the runtime store; fractional speeds keep their sub-GTU
+ * residue in the route's arc progress). `setGoal` accepts number expressions
+ * or plain numbers for `x`/`y`/`speed`.
+ */
+export type RouteTarget = {
+  groupId: StringReadOnlyExpression;
+  x: NumberReadOnlyExpression;
+  y: NumberReadOnlyExpression;
+  speed: NumberReadOnlyExpression;
+};
+
+/**
+ * Pathfinding extension blueprint. Runtime state lives per (entity, key) as
+ * integer route state (goal cell, Q16 speed, resolved A* polyline, Q16 arc
+ * progress) and survives JSON round trips like the vector2 store. Presence is
+ * presence: `(0, 0)` is a valid goal — there is no sentinel value.
+ *
+ * `initial` is the fallback position pair for `get()` before a goal is set
+ * (finite, i64-range, truncated toward zero — same validation as vector2).
+ *
+ * `state.x`/`state.y` fire after each per-tick position write (vector2
+ * cadence). `state.goal` fires ONLY on goal set/clear transitions, receiving
+ * a RAW Maybe: present(goal) ⇒ publish the intent; empty ⇒ REMOVE the
+ * published keys. Empty fires on arrival, on `clearGoal`, and on the
+ * unreachable-clear of `advance()`.
+ */
+/**
+ * Input config for `runtime.extensions.pathfinding`. The factory stamps the
+ * `__family` discriminator and the resolved `__initial` pair onto the returned
+ * blueprint, so callers do NOT pass `__family` (mirrors the vector2 factory,
+ * whose config is its output type).
+ */
+export type PathfindingBlueprintConfig<Key extends string = string> = {
+  key: Key;
+  initial: { x: NumberReadOnlyExpression; y: NumberReadOnlyExpression };
+  state?: {
+    x?: (entity: EntityMutableExpression, next: NumberReadOnlyExpression) => void;
+    y?: (entity: EntityMutableExpression, next: NumberReadOnlyExpression) => void;
+    goal?: (entity: EntityMutableExpression, goal: MaybeReadOnlyExpression<RouteTarget>) => void;
+  };
+};
+
+/**
+ * The pathfinding blueprint returned by `runtime.extensions.pathfinding`.
+ * Adds the required `__family` discriminator on top of the config so the
+ * per-family ops-map conditional types in Entity.d.ts can tell pathfinding
+ * blueprints apart from vector2 ones — structurally the two blueprints are
+ * otherwise mutually assignable. The runtime dispatches on `__family`
+ * (absent => vector2), so only factory-produced blueprints carry it.
+ */
+export type PathfindingBlueprint<Key extends string = string> = PathfindingBlueprintConfig<Key> & {
+  readonly __family: 'pathfinding';
+};
+
 export type ExtensionsApi = {
   vector2: <Key extends string>(config: Vector2Blueprint<Key>) => Vector2Blueprint<Key>;
+  pathfinding: <Key extends string>(config: PathfindingBlueprintConfig<Key>) => PathfindingBlueprint<Key>;
 };
 
 /**
@@ -95,6 +157,56 @@ export type Vector2EffectExtensionExpression = Vector2ReadOnlyExtensionExpressio
 /** The action-phase vector2 extension expression: the read-only queries plus `requestAdd`, which defers a component-wise add to the next iteration. */
 export type Vector2ActionExtensionExpression = Vector2ReadOnlyExtensionExpression & {
   requestAdd: (v: Vector2Expression) => void;
+};
+
+/**
+ * The read-phase pathfinding extension expression. Read ops are available in
+ * EVERY phase (read, effect and action views).
+ *
+ * `get` returns the stored goal cell, or `initial` before the first `setGoal`
+ * (never creates a store entry). `goal` is the RAW stored intent: present
+ * while a goal is set (including the inert post-arrival goal), absent after a
+ * clear. `arrived` is true when a goal is set, no route is active, and the
+ * entity stands on the goal. `active` is present exactly while a resolved A*
+ * route is being walked (the effect gate: absent ⇒ the schedule dies).
+ */
+export type PathfindingReadOnlyExtensionExpression = {
+  get: () => { x: NumberReadOnlyExpression; y: NumberReadOnlyExpression };
+  goal: () => MaybeReadOnlyExpression<RouteTarget>;
+  arrived: () => ConditionReadOnlyExpression<Expression>;
+  active: () => MaybeReadOnlyExpression<RouteTarget>;
+};
+
+/**
+ * The effect-phase pathfinding extension expression: the read ops plus the
+ * three state-machine ops. There is NO action phase for pathfinding — actions
+ * only emit effects.
+ *
+ * `setGoal(target)` stores the goal (and the route-local group/speed) and
+ * fires `state.goal` present ONLY on a set transition. Setting the same goal
+ * while its route is active is a no-op (no callback, no re-path). Setting a
+ * different goal clears any resolved route so the next `advance` re-resolves
+ * from the current cell.
+ *
+ * `clearGoal()` clears goal and route; `state.goal` fires empty only when a
+ * goal was actually set.
+ *
+ * `advance(blocked?)` performs ONE state-machine transition: lazy A* resolve
+ * when the goal has no route, then one tick of Q16-arc stepping along the
+ * polyline (exact landings on waypoints and on the goal). `blocked` is an
+ * optional per-request list of static-obstacle cells (`{x, y}` or `[x, y]`);
+ * entity-occupancy blocking is not modelled. A* is 8-way without diagonal
+ * corner cutting over the group's sizeX×sizeY bounds (goal clamped into
+ * bounds). An unreachable goal is noop-with-clear: goal and route are cleared
+ * and `state.goal` fires empty. Speed <= 0 is "try, then stop": no motion,
+ * goal and route cleared with an empty `state.goal` fire. After each position
+ * write `state.x`/`state.y` fire; the polyline itself never escapes to module
+ * code.
+ */
+export type PathfindingEffectExtensionExpression = PathfindingReadOnlyExtensionExpression & {
+  setGoal: (target: RouteTarget) => void;
+  clearGoal: () => void;
+  advance: (blocked?: readonly ({ x: number; y: number } | [number, number])[]) => void;
 };
 
 export type EntityExtensionsView<K extends Vector2Blueprint, Operations> = {

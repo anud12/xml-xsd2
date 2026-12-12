@@ -18,6 +18,13 @@ pub fn host_api_script_vector2_blueprint() -> &'static str {
     include_str!("vector2Blueprint.js")
 }
 
+/// The pathfinding extension blueprint factory as a UMD script. When eval'd
+/// by the runtime it registers `globalThis.__pathfindingBlueprintFactory`,
+/// which the hostApi builders merge into `runtime.extensions`.
+pub fn host_api_script_pathfinding_blueprint() -> &'static str {
+    include_str!("pathfindingBlueprint.js")
+}
+
 /// The entityBlueprint factory as a UMD script. When eval'd by the runtime it
 /// registers `globalThis.__entityBlueprintFactory`, which the hostApi builders
 /// use to install `runtime.entityBlueprint`.
@@ -61,6 +68,44 @@ mod vector2_tests {
               var other = b.vector2({key:'p', initial:{x:1,y:2}});
               error(function(){__vector2BlueprintFactory.validateList([bp, other]);}, duplicate);
               check(__vector2BlueprintFactory.validateList([bp]) [0] === bp, 'list');
+            "#).unwrap();
+        });
+    }
+
+    #[test]
+    fn pathfinding_factory_validates_keys_initials_and_duplicates() {
+        let rt = rquickjs::Runtime::new().unwrap();
+        let ctx = rquickjs::Context::full(&rt).unwrap();
+        ctx.with(|c| {
+            c.eval::<(), _>(host_api_script_pathfinding_blueprint()).unwrap();
+            c.eval::<(), _>(r#"
+              function check(ok, message) { if (!ok) throw new Error(message); }
+              function error(fn, expected) {
+                try { fn(); } catch (e) { check(e.message === expected, e.message); return; }
+                throw new Error('expected ' + expected);
+              }
+              var a = __pathfindingBlueprintFactory.create();
+              var keyError = 'runtime.extensions: pathfinding requires a non-empty string key';
+              [undefined, {}, {key:''}, {key:42}].forEach(function(c) { error(function(){a.pathfinding(c);}, keyError); });
+              var initialError = 'runtime.extensions: pathfinding "p" initial must be { x, y } finite numbers';
+              [undefined, {}, {x:1,y:Infinity}, {x:NaN,y:1}, {x:1e20,y:1}, {x:'1',y:1}].forEach(function(v) {
+                error(function(){a.pathfinding({key:'p', initial:v});}, initialError);
+              });
+              var x = function() {}, y = function() {}, goal = function() {};
+              var initial = {x:{_raw:3},y:{value:4}};
+              var bp = a.pathfinding({key:'p', initial:initial, state:{x:x,y:y,goal:goal}});
+              check(bp.key === 'p' && bp.initial === initial && bp.__initial.x === 3 && bp.__initial.y === 4 &&
+                    bp.state.x === x && bp.state.y === y && bp.state.goal === goal, 'shape');
+              // Family discriminator: present and 'pathfinding'.
+              check(bp.__family === 'pathfinding', 'family tag');
+              var duplicate = 'runtime.extensions: duplicate pathfinding key "p"';
+              error(function(){a.pathfinding({key:'p', initial:{x:1,y:2}});}, duplicate);
+              // Separate factory instances have separate key scopes (same as vector2).
+              var b = __pathfindingBlueprintFactory.create();
+              check(b.pathfinding({key:'p', initial:{x:1,y:2}}).key === 'p', 'instance scope');
+              // Fractional initials truncate toward zero like vector2.
+              var plain = a.pathfinding({key:'plain', initial:{x:2.9,y:-3.9}});
+              check(plain.__initial.x === 2 && plain.__initial.y === -3, 'truncation');
             "#).unwrap();
         });
     }

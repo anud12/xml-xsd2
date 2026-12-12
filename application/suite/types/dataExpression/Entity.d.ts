@@ -7,7 +7,20 @@ import {EntityFilter} from "../EntityFilter";
 import {ConditionReadOnlyExpression} from "../primitives/conditionExpression";
 import {EventApplyContext, EventPrepareContext} from "./Effect";
 import {ActionContext} from "./action/common";
-import {Vector2Blueprint, Vector2ReadOnlyExtensionExpression, Vector2EffectExtensionExpression, Vector2ActionExtensionExpression, EntityExtensionsView} from "./entityExtensions";
+import {Vector2Blueprint, Vector2ReadOnlyExtensionExpression, Vector2EffectExtensionExpression, Vector2ActionExtensionExpression, PathfindingBlueprint, PathfindingReadOnlyExtensionExpression, PathfindingEffectExtensionExpression, EntityExtensionsView} from "./entityExtensions";
+
+/** Any runtime extension blueprint family (see entityExtensions.d.ts). */
+export type ExtensionBlueprint = Vector2Blueprint | PathfindingBlueprint;
+
+/**
+ * Per-family ops map: pathfinding blueprints (tagged `__family: 'pathfinding'`)
+ * resolve to the pathfinding ops; every other blueprint — vector2 and legacy
+ * manual ones — keeps the vector2 ops unchanged. Pathfinding has NO
+ * action-phase ops: the action view keeps the pathfinding read ops.
+ */
+export type ReadOnlyExtensionOpsFor<B extends ExtensionBlueprint> = B extends PathfindingBlueprint ? PathfindingReadOnlyExtensionExpression : Vector2ReadOnlyExtensionExpression;
+export type EffectExtensionOpsFor<B extends ExtensionBlueprint> = B extends PathfindingBlueprint ? PathfindingEffectExtensionExpression : Vector2EffectExtensionExpression;
+export type ActionExtensionOpsFor<B extends ExtensionBlueprint> = B extends PathfindingBlueprint ? PathfindingReadOnlyExtensionExpression : Vector2ActionExtensionExpression;
 
 export type EntityExpressionApi = {
   /** Create an empty entity builder */
@@ -50,9 +63,9 @@ export type EntityListReadOnlyExpression = ListReadOnlyExpression<EntityReadOnly
 };
 
 export type EntityReadOnlyExpression = Expression & {
-  withReadOnlyExtensions: <K extends Vector2Blueprint>(blueprints: K[]) => EntityReadOnlyExpression & EntityExtensionsView<K, Vector2ReadOnlyExtensionExpression>;
-  withEffectExtensions: <K extends Vector2Blueprint>(context: EventPrepareContext | EventApplyContext, blueprints: K[]) => EntityReadOnlyExpression & EntityExtensionsView<K, Vector2ReadOnlyExtensionExpression>;
-  withActionExtensions: <K extends Vector2Blueprint>(context: ActionContext, blueprints: K[]) => EntityReadOnlyExpression & EntityExtensionsView<K, Vector2ActionExtensionExpression>;
+  withReadOnlyExtensions: <K extends ExtensionBlueprint>(blueprints: K[]) => EntityReadOnlyExpression & EntityExtensionsView<K, ReadOnlyExtensionOpsFor<K>>;
+  withEffectExtensions: <K extends ExtensionBlueprint>(context: EventPrepareContext | EventApplyContext, blueprints: K[]) => EntityReadOnlyExpression & EntityExtensionsView<K, ReadOnlyExtensionOpsFor<K>>;
+  withActionExtensions: <K extends ExtensionBlueprint>(context: ActionContext, blueprints: K[]) => EntityReadOnlyExpression & EntityExtensionsView<K, ActionExtensionOpsFor<K>>;
   /** Compare two references by entity identity. */
   isSameEntity: (other: EntityReadOnlyExpression) => ConditionReadOnlyExpression<EntityReadOnlyExpression>;
   /** Read a named membership list, in declaration order. */
@@ -96,9 +109,9 @@ export type EntityReadOnlyExpression = Expression & {
  * during the `apply` phase.
  */
 export type EntityMutableExpression = Omit<EntityReadOnlyExpression, "withReadOnlyExtensions" | "withEffectExtensions" | "withActionExtensions"> & {
-  withReadOnlyExtensions: <K extends Vector2Blueprint>(blueprints: K[]) => EntityMutableExpression & EntityExtensionsView<K, Vector2ReadOnlyExtensionExpression>;
-  withEffectExtensions: <K extends Vector2Blueprint>(context: EventPrepareContext | EventApplyContext, blueprints: K[]) => EntityMutableExpression & EntityExtensionsView<K, Vector2EffectExtensionExpression>;
-  withActionExtensions: <K extends Vector2Blueprint>(context: ActionContext, blueprints: K[]) => EntityMutableExpression & EntityExtensionsView<K, Vector2ActionExtensionExpression>;
+  withReadOnlyExtensions: <K extends ExtensionBlueprint>(blueprints: K[]) => EntityMutableExpression & EntityExtensionsView<K, ReadOnlyExtensionOpsFor<K>>;
+  withEffectExtensions: <K extends ExtensionBlueprint>(context: EventPrepareContext | EventApplyContext, blueprints: K[]) => EntityMutableExpression & EntityExtensionsView<K, EffectExtensionOpsFor<K>>;
+  withActionExtensions: <K extends ExtensionBlueprint>(context: ActionContext, blueprints: K[]) => EntityMutableExpression & EntityExtensionsView<K, ActionExtensionOpsFor<K>>;
   /** Add to a declared list without duplicating the member; return the group as a read-only expression. */
   addMember: (list: string, member: EntityReadOnlyExpression) => EntityReadOnlyExpression;
   removeMember: (list: string, entity: EntityReadOnlyExpression) => EntityMutableExpression;

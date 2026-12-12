@@ -25,7 +25,8 @@ mod sim_tpl_p3;
 mod sim_invoke;
 pub mod sim_ctx;
 mod archive_loader;
-mod active_plans;
+pub(crate) mod active_plans;
+pub mod pathfind;
 mod sector_refresh;
 pub mod behavior_scripts;
 

@@ -56,6 +56,9 @@ pub fn install_host_api(ctx: &Context) -> Result<()> {
         // so the hostApi builders can install runtime.numberBlueprint.
         script_blueprint::host_api_script_number_blueprint(),
         script_blueprint::host_api_script_vector2_blueprint(),
+        // Register the pathfinding extension blueprint factory
+        // (globalThis.__pathfindingBlueprintFactory) alongside vector2.
+        script_blueprint::host_api_script_pathfinding_blueprint(),
         // Register the entityBlueprint factory (globalThis.__entityBlueprintFactory)
         // so the hostApi builders can install runtime.entityBlueprint.
         script_blueprint::host_api_script_entity_blueprint(),

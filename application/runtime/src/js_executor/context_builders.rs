@@ -3,7 +3,9 @@ use rquickjs::Context;
 pub use super::js_strings_effect::{
     call_effect_prepare, call_effect_apply, eval_reoccur_interval,
 };
-pub use super::effect_helpers::{lookup_effect, collect_logs};
+pub use super::effect_helpers::{
+    lookup_effect, collect_logs, set_effect_execution_count, get_effect_input,
+};
 
 pub fn build_effect_context_pending(ctx: &Context) {
     let _ = build_effect_context_impl(ctx, "pending");

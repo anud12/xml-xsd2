@@ -10,12 +10,12 @@ use crate::state::ActivePlan;
 /// Q16.16 fixed-point scale: 16 fractional bits. A speed of 1 is 1 GTU per
 /// tick; the direction components and the per-axis accumulators are expressed
 /// in 1/65536 GTU so pooled (sub-unit) motion survives integer math.
-const Q16: i64 = 1 << 16;
+pub(crate) const Q16: i64 = 1 << 16;
 
 /// Truncating integer square root of `n` (Newton iteration, no floats).
 /// A perfect square rounds up; otherwise the result is the largest `r` with
 /// `r*r <= n`.
-fn isqrt(n: i64) -> i64 {
+pub(crate) fn isqrt(n: i64) -> i64 {
     if n <= 0 {
         return 0;
     }

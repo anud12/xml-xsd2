@@ -3,6 +3,7 @@ use super::context_builders::{
     build_effect_context_pending,
     eval_reoccur_interval, collect_logs, lookup_effect,
     call_effect_prepare, call_effect_apply,
+    set_effect_execution_count, get_effect_input,
 };
 
 pub fn process_pending_effects(
@@ -53,6 +54,9 @@ fn run_pending_effects_in_sim(
         if !found { continue; }
 
         build_effect_context_pending(ctx);
+        // First fire of the effect: no ScheduledEffect row exists yet, so the
+        // reoccur hook sees executionCount 0.
+        set_effect_execution_count(ctx, 0);
         call_effect_prepare(ctx);
         call_effect_apply(ctx);
 
@@ -60,9 +64,16 @@ fn run_pending_effects_in_sim(
         if ri > 0.0 {
             let iv = ri as i64;
             let next = ((current_elapsed / iv) + 1) * iv;
+            // Cache the effect's emit input payload (stashed by the emit path
+            // in __effectInputs[name]) in the schedule entry, so re-fires can
+            // replay it into prepare/reoccurAfterMs instead of an empty object.
+            let mut payload = get_effect_input(ctx, effect_name);
+            if payload.is_null() {
+                payload = serde_json::Value::Object(serde_json::Map::new());
+            }
             crate::state::add_scheduled_effect(
                 effect_name.clone(),
-                serde_json::Value::Object(serde_json::Map::new()),
+                payload,
                 next, iv,
             );
         }
@@ -108,7 +119,14 @@ mod tests {
           if (action.extensions.a.get().x.value !== 1 || globalThis.calls) throw Error('immediate');
         "#)).unwrap();
         assert_eq!(crate::state::pending_effects().lock().unwrap().len(), 2);
-        crate::ffi_mod::misc::run_iteration::runtime_run_iteration(1);
+        // Advance one GTU and process the queue, mirroring the tick pipeline
+        // that runtime_run_iteration drives. (The FFI wrapper itself lives in
+        // the ffi_mod module, which the binary crate's module tree does not
+        // include, so calling it here broke the bin test target's compile.)
+        crate::state::add_elapsed_time_units(1);
+        let total = crate::state::get_elapsed_time_units();
+        let _ = crate::js_executor::process_pending_effects(&files, total);
+        let _ = crate::js_executor::process_scheduled_effects(&files, total);
         super::super::sim_ctx::sim_with(ctx, |c| c.eval::<(), _>(r#"
           var latest = __entityProxy('actor').withReadOnlyExtensions([a,b]);
           if (latest.extensions.a.get().x.value !== 7 || latest.extensions.a.get().y.value !== 10 || calls !== 2) throw Error('queue');
@@ -188,6 +206,80 @@ export default (hostApi) => {
         let count2 = crate::state::entity_map().lock().unwrap()
             .get("game").and_then(|m| m.number_map.get("count")).copied().unwrap_or(-1.0);
         assert_eq!(count2, 2.0, "reoccurring effect should have fired again");
+
+        super::super::sim_ctx::reset();
+    }
+
+    /// The schedule entry must cache the effect's emit input payload and
+    /// replay it (with the row's execution count and prepare's output) into
+    /// reoccurAfterMs on re-fires.
+    #[test]
+    fn schedule_entry_caches_emit_input_and_replays_it_on_refire() {
+        let _g = lock_test();
+        crate::state::clear_state();
+        super::super::sim_ctx::reset();
+
+        let module = r#"
+export default (hostApi) => {
+  const { number, maybe, string } = hostApi.runtime;
+  hostApi.runtime.setEffect({
+    name: string.of("trace"),
+    prepare: (ctx, input) => ({ tag: "prepared" }),
+    apply: (ctx, output) => {},
+    reoccurAfterMs: (ctx, n, input, output) => {
+      globalThis.hookJson = JSON.stringify({
+        n: n, input: input, output: output,
+      });
+      return hostApi.runtime.maybe.of(number.of(10));
+    },
+  });
+};
+"#;
+        let mut files = HashMap::new();
+        files.insert("index.js".to_string(), module.to_string());
+        files.insert("manifest.json".to_string(), r#"{"entry":"index.js"}"#.to_string());
+
+        crate::module::process_module(&files, &mut Vec::new());
+        super::super::sim_ctx::install(&files).unwrap();
+
+        // Queue the effect by name (like the action paths do) and stash its
+        // emit input payload the way the emit path does.
+        let payload = serde_json::json!({"entityId": "u1", "x": 3});
+        crate::state::set_pending_effects(vec!["trace".to_string()]);
+        super::super::sim_ctx::stash_effect_input("trace", payload.clone());
+
+        crate::state::add_elapsed_time_units(10);
+        let elapsed = crate::state::get_elapsed_time_units();
+        process_pending_effects(&HashMap::new(), elapsed).unwrap();
+
+        // The schedule entry carries the emit payload, not an empty object.
+        let effects = crate::state::scheduled_effects().lock().unwrap().clone();
+        assert_eq!(effects.len(), 1);
+        assert_eq!(effects[0].payload, payload,
+            "schedule entry must cache the emit input payload");
+
+        // First fire: executionCount 0, cached payload, prepared output.
+        let hook: serde_json::Value = super::super::sim_ctx::sim_with(
+            super::super::sim_ctx::ctx().unwrap(),
+            |c| c.eval::<String, _>("globalThis.hookJson").unwrap().parse::<serde_json::Value>().unwrap(),
+        );
+        assert_eq!(hook["n"], 0);
+        assert_eq!(hook["input"], payload);
+        assert_eq!(hook["output"], serde_json::json!({"tag": "prepared"}));
+
+        // Re-fire from the schedule: the cached payload is replayed into
+        // __effectInputs and the row's execution count (1 after the first due
+        // increment) reaches the hook.
+        crate::state::add_elapsed_time_units(10);
+        let elapsed2 = crate::state::get_elapsed_time_units();
+        super::super::scheduled_effects::process_scheduled_effects(&HashMap::new(), elapsed2).unwrap();
+
+        let hook2: serde_json::Value = super::super::sim_ctx::sim_with(
+            super::super::sim_ctx::ctx().unwrap(),
+            |c| c.eval::<String, _>("globalThis.hookJson").unwrap().parse::<serde_json::Value>().unwrap(),
+        );
+        assert_eq!(hook2["n"], 1, "executionCount from the ScheduledEffect row");
+        assert_eq!(hook2["input"], payload, "re-fire must replay the cached input");
 
         super::super::sim_ctx::reset();
     }

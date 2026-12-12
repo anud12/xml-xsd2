@@ -3,6 +3,7 @@ use super::context_builders::{
     build_effect_context_scheduled,
     eval_reoccur_interval, collect_logs, lookup_effect,
     call_effect_prepare, call_effect_apply,
+    set_effect_execution_count,
 };
 
 /// Fire due reoccurring effects. Prefer the persistent sim context (the module
@@ -28,10 +29,21 @@ pub fn process_scheduled_effects(
 
         build_effect_context_scheduled(ctx);
 
+        // Re-fire contract: replay the cached emit input into
+        // __effectInputs[name] and thread the row's execution count into the
+        // JS globals, so reoccurAfterMs(context, executionCount, input,
+        // output) sees the preserved payload.
+        let identity = crate::state::payload_identity(&scheduled.payload);
+        crate::js_executor::sim_ctx::stash_effect_input(
+            &scheduled.name, scheduled.payload.clone());
+        set_effect_execution_count(ctx, scheduled.execution_count);
+
         // Pre-gate: check reoccurAfterMs before apply
         let ri_pre = eval_reoccur_interval(ctx);
         if ri_pre <= 0.0 {
-            crate::state::remove_scheduled_effect(&scheduled.name);
+            // Targeted removal: only this (name, payload-identity) instance's
+            // loop dies; other units on the same effect keep running.
+            crate::state::remove_scheduled_effect(&scheduled.name, &identity);
             continue;
         }
 
@@ -45,7 +57,7 @@ pub fn process_scheduled_effects(
             let next = ((current_elapsed / iv) + 1) * iv;
             crate::state::add_scheduled_effect(
                 scheduled.name.clone(),
-                serde_json::Value::Object(serde_json::Map::new()),
+                scheduled.payload.clone(),
                 next, iv,
             );
         }
