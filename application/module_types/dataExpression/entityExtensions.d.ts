@@ -10,7 +10,7 @@ export type Vector2Expression = { x: NumberReadOnlyExpression; y: NumberReadOnly
 /**
  * Runtime extension state is stored per (entity, extension key) as two signed
  * 64-bit integers (i64), lazily initialized from `initial` on the first write.
- * `initial` components, `setCoordinates`/`requestAdd` values, and `distanceTo` points must be
+ * `initial` components, `setCoordinates` values, and `distanceTo` points must be
  * finite and within the i64 range; non-finite values and values with absolute
  * magnitude greater than 9223372036854775807 are rejected at validation time.
  * Fractional inputs are truncated toward zero to the i64 domain (1.5 becomes 1,
@@ -152,11 +152,6 @@ export type Vector2EffectExtensionExpression = Vector2ReadOnlyExtensionExpressio
   setCoordinates: (v: Vector2Expression) => void;
   setAngleBinaryMeasurement: (angle: number, length: number) => void;
   setAngleDegrees: (angle: number, length: number) => void;
-};
-
-/** The action-phase vector2 extension expression: the read-only queries plus `requestAdd`, which defers a component-wise add to the next iteration. */
-export type Vector2ActionExtensionExpression = Vector2ReadOnlyExtensionExpression & {
-  requestAdd: (v: Vector2Expression) => void;
 };
 
 /**

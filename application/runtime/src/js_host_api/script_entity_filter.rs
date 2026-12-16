@@ -421,17 +421,6 @@ pub fn host_api_script_entity_filter() -> &'static str {
               polar(finite(angle) * Math.PI / 180, length);
             };
           }
-          if (mode === 'action') operations.requestAdd = function (v) {
-            var p = point(v), x = p[0], y = p[1];
-            globalThis.__extensionPending = globalThis.__extensionPending || [];
-            globalThis.__extensionPending.push(function () {
-              var next = access('add', x, y);
-              var state = blueprint.state || {}, target = globalThis.__entityProxy(id, true);
-              if (typeof state.x === 'function') state.x(target, numValue(next[0]));
-              if (typeof state.y === 'function') state.y(target, numValue(next[1]));
-            });
-            globalThis.__queueExtensionEffect();
-          };
           return operations;
         },
         // Pathfinding family: read ops (get/goal/arrived/active) are always

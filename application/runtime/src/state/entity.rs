@@ -87,14 +87,6 @@ impl Entity {
         self.vector2_extensions.entry(module.to_owned()).or_default().insert(key.to_owned(), value);
     }
 
-    /// Component overflow wraps in two's complement.
-    pub(crate) fn vector2_add(&mut self, module: &str, key: &str, initial: (i64, i64), delta: (i64, i64)) -> (i64, i64) {
-        let current = self.vector2_get(module, key, initial);
-        let next = (current.0.wrapping_add(delta.0), current.1.wrapping_add(delta.1));
-        self.vector2_set(module, key, next);
-        next
-    }
-
     /// Read the route state for (module, key), or `None` when absent. Lazy:
     /// reading never materializes an entry.
     pub(crate) fn route_get(&self, module: &str, key: &str) -> Option<&RouteState> {
@@ -171,26 +163,20 @@ mod vector2_tests {
     use super::Entity;
 
     #[test]
-    fn addition_wraps_on_overflow() {
-        let mut entity = Entity::default();
-        assert_eq!(entity.vector2_add("module", "p", (i64::MAX, i64::MIN), (1, -1)), (i64::MIN, i64::MAX));
-    }
-
-    #[test]
-    fn lazy_read_and_first_add() {
+    fn lazy_read_and_first_write() {
         let mut entity = Entity::default();
         assert_eq!(entity.vector2_get("module", "position", (2, 3)), (2, 3));
         assert!(entity.vector2_extensions.is_empty());
-        assert_eq!(entity.vector2_add("module", "position", (2, 3), (4, -1)), (6, 2));
+        entity.vector2_set("module", "position", (6, 2));
         assert_eq!(entity.vector2_get("module", "position", (0, 0)), (6, 2));
     }
 
     #[test]
-    fn set_add_and_published_fields_are_independent() {
+    fn set_and_published_fields_are_independent() {
         let mut entity = Entity::default();
         entity.vector2_set("module", "position", (4, 5));
         entity.number_map.insert("worldX".into(), 999.0);
-        assert_eq!(entity.vector2_add("module", "position", (0, 0), (1, 2)), (5, 7));
+        assert_eq!(entity.vector2_get("module", "position", (0, 0)), (4, 5));
         assert_eq!(entity.number_map["worldX"], 999.0);
         entity.vector2_set("module", "position", (8, 9));
         assert_eq!(entity.vector2_get("module", "position", (0, 0)), (8, 9));

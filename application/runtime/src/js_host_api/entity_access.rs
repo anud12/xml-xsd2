@@ -46,9 +46,6 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
         globals.set("__nativeEntityRead", Func::from(|id: String| {
             serde_json::to_string(&entity_map().lock().unwrap().get(&id)).unwrap()
         }))?;
-        globals.set("__queueExtensionEffect", Func::from(|| {
-            crate::state::pending_effects().lock().unwrap().push("\u{0}extension-vector2".to_owned());
-        }))?;
         globals.set("__nativeEntityIds", Func::from(|| {
             serde_json::to_string(&entity_map().lock().unwrap().keys().collect::<Vec<_>>()).unwrap()
         }))?;
@@ -73,7 +70,6 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             let Some(entity) = entities.get_mut(&id) else { return serde_json::to_string(&(ix, iy)).unwrap() };
             let next = match op.as_str() {
                 "set" => { entity.vector2_set("module", &key, (x, y)); (x, y) },
-                "add" => entity.vector2_add("module", &key, (ix, iy), (x, y)),
                 _ => entity.vector2_get("module", &key, (ix, iy)),
             };
             serde_json::to_string(&next).unwrap_or_else(|_| "null".to_owned())
@@ -300,13 +296,12 @@ mod tests {
             let legacy = {key:'legacy', initial:{x:{_raw:6.9},y:{value:-7.9}}};
             let legacyGet = ro.withReadOnlyExtensions([legacy]).extensions.legacy.get();
             if (legacyGet.x.value !== 6 || legacyGet.y.value !== -7) throw Error('legacy expression initial');
-            if (view.extensions.position.set || view.extensions.position.add || view.extensions.position.requestAdd ||
+            if (view.extensions.position.set || view.extensions.position.add ||
                 typeof view.extensions.position.angleBinaryMeasurement !== 'function' || typeof view.extensions.position.angleDegree !== 'function') throw Error('ro');
             if (view.extensions.position.angleBinaryMeasurement().value !== 9672 || view.extensions.position.angleDegree().value !== 53) throw Error('initial angle');
             if (ro.withEffectExtensions({}, [bp]).extensions.position.set) throw Error('ro effect');
             let action = mut.withActionExtensions({}, [bp]).extensions.position;
-            if (action.set || action.add) throw Error('action');
-            try { action.requestAdd({}); throw Error('missing validation'); } catch(e) { if (e.message !== 'runtime.extensions: vector2 value must be finite numbers') throw e; }
+            if (action.set || action.add || action.requestAdd) throw Error('action');
             try { ro.withReadOnlyExtensions([bp,bp]); throw Error('missing duplicate'); } catch(e) { if (!e.message.includes('duplicate vector2 key')) throw e; }
         "#)).unwrap();
         assert!(entity_map().lock().unwrap()["ext"].vector2_extensions.is_empty());
@@ -403,7 +398,7 @@ mod tests {
           let ro = e.withReadOnlyExtensions([bp]).extensions.a, action = e.withActionExtensions({},[bp]).extensions.a;
           if (v.angleDegree().value !== 90) throw Error('ignored initial angle');
           for (let view of [ro,action]) if (view.setCoordinates || view.setAngleBinaryMeasurement || view.setAngleDegrees || view.add || view.set) throw Error('capability');
-          if (!action.requestAdd || v.requestAdd || v.add || v.set || !v.setCoordinates || !v.setAngleBinaryMeasurement || !v.setAngleDegrees) throw Error('effect capability');
+          if (action.requestAdd || v.requestAdd || v.add || v.set || !v.setCoordinates || !v.setAngleBinaryMeasurement || !v.setAngleDegrees) throw Error('effect capability');
           for (let [op,a,l,x,y,b,d] of [
             ['setAngleBinaryMeasurement',16384,5,0,5,16384,90],
             ['setAngleBinaryMeasurement',8192,10,7,7,8192,45],
