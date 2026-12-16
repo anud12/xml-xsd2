@@ -1,0 +1,144 @@
+// Layered click blocker-arbitration regression fixture — checkpoint o78 (D1),
+// PLAIN-BLOCKER variant.
+//
+// Identical to module/index.js EXCEPT the middle blocker window carries no
+// onClick — only a title (which makes it pass-through-ineligible, so it
+// keeps its native Stop filter and swallows presses instead of turning
+// passive). This is the genuine D1 shape: a Stop control that is NOT a
+// click-routing candidate painting between the passive covering ("members")
+// and the lower trackView ("tracks"). Without the covering the blocker would
+// be the topmost control at the probe and swallow the press, so the router
+// must decline instead of firing the trackView below it.
+//
+// Layout (all global rects, host at (20,20) size 240x180):
+//   tracks    (20,20)-(220,130)   inside host `box`, painted below
+//   blocker   (50,60)-(130,120)   explicit x:30,y:40 w:80 h:60, titled, NO onClick
+//   members   (60,50)-(180,140)   4x3 grid of 30px cells, painted above
+//   probe     ~= (105, 97.5)      shared passthrough probe, covered by all three
+//
+// Control point (35,100): on the exposed trackView strip LEFT of the blocker
+// and the covering — proves the lower view's onClick is observable at all in
+// this fixture, so a suppressed probe click is a real arbitration decision.
+export default ({ ui, runtime }) => {
+  const { string, number } = runtime
+  const cellAnim = runtime.setAnimation(string.of("layer-cell"), {
+    frames: [{ sprite: ui.getSpritePNG("item.png") }],
+    duration: number.of(1),
+  })
+  const tileAnim = runtime.setAnimation(string.of("layer-tile"), {
+    frames: [{ sprite: ui.getSpritePNG("tile.png") }],
+    duration: number.of(1),
+  })
+  const memberAnim = runtime.setAnimation(string.of("layer-member"), {
+    frames: [{ sprite: ui.getSpritePNG("member.png") }],
+    duration: number.of(1),
+  })
+  const fill = { width: "stretch", height: "stretch", keepAspectRatio: false }
+
+  // Click observation action: one unique log line.
+  runtime.setAction({
+    name: string.of("layer-lower-click"),
+    apply: () => runtime.log("___LAYER_LOWER_CLICK___"),
+  })
+
+  // Entities. The groupView member sits in cell (2,0) and the trackView item
+  // in col 0/row 1, so the probe cell (grid col 1/row 1, track col 1/row 1)
+  // stays EMPTY (passive) on the tracks/members layers.
+  const member = runtime.setEntity({
+    id: string.of("member"),
+    numberMap: { x: 2, y: 0 },
+    stringMap: { xKey: "x", yKey: "y" },
+  })
+  runtime.setEntity({
+    id: string.of("grid"),
+    entityListMap: { members: [member] },
+    numberMap: { sizeX: 4, sizeY: 3 },
+    stringMap: { outOfBoundsX: "clamp", outOfBoundsY: "clamp" },
+  })
+  runtime.setEntity({
+    id: string.of("track-member"),
+    numberMap: { col: 0, row: 1 },
+  })
+
+  // Shared trackView declaration: 20px leading headers, columns 50/100,
+  // rows 45/45, textured (pass-through) empty cells.
+  const trackConfig = () => ({
+    columns: () => ({ 0: { length: 50, name: "A" }, 1: { length: 100, name: "B" } }),
+    rows: () => ({ 0: { length: 45 }, 1: { length: 45 } }),
+    headerLength: 20,
+    headerBackground: "window-bg.png",
+    emptyCell: () => ({ animation: cellAnim }),
+  })
+  const trackRender = (entity) => (ctx) => [
+    ctx.add(
+      entity,
+      {
+        x: (e) => e.number_map.get("col").orElse(0),
+        y: (e) => e.number_map.get("row").orElse(0),
+      },
+      { background: { animation: memberAnim } },
+    ),
+  ]
+
+  // Single host with the three authored siblings.
+  ui.window(
+    "layer-host",
+    { panel: { x: 20, y: 20, width: 240, height: 180, background: "window-bg.png" } },
+    [
+      // LOWER layer: the trackView (reparented into the host box by the
+      // engine; painted below the blocker and the groupView). View-level
+      // onClick — the window the router must NOT reach past the blocker.
+      ui.trackView(
+        "tracks",
+        {
+          panel: {
+            width: 200,
+            height: 110,
+            onClick: (ctx) => ctx.emitAction("layer-lower-click"),
+          },
+          trackView: trackConfig(),
+        },
+        trackRender("track-member"),
+      ),
+      // MIDDLE layer: the PLAIN blocker. Explicit x/y makes it a direct child
+      // of the host painted between the tracks and the groupView. No onClick:
+      // the title option keeps it out of the layered pass-through eligibility
+      // (a title-barred window is never turned passive), so it keeps its
+      // native Stop filter and would swallow the press if it were topmost.
+      ui.window(
+        "layer-blocker",
+        {
+          panel: {
+            x: 30,
+            y: 40,
+            width: 80,
+            height: 60,
+            title: "blocker",
+            background: "window-bg.png",
+          },
+        },
+        [],
+      ),
+      // UPPER layer: the groupView (covering). Explicit panel x/y makes the
+      // engine place it as the LAST direct child of the host, painted over
+      // both the blocker and the trackView box.
+      ui.groupView(
+        "members",
+        {
+          group: "grid",
+          list: "members",
+          emptyCell: { animation: tileAnim, fill },
+          panel: { x: 40, y: 30, width: 120, height: 90 },
+        },
+        (item) =>
+          ui.window(item.id + "-cell", {
+            panel: { width: 30, height: 30 },
+          }, [
+            ui.window(item.id + "-marker", {
+              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+            }, []),
+          ]),
+      ),
+    ],
+  )
+}

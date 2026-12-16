@@ -175,39 +175,161 @@ public partial class UiWindow
         }
     }
 
+    /// True when this window declares its own click handler (action name, click
+    /// plan, or legacy JS handler).
+    internal bool HasClickHandler => _onClickAction != null || _onClickStepsJson != null || _onClickJs;
+
     /// True when a descendant window with its own onClick covers the point —
     /// the click belongs to the top-most such node, not to this one.
     void OnGuiInput(InputEvent evt)
     {
         if (evt is InputEventMouseButton mb
             && mb.Pressed
-            && mb.ButtonIndex == MouseButton.Left
-            && (_onClickAction != null || _onClickStepsJson != null || _onClickJs))
-        {
-            // A division shares its host window's edges; a press inside the
-            // host's resize hit zone is a resize drag, not a panel click, so let
-            // it pass to the host untouched.
-            if (_isDivision && ResizeEdgeAt(mb.Position) != 0)
-                return;
-            // Each window emits its own action when clicked; the top-most
-            // clicked node is the one under the cursor (a child window
-            // covering the point consumes the event before the parent).
-            if (_onClickJs)
-            {
-                var (col, row) = ResolveCursorCell(mb.Position);
-                RuntimeInterop.UiJsClick(_nodeId, col, row);
-                UiTraceability.RecordClick(_nodeId, mb.GlobalPosition);
-            }
-            else if (_onClickAction != null)
-            {
-                RuntimeInterop.emitAction(_onClickAction);
-                UiTraceability.RecordClick(_nodeId, mb.GlobalPosition);
-            }
-            else
-                ExecuteClickPlan(mb.Position, mb.GlobalPosition);
-            GetViewport().SetInputAsHandled();
-        }
+            && mb.ButtonIndex == MouseButton.Left)
+            EmitLeftClick(mb.Position, mb.GlobalPosition);
     }
+
+    /// Emits this window's click handler for a left press at the given
+    /// window-local position. Returns true when the click was consumed
+    /// (handled). Shared by the native GuiInput path and the layered click
+    /// pass-through router (RootNode.RouteLayeredClick) so a routed dispatch
+    /// reuses the exact same action/plan/traceability/handled logic; a routed
+    /// press receives target-local coordinates computed by the router.
+    internal bool EmitLeftClick(Godot.Vector2 localPos, Godot.Vector2 globalPos)
+    {
+        if (!HasClickHandler)
+            return false;
+        // A division shares its host window's edges; a press inside the
+        // host's resize hit zone is a resize drag, not a panel click, so let
+        // it pass to the host untouched.
+        if (_isDivision && ResizeEdgeAt(localPos) != 0)
+            return false;
+        // Each window emits its own action when clicked; the top-most
+        // clicked node is the one under the cursor (a child window
+        // covering the point consumes the event before the parent).
+        if (_onClickJs)
+        {
+            var (col, row) = ResolveCursorCell(localPos);
+            RuntimeInterop.UiJsClick(_nodeId, col, row);
+            UiTraceability.RecordClick(_nodeId, globalPos);
+        }
+        else if (_onClickAction != null)
+        {
+            RuntimeInterop.emitAction(_onClickAction);
+            UiTraceability.RecordClick(_nodeId, globalPos);
+        }
+        else
+            ExecuteClickPlan(localPos, globalPos);
+        GetViewport().SetInputAsHandled();
+        return true;
+    }
+
+    // ─── Layered click pass-through ─────────────────────────────────────────
+
+    const string HoverWindowIdSuffix = ":hover-window";
+    // True once the GuiInput forwarder for the layered pass-through has been
+    // subscribed (one-shot; event-time checks retire stale routing).
+    bool _layerPassThroughWired;
+    // True when THIS window flipped its MouseFilter to Pass for the layered
+    // pass-through, plus the pre-flip value. The passive filter must never
+    // stick: when the window stops being a click-less covering view (a delta
+    // reparents it, adds an onClick, makes it resizable, wires drag/drop…),
+    // EvaluateLayerPassThrough restores the recorded filter.
+    bool _layerPassThroughFilterApplied;
+    MouseFilterEnum _layerPassThroughPrevFilter;
+
+    /// Decides (called by RootNode.LayoutPasses every frame, after reparenting
+    /// has settled the tree) whether this window is an explicitly-placed
+    /// covering view without a click handler of its own: a DIRECT child of a
+    /// host window (the layered placement a panel x/y produces) — not a
+    /// flow/positioned item cell — with no interactive chrome of its own. Such
+    /// a view must stay passive (Pass) so a press on it is not swallowed, and
+    /// its GuiInput forwarder routes such presses to the click-capable branch
+    /// painted below it inside the same authored host (see
+    /// RootNode.RouteLayeredClick). Scoped deliberately: item cells (flow /
+    /// positioned children), windows with their own onClick, resize chrome,
+    /// title bar, drag/drop role, camera, or transient hover windows keep
+    /// today's behaviour untouched. The forwarder re-checks every condition at
+    /// event time, so a delta update that adds an onClick or resizability
+    /// retires the routing immediately.
+    ///
+    /// Filter handling is deliberately minimal (no sticky passive filter):
+    /// the window's MouseFilter is only flipped when it would actually swallow
+    /// the press — a window that is already passive (e.g. the division-backed
+    /// groupView) is left untouched, and a native Stop control keeps receiving
+    /// its own GuiInput as usual. The flip is recorded and restored when the
+    /// window later becomes ineligible.
+    internal void EvaluateLayerPassThrough()
+    {
+        bool eligible = HasWindowXY
+            && !HasClickHandler
+            && !_resizable
+            && _titleBar == null
+            && !_dragSource
+            && !_dropTarget
+            && !CameraActive
+            && !_nodeId.EndsWith(HoverWindowIdSuffix, StringComparison.Ordinal)
+            // Layered placement: a direct child of a host window. Item cells
+            // and other generated content live in the parent's flow container
+            // (box/grid/positioned) and must keep their consuming filters.
+            && GetParent() is UiWindow;
+        if (!eligible)
+        {
+            // Restore the filter this window flipped, so a stale Pass cannot
+            // stick after eligibility is lost. Only restore while nothing
+            // else has changed the filter since (an external rewire — resize,
+            // drag/drop, camera — replaces the value outright).
+            if (_layerPassThroughFilterApplied
+                && MouseFilter == MouseFilterEnum.Pass)
+                MouseFilter = _layerPassThroughPrevFilter;
+            _layerPassThroughFilterApplied = false;
+            return;
+        }
+        // Flip the filter ONLY when it would actually swallow the press:
+        // already-passive windows need no change (and keep whatever made them
+        // passive); native Stop controls that receive their own GuiInput are
+        // excluded from eligibility by construction.
+        if (MouseFilter != MouseFilterEnum.Pass)
+        {
+            _layerPassThroughPrevFilter = MouseFilter;
+            _layerPassThroughFilterApplied = true;
+            MouseFilter = MouseFilterEnum.Pass;
+        }
+        if (_layerPassThroughWired)
+            return;
+        _layerPassThroughWired = true;
+        GuiInput += OnLayerPassThroughGuiInput;
+    }
+
+    void OnLayerPassThroughGuiInput(InputEvent evt)
+    {
+        // Event-time eligibility re-check (see EvaluateLayerPassThrough).
+        if (!HasWindowXY || HasClickHandler || _resizable || _titleBar != null
+            || _dragSource || _dropTarget || CameraActive
+            || _nodeId.EndsWith(HoverWindowIdSuffix, StringComparison.Ordinal)
+            || !IsVisibleInTree())
+            return;
+        if (evt is not InputEventMouseButton mb
+            || !mb.Pressed || mb.ButtonIndex != MouseButton.Left)
+            return;
+        // The covering must sit directly under a window host: the router only
+        // considers branches inside that same authored host.
+        if (GetParent() is not UiWindow)
+            return;
+        // A press inside a resizable ancestor's edge/corner hit zone is a
+        // resize gesture on that ancestor, not a click: leave it to bubble.
+        for (Node? n = GetParent(); n != null; n = n.GetParent())
+            if (n is UiWindow ancestor && ancestor.IsResizable
+                && ancestor.ResizeEdgeAtGlobal(mb.GlobalPosition) != 0)
+                return;
+        for (Node? n = this; n != null; n = n.GetParent())
+            if (n is RootNode root) { root.RouteLayeredClick(this, mb.GlobalPosition); break; }
+    }
+
+    /// The resize-edge bitmask at a global point (used by the layered click
+    /// router to keep a candidate window's resize chrome out of click routing).
+    internal int ResizeEdgeAtGlobal(Godot.Vector2 global)
+        => ResizeEdgeAt(GetGlobalTransformWithCanvas().AffineInverse() * global);
 
     /// Wires resize drag input for a resizable window. The window consumes
     /// mouse input (MouseFilter.Stop) so edge/corner hit zones receive

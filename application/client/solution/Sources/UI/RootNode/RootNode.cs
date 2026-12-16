@@ -402,8 +402,10 @@ public partial class RootNode : Godot.Panel
         }
     }
 
-    /// Structural passes over the current tree. Runs only when a delta arrived
-    /// (a clean frame skips all of it).
+    /// Structural passes over the current tree. Paint calls these every frame
+    /// from the cached node set; only the expensive per-node re-apply (the
+    /// delta ops) is skipped on clean frames, so the passes are cheap no-ops
+    /// when nothing changed.
     void LayoutPasses()
     {
         EnsureStructureCaches();
@@ -418,6 +420,25 @@ public partial class RootNode : Godot.Panel
         ReparentAll(byId);
         long reparentTicks = _paintSw.ElapsedTicks;
         _paintSw.Restart();
+        // Layered click pass-through: re-evaluated every frame once reparenting
+        // has settled the direct-child placement the decision depends on (a
+        // no-op for every window that is not a click-less covering view).
+        // Engine-generated content is excluded by its reserved id conventions
+        // (the same ones Reparent and the empty-cell generators rely on):
+        // "{view}:item:{entity}" item windows and "$$…" markers (track/group
+        // empty cells, headers, view markers). Without this exclusion a track
+        // item — a direct x/y child of its trackView division when the view
+        // has no scroll overflow — would be mistaken for a covering view and
+        // turned passive.
+        foreach (var win in _windows.Values.ToArray())
+        {
+            if (IsDead(win)) continue;
+            var id = win.NodeId;
+            if (id.StartsWith("$$", StringComparison.Ordinal)
+                || id.Contains(":item:", StringComparison.Ordinal))
+                continue;
+            win.EvaluateLayerPassThrough();
+        }
         // Flow content lands in its container during ReparentAll, after the
         // first Apply — so re-assert the content-driven minimum sizes here
         // (cheap) instead of relying on a per-frame re-apply.

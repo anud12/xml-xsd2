@@ -125,6 +125,9 @@ public partial class UiWindow : Control, IControlDuplicateState
 
     /// True when the window declares explicit x/y position options.
     public bool HasWindowXY => _windowHasXY;
+
+    /// The runtime node id of this window (may contain NodePath separators).
+    internal string NodeId => _nodeId;
     public string TrackItemPrefix => _nodeId + ":item:";
     public string TrackEmptyPrefix => "$$trackViewEmpty:" + _nodeId + ":";
 
