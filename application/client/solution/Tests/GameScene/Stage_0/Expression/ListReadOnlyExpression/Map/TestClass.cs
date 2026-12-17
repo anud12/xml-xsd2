@@ -14,26 +14,49 @@ public class TestClass : Steps
     [TestCase]
     public void map_returns_a_list_of_the_mapped_element_type()
     {
-        // The assertion lives in src/index.js (JSDoc), which the solution
-        // tsconfig (checkJs) covers. The configured lint (`tsc --noEmit`)
-        // validates it; a wrong `map` signature makes the lint fail.
+        // The assertion lives in src/index.js (JSDoc). The lint (`tsc --noEmit`)
+        // validates it; a wrong `map` signature makes the lint fail. The lint
+        // is scoped to THIS module (generated tsconfig extending the solution's):
+        // the whole-solution lint would also fail on unrelated modules' drift,
+        // so it can't be the gate for this assertion.
         var solutionDir = ResolveSolutionDir();
-        var project = Path.Combine(solutionDir, "tsconfig.json");
-        Assertions.AssertThat(File.Exists(project))
-            .OverrideFailureMessage($"solution tsconfig not found at {project}")
+        var solutionProject = Path.Combine(solutionDir, "tsconfig.json");
+        Assertions.AssertThat(File.Exists(solutionProject))
+            .OverrideFailureMessage($"solution tsconfig not found at {solutionProject}")
             .IsTrue();
+        var testDir = Path.GetFullPath(ResolveCallerDir());
+        var project = Path.Combine(testDir, "tsconfig.scoped.json");
+        try
+        {
+            File.WriteAllText(project, string.Join("\n", new[] {
+                "{",
+                "  \"extends\": \"../../../../../../tsconfig.json\",",
+                "  \"include\": [",
+                "    \"../../../../../../types/global.d.ts\",",
+                "    \"src/index.js\"",
+                "  ]",
+                "}",
+            }));
 
-        var nodeExe = ResolveNode();
-        var tscJs = ResolveTsc(solutionDir);
-        Assertions.AssertThat(nodeExe != null && tscJs != null)
-            .OverrideFailureMessage($"Could not locate node (={nodeExe}) and tsc (={tscJs}) to run the lint")
-            .IsTrue();
+            var nodeExe = ResolveNode();
+            var tscJs = ResolveTsc(solutionDir);
+            Assertions.AssertThat(nodeExe != null && tscJs != null)
+                .OverrideFailureMessage($"Could not locate node (={nodeExe}) and tsc (={tscJs}) to run the lint")
+                .IsTrue();
 
-        var ok = RunTsc(nodeExe!, tscJs!, solutionDir, project);
-        Assertions.AssertThat(ok)
-            .OverrideFailureMessage("lint (tsc --noEmit) reported type errors: ListReadOnlyExpression.map does not return ListReadOnlyExpression<U> of the mapped element type")
-            .IsTrue();
+            var ok = RunTsc(nodeExe!, tscJs!, solutionDir, project);
+            Assertions.AssertThat(ok)
+                .OverrideFailureMessage("lint (tsc --noEmit) reported type errors: ListReadOnlyExpression.map does not return ListReadOnlyExpression<U> of the mapped element type")
+                .IsTrue();
+        }
+        finally
+        {
+            File.Delete(project);
+        }
     }
+
+    private static string ResolveCallerDir([CallerFilePath] string callerFile = "")
+        => Path.GetDirectoryName(callerFile)!;
 
     // <Map> is 6 levels below the solution root:
     // solution/Tests/GameScene/Stage_0/Expression/ListReadOnlyExpression/Map

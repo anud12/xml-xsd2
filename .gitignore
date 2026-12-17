@@ -47,3 +47,6 @@ logs/
 
 state.db-*
 /diff/
+
+# pi coding agent session data
+.pi/
