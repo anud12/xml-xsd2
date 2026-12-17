@@ -69,8 +69,8 @@ export default (hostApi) => {
       panel: {
         width: 700,
         height: 400,
-        x: 200,
-        y: 200,
+        x: number.of(200),
+        y: number.of(200),
         background: {
           animation: viewbg,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

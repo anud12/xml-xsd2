@@ -167,7 +167,7 @@ export default (hostApi) => {
       {
         panel: {
           x,
-          y: 100,
+          y: number.of(100),
           width: 220,
           height: 300,
           border: {

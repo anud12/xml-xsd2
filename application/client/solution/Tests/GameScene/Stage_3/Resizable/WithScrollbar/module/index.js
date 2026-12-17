@@ -50,8 +50,8 @@ export default (hostApi) => {
     "resizable-scroll",
     {
       panel: {
-        x: 100,
-        y: 100,
+        x: number.of(100),
+        y: number.of(100),
         width: 200,
         height: 200,
         layout: "column",

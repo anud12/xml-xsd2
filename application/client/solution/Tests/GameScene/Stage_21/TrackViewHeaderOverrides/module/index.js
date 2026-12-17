@@ -1,8 +1,9 @@
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   runtime.setEntity({ id: runtime.string.of("member") })
   ui.window(
     "override-host",
-    { panel: { x: 100, y: 100, width: 180, height: 130, background: "window-bg.png" } },
+    { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: 180, height: 130, background: "window-bg.png" } },
     [
       ui.trackView(
         "tracks",

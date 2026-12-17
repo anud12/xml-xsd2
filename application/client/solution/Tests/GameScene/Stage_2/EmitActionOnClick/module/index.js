@@ -41,8 +41,8 @@ export default (hostApi) => {
         "child",
         {
           panel: {
-            x: 20,
-            y: 20,
+            x: number.of(20),
+            y: number.of(20),
             width: 10,
             height: 10,
             background: {

@@ -37,8 +37,8 @@ export default (hostApi) => {
     "bar-custom",
     {
       panel: {
-        x: 400,
-        y: 450,
+        x: number.of(400),
+        y: number.of(450),
         width: 120,
         height: 80,
         layout: "row",
@@ -63,8 +63,8 @@ export default (hostApi) => {
     "bar-default",
     {
       panel: {
-        x: 560,
-        y: 450,
+        x: number.of(560),
+        y: number.of(450),
         width: 120,
         height: 80,
         layout: "row",

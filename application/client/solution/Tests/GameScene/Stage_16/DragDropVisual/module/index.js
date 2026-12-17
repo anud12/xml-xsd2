@@ -153,8 +153,8 @@ export default (hostApi) => {
     "shop",
     {
       panel: {
-        x: 20,
-        y: 150,
+        x: number.of(20),
+        y: number.of(150),
         width: 300,
         height: 100,
         background: { animation: panelBg, fill: { width: "stretch", height: "stretch" } },
@@ -174,8 +174,8 @@ export default (hostApi) => {
     "inventory",
     {
       panel: {
-        x: 340,
-        y: 150,
+        x: number.of(340),
+        y: number.of(150),
         width: 300,
         height: 100,
         background: { animation: panelBg, fill: { width: "stretch", height: "stretch" } },

@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const { string, number } = hostApi.runtime
   hostApi.runtime.setAction({

@@ -21,12 +21,12 @@ export const landUi = (hostApi) => {
         loop: true,
     });
     hostApi.ui.window("land-list", {
+        title: { name: "Lands", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
         panel: {
-            x: 50,
-            y: 250,
+            x: hostApi.runtime.number.of(50),
+            y: hostApi.runtime.number.of(250),
             width: 190,
             height: 400,
-            title: { name: "Lands", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
             layout: "column",
             background: {
                 animation: track,

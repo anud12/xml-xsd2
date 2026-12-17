@@ -14,7 +14,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "row-host",
     {
-      panel: { x: 40, y: 40, width: 400, height: 60 },
+      panel: { x: hostApi.runtime.number.of(40), y: hostApi.runtime.number.of(40), width: 400, height: 60 },
     },
     [
       hostApi.ui.entityList(
@@ -29,7 +29,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "col-host",
     {
-      panel: { x: 40, y: 120, width: 60, height: 200 },
+      panel: { x: hostApi.runtime.number.of(40), y: hostApi.runtime.number.of(120), width: 60, height: 200 },
     },
     [
       hostApi.ui.entityList("col-list", { group: inv, list: "members" }, (entity) => [

@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
   const titleTex = hostApi.runtime.setAnimation(string.of("stage19-title-tex"), {
@@ -13,10 +14,10 @@ export default (hostApi) => {
     ctx.rect.width === 120
       ? {
           options: {
+            title: { name: "Tooltip", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
             panel: {
               width: 60,
               height: 40,
-              title: { name: "Tooltip", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
               position: { cursor: { offset: { x: 12, y: 12 } } },
             },
           },
@@ -28,8 +29,8 @@ export default (hostApi) => {
     "unrelated",
     {
       panel: {
-        x: 400,
-        y: 100,
+        x: number.of(400),
+        y: number.of(100),
         width: 60,
         height: 40,
         onClick: () => {
@@ -43,8 +44,8 @@ export default (hostApi) => {
     "toggle",
     {
       panel: {
-        x: 300,
-        y: 100,
+        x: number.of(300),
+        y: number.of(100),
         width: 60,
         height: 40,
         onClick: () => {

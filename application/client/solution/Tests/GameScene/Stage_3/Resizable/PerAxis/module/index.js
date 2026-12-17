@@ -26,8 +26,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 100,
-        y: 100,
+        x: hostApi.runtime.number.of(100),
+        y: hostApi.runtime.number.of(100),
         border: {
           placement: "inside",
           width: 3,
@@ -48,8 +48,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 400,
-        y: 100,
+        x: hostApi.runtime.number.of(400),
+        y: hostApi.runtime.number.of(100),
         border: {
           placement: "inside",
           width: 3,
@@ -70,8 +70,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 700,
-        y: 100,
+        x: hostApi.runtime.number.of(700),
+        y: hostApi.runtime.number.of(100),
         border: {
           placement: "inside",
           width: 3,
@@ -94,8 +94,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 100,
-        y: 300,
+        x: hostApi.runtime.number.of(100),
+        y: hostApi.runtime.number.of(300),
         border: {
           placement: "inside",
           width: 3,
@@ -116,8 +116,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 400,
-        y: 300,
+        x: hostApi.runtime.number.of(400),
+        y: hostApi.runtime.number.of(300),
         border: {
           placement: "inside",
           width: 3,
@@ -138,8 +138,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 700,
-        y: 300,
+        x: hostApi.runtime.number.of(700),
+        y: hostApi.runtime.number.of(300),
         border: {
           placement: "inside",
           width: 3,

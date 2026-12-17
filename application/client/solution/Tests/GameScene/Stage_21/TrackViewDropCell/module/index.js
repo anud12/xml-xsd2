@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   const { number, string, maybe } = runtime
   runtime.setEntity({
@@ -63,8 +64,8 @@ export default ({ ui, runtime }) => {
     "source",
     {
       panel: {
-        x: 20,
-        y: 150,
+        x: number.of(20),
+        y: number.of(150),
         width: 100,
         height: 80,
         draggable: channel.draggable({ payload: { entityId: 1, sourceContainerId: "source" } }),
@@ -72,7 +73,7 @@ export default ({ ui, runtime }) => {
     },
     [],
   )
-  ui.window("holder", { panel: { x: 200, y: 150, width: 220, height: 160 } }, [
+  ui.window("holder", { panel: { x: number.of(200), y: number.of(150), width: 220, height: 160 } }, [
     ui.trackView(
       "drop-tracks",
       {

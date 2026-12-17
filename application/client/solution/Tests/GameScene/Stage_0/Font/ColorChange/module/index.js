@@ -14,7 +14,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "green-window",
     {
-      panel: { width: 200, height: 50, x: 100, y: 100 },
+      panel: { width: 200, height: 50, x: hostApi.runtime.number.of(100), y: hostApi.runtime.number.of(100)},
     },
     [hostApi.ui.text("green-text", "Green", greenFont)],
   )
@@ -22,7 +22,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "blue-window",
     {
-      panel: { width: 200, height: 50, x: 100, y: 200 },
+      panel: { width: 200, height: 50, x: hostApi.runtime.number.of(100), y: hostApi.runtime.number.of(200)},
     },
     [hostApi.ui.text("blue-text", "Blue", blueFont)],
   )

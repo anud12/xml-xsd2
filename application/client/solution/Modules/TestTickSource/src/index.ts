@@ -146,6 +146,16 @@ const entry: ModuleEntrypoint = (hostApi) => {
 
 
   hostApi.ui.window("mcv-window", {
+    title: {
+      name: "MCV",
+      background: {
+        animation: titleTex,
+        fill: {
+          width: "stretch",
+          height: "stretch"
+        }
+      }
+    },
     panel: {
       width: 280,
       height: 140,
@@ -162,16 +172,6 @@ const entry: ModuleEntrypoint = (hostApi) => {
         resize: {
           horizontal: true,
           vertical: true,
-        }
-      },
-      title: {
-        name: "MCV",
-        background: {
-          animation: titleTex,
-          fill: {
-            width: "stretch",
-            height: "stretch"
-          }
         }
       }, layout: "row"
     },

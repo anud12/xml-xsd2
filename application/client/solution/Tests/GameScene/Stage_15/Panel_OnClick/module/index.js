@@ -17,8 +17,8 @@ export default (hostApi) => {
       panel: {
         width: 220,
         height: 140,
-        x: 20,
-        y: 20,
+        x: hostApi.runtime.number.of(20),
+        y: hostApi.runtime.number.of(20),
       },
     },
     [
@@ -28,8 +28,8 @@ export default (hostApi) => {
           panel: {
             width: 90,
             height: 50,
-            x: 15,
-            y: 15,
+            x: hostApi.runtime.number.of(15),
+            y: hostApi.runtime.number.of(15),
             onClick: (ctx) => {
               ctx.emitAction(buyAction)
             },

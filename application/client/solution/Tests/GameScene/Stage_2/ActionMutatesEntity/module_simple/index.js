@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 const entry = (hostApi) => {
   const { string, number } = hostApi.runtime
 
@@ -28,8 +29,8 @@ const entry = (hostApi) => {
 
   hostApi.ui.window("btn", {
     panel: {
-      x: 50,
-      y: 50,
+      x: number.of(50),
+      y: number.of(50),
       width: 100,
       height: 40,
       onClick: (ctx) => {

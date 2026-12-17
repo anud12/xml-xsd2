@@ -47,8 +47,8 @@ export default (hostApi) => {
     "hscroll-host",
     {
       panel: {
-        x: 400,
-        y: 450,
+        x: number.of(400),
+        y: number.of(450),
         width: 120,
         height: 60,
         layout: "row",
@@ -96,8 +96,8 @@ export default (hostApi) => {
     "win-scroll-host",
     {
       panel: {
-        x: 600,
-        y: 450,
+        x: number.of(600),
+        y: number.of(450),
         width: 140,
         height: 70,
         layout: "row",
@@ -143,8 +143,8 @@ export default (hostApi) => {
     "vscroll-host",
     {
       panel: {
-        x: 400,
-        y: 560,
+        x: number.of(400),
+        y: number.of(560),
         width: 60,
         height: 120,
         overflow: {

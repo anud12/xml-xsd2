@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (host) => {
   const runtime = host.runtime
   const { string, number, maybe } = runtime
@@ -32,6 +33,6 @@ export default (host) => {
   })
   const action = runtime.setAction({ name: string.of("exercise-action"), apply: (ctx) => ctx.emitEffect(effect, {}) })
   host.ui.window("exercise", {
-    panel: { x: 50, y: 50, width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
+    panel: { x: number.of(50), y: number.of(50), width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
   })
 }

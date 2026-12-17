@@ -47,8 +47,8 @@ export default (hostApi) => {
     "resizable-hscroll",
     {
       panel: {
-        x: 100,
-        y: 100,
+        x: number.of(100),
+        y: number.of(100),
         width: 200,
         height: 100,
         border: {

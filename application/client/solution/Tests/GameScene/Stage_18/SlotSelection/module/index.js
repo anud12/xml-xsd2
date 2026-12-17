@@ -53,8 +53,8 @@ export default ({ ui, runtime }) => {
       `select-${ids[index]}`,
       {
         panel: {
-          x: 20 + index * 120,
-          y: 50,
+          x: number.of(20 + index * 120),
+          y: number.of(50),
           width: 100,
           height: 80,
           background: () =>
@@ -78,8 +78,8 @@ export default ({ ui, runtime }) => {
     "use-selection",
     {
       panel: {
-        x: 20,
-        y: 130,
+        x: number.of(20),
+        y: number.of(130),
         width: 160,
         height: 80,
         onClick: (ctx) => {

@@ -27,8 +27,8 @@ export default (hostApi) => {
           panel: {
             width: 10,
             height: 10,
-            x: 0,
-            y: 0,
+            x: hostApi.runtime.number.of(0),
+            y: hostApi.runtime.number.of(0),
             background: {
               animation: texture_2,
               fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -43,8 +43,8 @@ export default (hostApi) => {
           panel: {
             width: 10,
             height: 10,
-            x: 0,
-            y: 10,
+            x: hostApi.runtime.number.of(0),
+            y: hostApi.runtime.number.of(10),
             background: {
               animation: texture_2,
               fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

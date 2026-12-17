@@ -51,6 +51,7 @@
 //
 // Every interesting pointer result emits a runtime log line via an action,
 // asserted with AssertRuntimeOutputContains.
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   const { string, number } = runtime
   const cellAnim = runtime.setAnimation(string.of("layer-cell"), {
@@ -136,7 +137,7 @@ export default ({ ui, runtime }) => {
   // Single host with the two authored sibling views.
   ui.window(
     "layer-host",
-    { panel: { x: 20, y: 20, width: 240, height: 180, background: "window-bg.png" } },
+    { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
     [
       // LOWER layer: the trackView (reparented into the host box by the
       // engine; painted below the groupView). View-level onClick + onHover.
@@ -164,7 +165,7 @@ export default ({ ui, runtime }) => {
           group: "grid",
           list: "members",
           emptyCell: { animation: tileAnim, fill },
-          panel: { x: 40, y: 30, width: 120, height: 90 },
+          panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
         (item) =>
           ui.window(item.id + "-cell", {

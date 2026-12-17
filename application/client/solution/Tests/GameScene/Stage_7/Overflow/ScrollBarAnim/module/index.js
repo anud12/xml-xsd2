@@ -35,8 +35,8 @@ export default (hostApi) => {
     "sb-anim-host",
     {
       panel: {
-        x: 400,
-        y: 450,
+        x: number.of(400),
+        y: number.of(450),
         width: 120,
         height: 60,
         layout: "row",

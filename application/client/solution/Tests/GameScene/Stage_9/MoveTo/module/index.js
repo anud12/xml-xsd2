@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const font = hostApi.ui.setFont({ file: "fonts/Ubuntu-Regular.ttf", size: 16, color: "#FFFFFF" })
   const { number, string } = hostApi.runtime
@@ -196,8 +197,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 10,
-        y: 10,
+        x: number.of(10),
+        y: number.of(10),
       },
     },
     [
@@ -215,8 +216,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 100,
-        y: 10,
+        x: number.of(100),
+        y: number.of(10),
       },
     },
     [
@@ -234,8 +235,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 190,
-        y: 10,
+        x: number.of(190),
+        y: number.of(10),
       },
     },
     [
@@ -253,8 +254,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 280,
-        y: 10,
+        x: number.of(280),
+        y: number.of(10),
       },
     },
     [
@@ -272,8 +273,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 370,
-        y: 10,
+        x: number.of(370),
+        y: number.of(10),
       },
     },
     [
@@ -291,8 +292,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 460,
-        y: 10,
+        x: number.of(460),
+        y: number.of(10),
       },
     },
     [
@@ -310,8 +311,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 550,
-        y: 10,
+        x: number.of(550),
+        y: number.of(10),
       },
     },
     [
@@ -329,8 +330,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 640,
-        y: 10,
+        x: number.of(640),
+        y: number.of(10),
       },
     },
     [

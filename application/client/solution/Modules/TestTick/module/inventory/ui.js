@@ -19,12 +19,12 @@ export const inventoryUi = (hostApi) => {
         loop: true,
     });
     hostApi.ui.window("inventory-list", {
+        title: { name: "Inventory", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
         panel: {
-            x: 50,
-            y: 100,
+            x: hostApi.runtime.number.of(50),
+            y: hostApi.runtime.number.of(100),
             width: 300,
             height: 100,
-            title: { name: "Inventory", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
             layout: "row",
             overflow: {
                 width: "scroll",

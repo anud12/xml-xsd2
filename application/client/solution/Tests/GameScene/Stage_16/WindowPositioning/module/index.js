@@ -1,18 +1,22 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
   const titleTex = hostApi.runtime.setAnimation(string.of("stage16-title-tex"), {
     frames: [{ sprite: hostApi.ui.getSpritePNG("title-tex.png") }],
     duration: number.of(1),
   })
-  const target = { x: 100, y: 100, width: 100, height: 80, title: { name: "Target", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } } }
-  hostApi.ui.window("target", { panel: target }, [])
+  const target = { x: 100, y: 100, width: 100, height: 80 }
+  hostApi.ui.window("target", {
+    title: { name: "Target", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
+    panel: target,
+  }, [])
   hostApi.ui.window(
     "linked",
     {
+      title: { name: "Linked", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
       panel: {
         width: 60,
         height: 40,
-        title: { name: "Linked", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
         position: {
           link: {
             target: "target",
@@ -28,23 +32,23 @@ export default (hostApi) => {
   hostApi.ui.window(
     "cursor",
     {
+      title: { name: "Cursor", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
       panel: {
         width: 40,
         height: 40,
-        title: { name: "Cursor", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
         position: { cursor: { offset: { x: 10, y: 10 } } },
       },
     },
     [],
   )
-  hostApi.ui.window("parent", { panel: { x: 450, y: 100, width: 180, height: 160 } }, [
+  hostApi.ui.window("parent", { panel: { x: number.of(450), y: number.of(100), width: 180, height: 160 } }, [
     hostApi.ui.window(
       "missing",
       {
+        title: { name: "Missing", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
         panel: {
           width: 30,
           height: 30,
-          title: { name: "Missing", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
           position: {
             link: { target: "absent", offset: { x: 12, y: 14 } },
           },
@@ -58,8 +62,8 @@ export default (hostApi) => {
     "move",
     {
       panel: {
-        x: 20,
-        y: 300,
+        x: number.of(20),
+        y: number.of(300),
         width: 60,
         height: 40,
         onClick: () => {
@@ -74,8 +78,8 @@ export default (hostApi) => {
     "resize",
     {
       panel: {
-        x: 100,
-        y: 300,
+        x: number.of(100),
+        y: number.of(300),
         width: 60,
         height: 40,
         onClick: () => {

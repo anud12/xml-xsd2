@@ -27,12 +27,12 @@ export default (hostApi) => {
   hostApi.ui.window(
     "inv-list",
     {
+      title: { name: "Inventory", background: {animation: titleTex, fill: {width: "stretch", height: "stretch"}} },
       panel: {
-        x: 10,
-        y: 10,
+        x: number.of(10),
+        y: number.of(10),
         width: 200,
         height: 300,
-        title: { name: "Inventory", background: {animation: titleTex, fill: {width: "stretch", height: "stretch"}} },
       },
     },
     [

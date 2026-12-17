@@ -62,8 +62,8 @@ export default (hostApi) => {
     panel: {
       width: 60,
       height: 60,
-      x: 10,
-      y: 10,
+      x: number.of(10),
+      y: number.of(10),
       background: { animation: tex2, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },
   }, [

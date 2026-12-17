@@ -246,26 +246,30 @@ pub fn host_api_script_entity_filter() -> &'static str {
       var nm = read().numberMap || {};
       if (!Object.prototype.hasOwnProperty.call(nm, key)) return absentMaybe;
       function numOf(x) { return (typeof x === 'object' && x !== null) ? (x._raw !== undefined ? x._raw : x.value) : x; }
-      function wrap(v) {
+      // Live read: the wrapper re-reads the entity's number map on every
+      // access, so an expression held across ticks (e.g. a panel position
+      // axis re-evaluated each tick) tracks later mutations of the field.
+      var live = function () { return (read().numberMap || {})[key]; };
+      function wrap(gv) {
         var self = {
-          _raw: v,
-          value: v,
-          of: function (x) { return wrap(Number(numOf(x))); },
-          toString: function () { return String(v); },
-          toJSON: function () { return v; },
-          isGreaterThan: function (t) { return conditionOf(Number(v) > Number(numOf(t)), self); },
-          isLessThan: function (t) { return conditionOf(Number(v) < Number(numOf(t)), self); },
-          isGreaterOrEqualTo: function (t) { return conditionOf(Number(v) >= Number(numOf(t)), self); },
-          isLessOrEqualTo: function (t) { return conditionOf(Number(v) <= Number(numOf(t)), self); },
-          isEqualTo: function (t) { return conditionOf(Number(v) === Number(numOf(t)), self); },
-          isNotEqualTo: function (t) { return conditionOf(Number(v) !== Number(numOf(t)), self); },
-          sum: function (d) { return wrap(Number(v) + Number(numOf(d))); },
-          subtract: function (d) { return wrap(Number(v) - Number(numOf(d))); },
-          multiply: function (d) { return wrap(Number(v) * Number(numOf(d))); },
-          divide: function (d) { return wrap(Number(v) / Number(numOf(d))); },
-          modulo: function (d) { return wrap(Number(v) % Number(numOf(d))); },
+          get _raw() { return gv(); },
+          get value() { return gv(); },
+          of: function (x) { return wrap(function () { return Number(numOf(x)); }); },
+          toString: function () { return String(gv()); },
+          toJSON: function () { return gv(); },
+          isGreaterThan: function (t) { return conditionOf(Number(gv()) > Number(numOf(t)), self); },
+          isLessThan: function (t) { return conditionOf(Number(gv()) < Number(numOf(t)), self); },
+          isGreaterOrEqualTo: function (t) { return conditionOf(Number(gv()) >= Number(numOf(t)), self); },
+          isLessOrEqualTo: function (t) { return conditionOf(Number(gv()) <= Number(numOf(t)), self); },
+          isEqualTo: function (t) { return conditionOf(Number(gv()) === Number(numOf(t)), self); },
+          isNotEqualTo: function (t) { return conditionOf(Number(gv()) !== Number(numOf(t)), self); },
+          sum: function (d) { return wrap(function () { return Number(gv()) + Number(numOf(d)); }); },
+          subtract: function (d) { return wrap(function () { return Number(gv()) - Number(numOf(d)); }); },
+          multiply: function (d) { return wrap(function () { return Number(gv()) * Number(numOf(d)); }); },
+          divide: function (d) { return wrap(function () { return Number(gv()) / Number(numOf(d)); }); },
+          modulo: function (d) { return wrap(function () { return Number(gv()) % Number(numOf(d)); }); },
           toStringExpression: function () {
-            var sv = String(v);
+            var sv = String(gv());
             function strWrap(s) {
               return {
                 _raw: s, value: s,
@@ -283,7 +287,7 @@ pub fn host_api_script_entity_filter() -> &'static str {
         };
         return self;
       }
-      return presentMaybe(nm[key], wrap(nm[key]));
+      return presentMaybe(live(), wrap(live));
     }
 
     function wrapString(v) {

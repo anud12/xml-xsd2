@@ -3,8 +3,8 @@ export default (hostApi) => {
   const font = hostApi.ui.setFont({ file: "fonts/Ubuntu-Regular.ttf", size: 16, color: "#FFFFFF" })
   const win = hostApi.ui.window("add-child", {
     panel: {
-      x: 100,
-      y: 100,
+      x: hostApi.runtime.number.of(100),
+      y: hostApi.runtime.number.of(100),
       width: 200,
       height: 120,
     },
@@ -14,8 +14,8 @@ export default (hostApi) => {
   win.addChild(hostApi.ui.text("early", "early", font))
   const button = hostApi.ui.window("button", {
     panel: {
-      x: 0,
-      y: 80,
+      x: hostApi.runtime.number.of(0),
+      y: hostApi.runtime.number.of(80),
       width: 60,
       height: 20,
       onClick: () => {

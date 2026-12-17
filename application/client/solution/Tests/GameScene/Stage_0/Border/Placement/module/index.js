@@ -9,16 +9,16 @@ export default (hostApi) => {
     duration: hostApi.runtime.number.of(1),
   })
   for (const config of [
-    { id: "b-in", x: 40 },
-    { id: "b-out", x: 200, placement: "outside" },
-    { id: "b-title", x: 360, title: "Inside" },
+    { id: "b-in", x: hostApi.runtime.number.of(40) },
+    { id: "b-out", x: hostApi.runtime.number.of(200), placement: "outside" },
+    { id: "b-title", x: hostApi.runtime.number.of(360), title: "Inside" },
   ]) {
     hostApi.ui.window(
       config.id,
       {
         panel: {
           x: config.x,
-          y: 40,
+          y: hostApi.runtime.number.of(40),
           width: 100,
           height: 100,
           ...(config.title ? { title: { name: config.title, background: { animation: background, fill: { width: "stretch", height: "stretch" } } } } : {}),

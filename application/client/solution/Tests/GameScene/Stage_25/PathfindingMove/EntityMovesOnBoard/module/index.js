@@ -80,15 +80,15 @@ export default (hostApi) => {
 
   // Field readouts (supporting evidence): ui.field nodes bound to the
   // unit's published position fields.
-  hostApi.ui.window("hx", { panel: { width: 80, height: 40, x: 10, y: 10 } },
+  hostApi.ui.window("hx", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10)} },
     [hostApi.ui.field("hx-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy", { panel: { width: 80, height: 40, x: 100, y: 10 } },
+  hostApi.ui.window("hy", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10)} },
     [hostApi.ui.field("hy-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })])
 
   // Move command button: click => rts-move-to-cell for unit-1 at (3, 0).
   hostApi.ui.window("cmd", {
     panel: {
-      width: 120, height: 40, x: 10, y: 100,
+      width: 120, height: 40, x: number.of(10), y: number.of(100),
       onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-1", x: 3, y: 0 }),
     },
   }, [])
@@ -110,7 +110,7 @@ export default (hostApi) => {
   })
   hostApi.ui.window("board", {
     panel: {
-      width: 210, height: 210, x: 300, y: 300,
+      width: 210, height: 210, x: number.of(300), y: number.of(300),
       background: { animation: boardBg, fill: { width: "stretch", height: "stretch" } },
     },
   }, [hostApi.ui.trackView("board-view", {

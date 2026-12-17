@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
   const titleTex = hostApi.runtime.setAnimation(string.of("stage13-title-tex"), {
@@ -10,17 +11,16 @@ export default (hostApi) => {
   })
   hostApi.ui.window(
     "hover-parent",
-    { panel: { x: 100, y: 100, width: 140, height: 140, title: { name: "Parent", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } } } },
+    { title: { name: "Parent", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } }, panel: { x: number.of(100), y: number.of(100), width: 140, height: 140 } },
     [
       hostApi.ui.window(
         "hover-source",
         {
           panel: {
-            x: 10,
-            y: 10,
+            x: number.of(10),
+            y: number.of(10),
             width: 100,
             height: 100,
-            title: { name: "Source", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
             onHover: {
               texture: { animation: hover, fill: { width: "stretch", height: "stretch" } },
               thickness: 10,
@@ -28,12 +28,12 @@ export default (hostApi) => {
                 ctx.node.id === "hover-source" && ctx.window.id === "hover-source"
                   ? {
                       options: {
+                        title: { name: "Tooltip", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
                         panel: {
                           x: 300,
                           y: 300,
                           width: 80,
                           height: 60,
-                          title: { name: "Tooltip", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
                         },
                       },
                       children: [hostApi.ui.text("tooltip-label", "Visible")],

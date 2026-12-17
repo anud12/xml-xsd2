@@ -32,8 +32,8 @@ export default (hostApi) => {
           panel: {
             width: 10,
             height: 10,
-            x: 10,
-            y: 10,
+            x: hostApi.runtime.number.of(10),
+            y: hostApi.runtime.number.of(10),
             onClick: (ctx) => {
               ctx.emitAction(childAction)
             },

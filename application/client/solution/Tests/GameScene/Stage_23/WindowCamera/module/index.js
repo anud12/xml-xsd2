@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const titleTex = hostApi.runtime.setAnimation(
     hostApi.runtime.string.of("stage23-camera-title-tex"),
@@ -18,7 +19,7 @@ export default (hostApi) => {
   const childBg = "bg-stripes.png"
   const p = { panel: { width: 120, height: 80, background: winBg } }
   const content = (id) => [
-    hostApi.ui.window(id, { panel: { x: 4, y: 4, width: 30, height: 12, background: childBg } }, [
+    hostApi.ui.window(id, { panel: { x: hostApi.runtime.number.of(4), y: hostApi.runtime.number.of(4), width: 30, height: 12, background: childBg } }, [
       hostApi.ui.text(id + "-label", "Camera content"),
     ]),
   ]
@@ -43,12 +44,12 @@ export default (hostApi) => {
   hostApi.ui.window("camera-center", { ...p, camera: { zoom: "viewportCenterAnchor" } }, [])
   hostApi.ui.window(
     "camera-plain",
-    { ...plain, panel: { x: 80, y: 70, width: 120, height: 80 } },
+    { ...plain, panel: { x: hostApi.runtime.number.of(80), y: hostApi.runtime.number.of(70), width: 120, height: 80 } },
     [],
   )
   hostApi.ui.window(
     "camera-layout",
-    { ...p, panel: { ...p.panel, x: 240, y: 70 }, camera: { pan: true } },
+    { ...p, panel: { ...p.panel, x: hostApi.runtime.number.of(240), y: hostApi.runtime.number.of(70)}, camera: { pan: true } },
     [
       hostApi.ui.window("camera-child", { panel: { width: 30, height: 12, background: childBg } }, [
         hostApi.ui.text("camera-label", "Child"),
@@ -57,7 +58,7 @@ export default (hostApi) => {
   )
   hostApi.ui.window(
     "plain-layout",
-    { ...plain, panel: { x: 380, y: 70, width: 120, height: 80 } },
+    { ...plain, panel: { x: hostApi.runtime.number.of(380), y: hostApi.runtime.number.of(70), width: 120, height: 80 } },
     [
       hostApi.ui.window("plain-child", { panel: { width: 30, height: 12, background: childBg } }, [
         hostApi.ui.text("plain-label", "Child"),
@@ -68,14 +69,14 @@ export default (hostApi) => {
     "camera-title",
     {
       ...p,
+      title: {
+        name: "Drag",
+        background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+      },
       panel: {
         ...p.panel,
-        x: 20,
-        y: 200,
-        title: {
-          name: "Drag",
-          background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
-        },
+        x: hostApi.runtime.number.of(20),
+        y: hostApi.runtime.number.of(200),
       },
       camera: { pan: true },
     },
@@ -124,8 +125,8 @@ export default (hostApi) => {
       ...p,
       panel: {
         ...p.panel,
-        x: 340,
-        y: 200,
+        x: hostApi.runtime.number.of(340),
+        y: hostApi.runtime.number.of(200),
         border: {
           placement: "inside",
           width: 3,
@@ -138,45 +139,45 @@ export default (hostApi) => {
     [
       hostApi.ui.window(
         "resize-child",
-        { panel: { x: 5, y: 6, width: 30, height: 12, background: childBg } },
+        { panel: { x: hostApi.runtime.number.of(5), y: hostApi.runtime.number.of(6), width: 30, height: 12, background: childBg } },
         [hostApi.ui.text("resize-label", "Resize")],
       ),
     ],
   )
   hostApi.ui.window(
     "camera-grab",
-    { ...p, panel: { ...p.panel, x: 5, y: 285, width: 160, height: 100 }, camera: { pan: true } },
+    { ...p, panel: { ...p.panel, x: hostApi.runtime.number.of(5), y: hostApi.runtime.number.of(285), width: 160, height: 100 }, camera: { pan: true } },
     content("camera-grab-content"),
   )
   hostApi.ui.window(
     "camera-steer",
-    { ...p, panel: { ...p.panel, x: 5, y: 395, width: 160, height: 100 }, camera: { pan: true } },
+    { ...p, panel: { ...p.panel, x: hostApi.runtime.number.of(5), y: hostApi.runtime.number.of(395), width: 160, height: 100 }, camera: { pan: true } },
     content("camera-steer-content"),
   )
   hostApi.ui.window(
     "camera-dead-zone",
-    { ...p, panel: { ...p.panel, x: 330, y: 285, width: 160, height: 100 }, camera: { pan: true } },
+    { ...p, panel: { ...p.panel, x: hostApi.runtime.number.of(330), y: hostApi.runtime.number.of(285), width: 160, height: 100 }, camera: { pan: true } },
     content("camera-dead-zone-content"),
   )
   hostApi.ui.window(
     "camera-release",
-    { ...p, panel: { ...p.panel, x: 330, y: 395, width: 160, height: 100 }, camera: { pan: true } },
+    { ...p, panel: { ...p.panel, x: hostApi.runtime.number.of(330), y: hostApi.runtime.number.of(395), width: 160, height: 100 }, camera: { pan: true } },
     content("camera-release-content"),
   )
   hostApi.ui.window(
     "camera-edge",
     {
       ...p,
+      title: {
+        name: "Edge",
+        background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+      },
       panel: {
         ...p.panel,
-        x: 330,
-        y: 495,
+        x: hostApi.runtime.number.of(330),
+        y: hostApi.runtime.number.of(495),
         width: 160,
         height: 100,
-        title: {
-          name: "Edge",
-          background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
-        },
       },
       camera: { edgePan: true },
     },

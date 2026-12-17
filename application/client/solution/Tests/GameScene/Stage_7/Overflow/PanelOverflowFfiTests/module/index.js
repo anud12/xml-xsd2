@@ -29,7 +29,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "show-host",
     {
-      panel: { x: 20, y: 20, width: 120, height: 60 },
+      panel: { x: number.of(20), y: number.of(20), width: 120, height: 60 },
     },
     [
       hostApi.ui.entityList(
@@ -45,8 +45,8 @@ export default (hostApi) => {
     "hscroll-host",
     {
       panel: {
-        x: 20,
-        y: 100,
+        x: number.of(20),
+        y: number.of(100),
         width: 120,
         height: 60,
         layout: "row",
@@ -79,8 +79,8 @@ export default (hostApi) => {
     "vscroll-host",
     {
       panel: {
-        x: 20,
-        y: 180,
+        x: number.of(20),
+        y: number.of(180),
         width: 60,
         height: 100,
         overflow: {
@@ -106,8 +106,8 @@ export default (hostApi) => {
     "both-host",
     {
       panel: {
-        x: 20,
-        y: 300,
+        x: number.of(20),
+        y: number.of(300),
         width: 120,
         height: 100,
         layout: "row",
@@ -138,8 +138,8 @@ export default (hostApi) => {
     "win-overflow-host",
     {
       panel: {
-        x: 20,
-        y: 400,
+        x: number.of(20),
+        y: number.of(400),
         width: 120,
         height: 60,
         layout: "row",
@@ -168,7 +168,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "panel-overflow-host",
     {
-      panel: { x: 20, y: 480, width: 120, height: 60 },
+      panel: { x: number.of(20), y: number.of(480), width: 120, height: 60 },
     },
     [
       hostApi.ui.panel(

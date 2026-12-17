@@ -224,6 +224,20 @@ export type UiHoverOptions = {
  * and `barSize`.
  */
 export type UiWindowOptions = UiPanelOptions & {
+  /**
+   * Window title: drawn as a title strip across the top of the window with
+   * the text centered, and makes the window draggable by the strip
+   * (native-window style). Window concept — divisions never get a title strip.
+   * On a `resizable` window the edge/corner resize hit zones keep precedence
+   * over the strip.
+   */
+  /** Window title strip configuration. */
+  title?: {
+    /** Title text shown centered in the 20px strip. */
+    name: string;
+    /** Strip background — REQUIRED; the same texture api as `background`. */
+    background: UiTexture;
+  };
   /** Per-window camera behaviors. Each behavior is opt-in and combines independently. */
   camera?: {
     /** Enable drag panning (mode chosen by client options: grab map or steer camera). */
@@ -251,8 +265,18 @@ export type UiPanelOptions = {
     pinnable?: { key: string };
     /** Position relative to another node or to the global cursor. */
     position?: { link?: { target: string; anchor?: string; selfAnchor?: string; offset?: { x?: number; y?: number } }; cursor?: { offset?: { x?: number; y?: number } } };
-    x?: number;
-    y?: number;
+    /**
+     * Panel x position in window-local logical units, as a
+     * NumberReadOnlyExpression (e.g. `number.of(10)` or an entity-bound read
+     * such as `hero.number_map.get("px").orElse(number.of(0))`). The engine
+     * evaluates the expression every tick and stamps the resolved number into
+     * the panel's position. A missing or throwing expression falls back to
+     * the declared or default geometry; a user drag wins until the window is
+     * recreated.
+     */
+    x?: NumberReadOnlyExpression;
+    /** Panel y position; same semantics as {@link UiPanelOptions.panel.x}. */
+    y?: NumberReadOnlyExpression;
     width?: number;
     height?: number;
     anchor?: "top-left" | "top" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom" | "bottom-right" | { x?: number; y?: number };
@@ -290,19 +314,6 @@ export type UiPanelOptions = {
      * `texture` (the scrollbar track/grabber textures).
      */
     overflow?: UiOverflow;
-    /**
-     * Window title: drawn as a title strip across the top of the window with
-     * the text centered, and makes the window draggable by the strip
-     * (native-window style). Only honored on window nodes. On a `resizable`
-     * window the edge/corner resize hit zones keep precedence over the strip.
-     */
-    /** Window title strip configuration. */
-    title?: {
-      /** Title text shown centered in the 20px strip. */
-      name: string;
-      /** Strip background — REQUIRED; the same texture api as `background`. */
-      background: UiTexture;
-    };
     /**
      * The entity's declared area polygons, drawn over the item sprite as a
      * solid outline (line color + thickness) and a translucent rgba body each.

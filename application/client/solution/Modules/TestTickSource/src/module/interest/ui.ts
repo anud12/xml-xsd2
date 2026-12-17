@@ -40,16 +40,16 @@ export const interestUi = (hostApi:HostApi, game:EntityReadOnlyExpression) => {
 
   hostApi.ui.window("progress", {
     panel: {
-      x: 600,
-      y: 400,
+      x: hostApi.runtime.number.of(600),
+      y: hostApi.runtime.number.of(400),
       width: 500,
       height: 30,
     },
   }, [
     hostApi.ui.progress("progress-bar", {
       panel: {
-        x: 0,
-        y: 0,
+        x: hostApi.runtime.number.of(0),
+        y: hostApi.runtime.number.of(0),
         width: 500,
         height: 30,
       },
@@ -73,8 +73,8 @@ export const interestUi = (hostApi:HostApi, game:EntityReadOnlyExpression) => {
 
   hostApi.ui.window("add-btn", {
     panel: {
-      x: 600,
-      y: 440,
+      x: hostApi.runtime.number.of(600),
+      y: hostApi.runtime.number.of(440),
       width: 100,
       height: 40,
       background: {

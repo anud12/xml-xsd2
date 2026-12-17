@@ -40,8 +40,8 @@ export default (host) => {
   })
   host.ui.window("exercise", {
     panel: {
-      x: 50,
-      y: 50,
+      x: number.of(50),
+      y: number.of(50),
       width: 100,
       height: 40,
       onClick: (ctx) => ctx.emitAction(action, { target: button }),
@@ -59,7 +59,7 @@ export default (host) => {
   })
   host.ui.window("probe", {
     panel: {
-      width: 200, height: 100, x: 300, y: 300,
+      width: 200, height: 100, x: number.of(300), y: number.of(300),
       background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
     },
   }, [

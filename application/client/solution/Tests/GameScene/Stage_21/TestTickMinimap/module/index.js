@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
   const titleTex = hostApi.runtime.setAnimation(string.of("stage21-minimap-title-tex"), {
@@ -55,10 +56,10 @@ export default (hostApi) => {
                   return null
                 return {
                   options: {
+                    title: { name: "Stats", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
                     panel: {
                       width: 190,
                       height: 110,
-                      title: { name: "Stats", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
                       layout: "column",
                       pinnable: { key: "P" },
                       position: { cursor: { offset: { x: 12, y: 12 } } },

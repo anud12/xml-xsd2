@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   const { string, number } = runtime
   const item = runtime.setEntity({
@@ -27,7 +28,7 @@ export default ({ ui, runtime }) => {
   })
   ui.window(
     "panel-window",
-    { panel: { x: 100, y: 100, width: 150, height: 100, background: "window-bg.png" } },
+    { panel: { x: number.of(100), y: number.of(100), width: 150, height: 100, background: "window-bg.png" } },
     [
       ui.trackView(
         "panel-tracks",
@@ -45,10 +46,10 @@ export default ({ ui, runtime }) => {
                 ctx.cell && ctx.cell.x === 1 && ctx.cell.y === 1
                   ? {
                       options: {
+                        title: { name: "Cell", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
                         panel: {
                           width: 120,
                           height: 65,
-                          title: { name: "Cell", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
                           background: "tooltip-bg.png",
                           position: { cursor: { offset: { x: 12, y: 12 } } },
                         },

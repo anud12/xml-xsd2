@@ -40,8 +40,8 @@ export default (hostApi) => {
     "world-host",
     {
       panel: {
-        x: 0,
-        y: 0,
+        x: number.of(0),
+        y: number.of(0),
         width: 700,
         height: 500,
       },

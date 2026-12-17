@@ -8,6 +8,7 @@ import type { ModuleEntrypoint } from "module_types/ModuleEntrypoint";
 import { buildBasePanel } from "./panels/base";
 import { buildOffsetPanel } from "./panels/offset";
 
+/** @type {ModuleEntrypoint} */
 const moduleEntrypoint: ModuleEntrypoint = (hostApi) => {
   buildBasePanel(hostApi);
   buildOffsetPanel(hostApi);

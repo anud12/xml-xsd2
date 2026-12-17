@@ -95,6 +95,12 @@ function (root) {
     // resetEntityViews can drop them and restore the list's marker between
     // engine ticks.
     var entityListItems = Object.create(null);
+    // Live NumberReadOnlyExpression objects for declared panel position axes,
+    // keyed by node id then axis ("x"/"y"). The engine re-evaluates them every
+    // tick via evalAllPanelPos and stamps the resolved numbers into the
+    // snapshot's panel.x/y; the serialized panel keeps the declaration-time
+    // number as the fallback geometry.
+    var panelPosExprs = Object.create(null);
     // Render lambdas for ui.groupView views, keyed by view name. Unlike
     // container lists (which return an array of node ids), a view render
     // returns a single panel id per entity; the engine stamps each item with
@@ -440,6 +446,75 @@ function (root) {
             throw new Error('ui: progress options.progress.' + label + ' lambda threw: ' + (e && e.message));
         }
         return ref;
+    }
+
+    // Unwrap a NumberReadOnlyExpression to a concrete number. The only
+    // accepted inputs are expression values: entity reads and arithmetic
+    // results arrive as wrapped objects carrying _raw/value, while
+    // number.of(n) evaluates to its raw number in the sim runtime (see
+    // sim_entry.rs `number.of`). Both forms are read live, so re-unwraping an
+    // entity-bound expression every tick tracks the entity's current number
+    // map. Anything else (lambda, string, bare object) throws.
+    function unwrapNumberExpr(v) {
+        if (typeof v === 'number') return v;
+        if (v && typeof v === 'object') {
+            if (v._raw !== undefined) return Number(v._raw);
+            if (v.value !== undefined) return Number(v.value);
+        }
+        throw new Error('ui: panel position axis is not a number expression');
+    }
+
+    // Panel position axes (x/y) are NumberReadOnlyExpressions only — static
+    // positions are written as number.of(n). Expression objects (entity reads,
+    // arithmetic results; number.of(n) evaluates to a raw number in the sim)
+    // are registered per node (panelPosExprs) and re-evaluated by the engine
+    // every tick (evalAllPanelPos), which stamps the resolved number into
+    // panel.x/y. The axis value serialized into the snapshot is the
+    // declaration-time number, so a missing or throwing expression leaves the
+    // declared/default geometry in place. Raw numbers freeze at their
+    // declaration-time value (they are never re-stamped, so later mutations
+    // of a shared options object still flow through). A non-expression value
+    // (e.g. a leftover lambda) drops the axis.
+    function capturePanelPositionAxes(panel, id) {
+        ['x', 'y'].forEach(function (key) {
+            var v = panel[key];
+            if (v == null) return;
+            if (typeof v === 'function') { delete panel[key]; return; }
+            var declared;
+            try { declared = unwrapNumberExpr(v); } catch (e) { delete panel[key]; return; }
+            if (!isFinite(declared)) { delete panel[key]; return; }
+            panel[key] = declared;
+            // Only live expression objects are re-evaluated per tick; a raw
+            // number (the number.of(n) value form) stays static geometry.
+            if (v && typeof v === 'object') {
+                var reg = panelPosExprs[id] || (panelPosExprs[id] = Object.create(null));
+                reg[key] = v;
+            }
+        });
+    }
+
+    // Evaluate every registered panel position axis against live entity state.
+    // Returns { nodeId: { x?: number, y?: number } }; axes whose expression
+    // throws or resolves non-finite are omitted (the engine keeps the declared
+    // geometry for them).
+    function evalAllPanelPos() {
+        var out = Object.create(null);
+        Object.keys(panelPosExprs).forEach(function (id) {
+            var reg = panelPosExprs[id];
+            var res = null;
+            ['x', 'y'].forEach(function (key) {
+                var expr = reg[key];
+                if (expr === undefined) return;
+                try {
+                    var n = unwrapNumberExpr(expr);
+                    if (isFinite(n)) { res = res || {}; res[key] = n; }
+                } catch (e) {
+                    // Throwing expression: keep the declared geometry.
+                }
+            });
+            if (res) out[id] = res;
+        });
+        return out;
     }
 
     function validateWindowTitle(panel, id) {
@@ -1401,6 +1476,7 @@ function (root) {
         },
         div: function (id, options, children) {
             var panel = (options && typeof options.panel === 'object' && options.panel) ? options.panel : {};
+            capturePanelPositionAxes(panel, id);
             return parentHandle(register({
                 id: id,
                 kind: 'division',
@@ -1410,11 +1486,22 @@ function (root) {
         },
         window: function (id, options, children) {
             var panel = (options && typeof options.panel === 'object') ? options.panel : {};
+            // options.title is declared at the window level (outside the panel
+            // block); the renderer reads panel.title, so stamp it onto the panel
+            // options in place. The stamp mutates the caller's panel object on
+            // purpose: modules may keep a live reference to their panel options
+            // and mutate it across ticks (the runtime re-serializes it), so a
+            // defensive copy here would drop later mutations.
+            if (options && options.title !== undefined && options.title !== null
+                && panel.title !== options.title) {
+                panel.title = options.title;
+            }
             panel = normalizeOptions(panel);
             validateWindowTitle(panel, id);
             // Strict border validation is window-only; other UI nodes remain permissive.
             validateWindowBorder(panel, id);
             var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
+            capturePanelPositionAxes(panel, id);
             return parentHandle(register({
                 id: id,
                 kind: 'window',
@@ -1953,6 +2040,7 @@ function (root) {
             nodes = Object.create(null);
             order = [];
             entityListItems = Object.create(null);
+            panelPosExprs = Object.create(null);
             groupViewItems = Object.create(null);
             trackViewItems = Object.create(null);
             trackViewEmptyCells = Object.create(null);
@@ -1965,6 +2053,9 @@ function (root) {
         },
         expandEntityLists: function (entitiesFor, entityFor) {
             expandEntityLists(entitiesFor, entityFor);
+        },
+        evalAllPanelPos: function () {
+            return evalAllPanelPos();
         },
         expandGroupViews: function (entitiesFor) {
             expandGroupViews(entitiesFor);

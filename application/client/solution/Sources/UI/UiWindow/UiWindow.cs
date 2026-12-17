@@ -144,6 +144,22 @@ public partial class UiWindow : Control, IControlDuplicateState
             ApplyWindow(node);
         else if (node.Kind == UiNodeKind.Progress)
             ApplyProgress(node);
+        else if (_isDivision)
+        {
+            var divOpts = ParseOptions(node);
+            bool declaresXy = divOpts.ValueKind == JsonValueKind.Object
+                && (divOpts.TryGetProperty("x", out _) || divOpts.TryGetProperty("y", out _));
+            // A division declaring x/y is positioned directly under its parent
+            // window, exactly like a window: cache the geometry so Reparent
+            // sees HasWindowXY (flow container otherwise) and PositionWithin
+            // places it against the parent's rect. ApplyLayout owns the size
+            // and re-applies the size fields ParseWindowGeometry set here.
+            // The title strip stays a window-only concept (options.title on
+            // UiWindowOptions); divisions are never titled.
+            if (declaresXy)
+                ParseWindowGeometry(divOpts);
+            ApplyLayout(node);
+        }
         else
             ApplyLayout(node);
         // Paint re-applies every node each frame and ApplyBackground resets the

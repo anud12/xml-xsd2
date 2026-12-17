@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   const { string, number } = runtime
   runtime.setEntity({ id: string.of("near"), numberMap: { col: 0, row: 0 } })
@@ -15,7 +16,7 @@ export default ({ ui, runtime }) => {
     grabber = texture("scroll_grabber")
   ui.window(
     "scroll-host",
-    { panel: { x: 100, y: 100, width: 299, height: 194, background: "window-bg.png" } },
+    { panel: { x: number.of(100), y: number.of(100), width: 299, height: 194, background: "window-bg.png" } },
     [
       ui.trackView(
         "tracks",

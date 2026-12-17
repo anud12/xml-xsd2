@@ -25,8 +25,8 @@ export default (hostApi) => {
     "prog-anim-win",
     {
       panel: {
-        x: 100,
-        y: 100,
+        x: number.of(100),
+        y: number.of(100),
         width: 200,
         height: 50,
       },
@@ -34,8 +34,8 @@ export default (hostApi) => {
     [
       hostApi.ui.progress("prog-anim", {
         panel: {
-          x: 0,
-          y: 0,
+          x: number.of(0),
+          y: number.of(0),
           width: 200,
           height: 50,
         },

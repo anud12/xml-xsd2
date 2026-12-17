@@ -14,8 +14,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 100,
-        x: 100,
-        y: 100,
+        x: hostApi.runtime.number.of(100),
+        y: hostApi.runtime.number.of(100),
         border: {
           placement: "inside",
           width: 3,

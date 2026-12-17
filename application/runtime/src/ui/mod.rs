@@ -254,6 +254,7 @@ fn tick_inner() -> Result<()> {
     let mut snapshot: Vec<UiNode> = serde_json::from_str(&snapshot_json)?;
     resolve_field_values(&mut snapshot);
     resolve_progress_values(&mut snapshot);
+    resolve_panel_positions(&mut snapshot);
     resolve_group_view_positions(&mut snapshot);
     resolve_track_view_geometry_v2(&mut snapshot);
     add_empty_group_cells(&mut snapshot);
@@ -374,6 +375,54 @@ fn resolve_progress_values(snapshot: &mut [UiNode]) {
         // the renderer divides by steps to recover the fill fraction.
         let steps = options.get("steps").and_then(|v| v.as_f64()).unwrap_or(100.0).max(1.0);
         *value = (fraction * steps).round();
+    }
+}
+
+/// Resolve expression-driven panel positions. The JS host registers each
+/// declared `panel.x`/`panel.y` NumberReadOnlyExpression at declaration time
+/// (host.js `panelPosExprs`) and keeps the declaration-time number in the
+/// serialized panel as the fallback geometry. Every tick the engine asks the
+/// host to re-evaluate the registered expressions against live entity state
+/// (`__uiHost.evalAllPanelPos`) and stamps the resolved numbers into
+/// `panel.x`/`panel.y`, so the C# host reads plain numbers (`UiWindow.
+/// PositionWithin` unchanged). Nodes without a registered expression keep
+/// their declared geometry; a throwing or non-finite expression is omitted by
+/// the host, leaving the declared value in place. Container-view resolution
+/// runs after this pass and overwrites item geometry as before.
+fn resolve_panel_positions(snapshot: &mut [UiNode]) {
+    let Some(ctx) = crate::js_executor::sim_ctx::ctx() else {
+        return;
+    };
+    let json = match eval_string(&ctx, "JSON.stringify(__uiHost.evalAllPanelPos())") {
+        Ok(j) => j,
+        Err(_) => return,
+    };
+    let Ok(map) = serde_json::from_str::<HashMap<String, serde_json::Value>>(&json) else {
+        return;
+    };
+    if map.is_empty() {
+        return;
+    }
+    for node in snapshot.iter_mut() {
+        let (id, options) = match node {
+            UiNode::Window { id, options, .. } => (id, options),
+            UiNode::Division { id, options, .. } => (id, options),
+            _ => continue,
+        };
+        let Some(res) = map.get(id) else {
+            continue;
+        };
+        let Some(obj) = options.as_object_mut() else {
+            continue;
+        };
+        let Some(panel) = obj.get_mut("panel").and_then(|p| p.as_object_mut()) else {
+            continue;
+        };
+        for key in ["x", "y"] {
+            if let Some(v) = res.get(key).and_then(|v| v.as_f64()) {
+                panel.insert(key.into(), num_json(v));
+            }
+        }
     }
 }
 
@@ -1426,6 +1475,72 @@ export default (hostApi) => {
     fn set_entity_number(entity: &str, name: &str, value: f64) {
         let mut data = crate::state::entity_map().lock().unwrap();
         crate::state::ensure_entity(&mut data, entity).number_map.insert(name.to_string(), value);
+    }
+
+    // --- Expression-driven panel position (panel.x/y NumberExpressions) ---
+
+    /// End-to-end through the JS host: declared NumberReadOnlyExpression
+    /// axes are re-evaluated every tick and stamped into panel.x/y. Static
+    /// `number.of` positions stick; entity-bound reads track the entity's
+    /// number map across ticks; a missing field falls back to the `.orElse`
+    /// default.
+    #[test]
+    fn panel_positions_expressions_resolve_per_tick() {
+        let _g = lock();
+        crate::state::clear_state();
+        install_module(r#"export default (hostApi) => {
+          const { number, string } = hostApi.runtime;
+          const hero = hostApi.runtime.setEntity({ id: string.of('hero'), numberMap: { px: number.of(10), py: number.of(20) } });
+          hostApi.ui.window('static-win', { panel: { x: number.of(100), y: number.of(200), width: 10, height: 10 } }, []);
+          hostApi.ui.window('bound-win', { panel: { x: hero.number_map.get('px').orElse(number.of(0)), y: hero.number_map.get('py').orElse(number.of(0)), width: 10, height: 10 } }, []);
+        };"#);
+        tick();
+        let panel_of = |id: &str| -> serde_json::Value {
+            let state: serde_json::Value = serde_json::from_str(&fetch_ui_state_json()).unwrap();
+            state["nodes"].as_array().unwrap().iter().find(|n| n["id"] == id).unwrap()["options"]["panel"].clone()
+        };
+        // (a) static number.of position resolves and sticks.
+        let stat = panel_of("static-win");
+        assert_eq!(stat["x"], 100.0);
+        assert_eq!(stat["y"], 200.0);
+        // (b) entity-driven x/y track the entity's number fields.
+        let bound = panel_of("bound-win");
+        assert_eq!(bound["x"], 10.0);
+        assert_eq!(bound["y"], 20.0);
+        set_entity_number("hero", "px", 55.0);
+        tick();
+        let bound = panel_of("bound-win");
+        assert_eq!(bound["x"], 55.0, "x tracks the entity field across ticks");
+        assert_eq!(bound["y"], 20.0);
+    }
+
+    /// Throwing / non-expression axes fall back to the declared or default
+    /// geometry; a missing entity field uses the `.orElse` default.
+    #[test]
+    fn panel_positions_throwing_expression_falls_back() {
+        let _g = lock();
+        crate::state::clear_state();
+        install_module(r#"export default (hostApi) => {
+          const { number, string } = hostApi.runtime;
+          const hero = hostApi.runtime.setEntity({ id: string.of('hero'), numberMap: {} });
+          hostApi.ui.window('throw-win', { panel: { x: { get _raw() { throw new Error('boom'); } }, y: hero.number_map.get('nope').orElse(number.of(7)), width: 10, height: 10 } }, []);
+          hostApi.ui.window('lambda-win', { panel: { x: (e) => e.number_map.get('px').orElse(1), y: number.of(5), width: 10, height: 10 } }, []);
+        };"#);
+        tick();
+        let panel_of = |id: &str| -> serde_json::Value {
+            let state: serde_json::Value = serde_json::from_str(&fetch_ui_state_json()).unwrap();
+            state["nodes"].as_array().unwrap().iter().find(|n| n["id"] == id).unwrap()["options"]["panel"].clone()
+        };
+        // (a) throwing x axis is dropped (declared/default geometry); the
+        // missing y field falls back to the .orElse default.
+        let thrown = panel_of("throw-win");
+        assert!(thrown.get("x").is_none(), "throwing axis dropped: {thrown}");
+        assert_eq!(thrown["y"], 7.0);
+        // (b) a leftover lambda is not a NumberReadOnlyExpression: the axis
+        // is dropped; the static y axis still resolves.
+        let lambda = panel_of("lambda-win");
+        assert!(lambda.get("x").is_none(), "lambda axis dropped: {lambda}");
+        assert_eq!(lambda["y"], 5.0);
     }
 
     const FIELD_MODULE: &str = r#"

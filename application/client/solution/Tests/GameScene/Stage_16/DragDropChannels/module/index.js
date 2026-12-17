@@ -167,8 +167,8 @@ export default (hostApi) => {
     "source-a",
     {
       panel: {
-        x: 20,
-        y: 100,
+        x: number.of(20),
+        y: number.of(100),
         width: 200,
         height: 80,
         background: { animation: panelBg, fill },
@@ -183,8 +183,8 @@ export default (hostApi) => {
     "source-b",
     {
       panel: {
-        x: 20,
-        y: 250,
+        x: number.of(20),
+        y: number.of(250),
         width: 200,
         height: 80,
         background: { animation: panelBg, fill },
@@ -199,8 +199,8 @@ export default (hostApi) => {
     "target-a",
     {
       panel: {
-        x: 280,
-        y: 100,
+        x: number.of(280),
+        y: number.of(100),
         width: 200,
         height: 80,
         background: { animation: panelBg, fill },
@@ -213,8 +213,8 @@ export default (hostApi) => {
     "target-b",
     {
       panel: {
-        x: 280,
-        y: 250,
+        x: number.of(280),
+        y: number.of(250),
         width: 200,
         height: 80,
         background: { animation: panelBg, fill },

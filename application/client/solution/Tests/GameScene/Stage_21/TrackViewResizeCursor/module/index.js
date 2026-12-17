@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   runtime.setEntity({ id: runtime.string.of("member"), numberMap: { col: 0, row: 0 } })
   const view = (id, resize) =>
@@ -23,10 +24,10 @@ export default ({ ui, runtime }) => {
         ),
       ],
     )
-  ui.window("cursor-window", { panel: { x: 100, y: 100, width: 100, height: 80 } }, [
+  ui.window("cursor-window", { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: 100, height: 80 } }, [
     view("resizable-tracks", true),
   ])
-  ui.window("fixed-window", { panel: { x: 300, y: 100, width: 100, height: 80 } }, [
+  ui.window("fixed-window", { panel: { x: runtime.number.of(300), y: runtime.number.of(100), width: 100, height: 80 } }, [
     view("fixed-tracks", false),
   ])
 }

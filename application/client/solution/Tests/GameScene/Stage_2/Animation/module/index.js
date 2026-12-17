@@ -26,8 +26,8 @@ export default (hostApi) => {
       panel: {
         width: 100,
         height: 100,
-        x: 100,
-        y: 100,
+        x: number.of(100),
+        y: number.of(100),
         background: {
           animation: fastSequence,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -43,8 +43,8 @@ export default (hostApi) => {
       panel: {
         width: 100,
         height: 100,
-        x: 300,
-        y: 100,
+        x: number.of(300),
+        y: number.of(100),
         background: {
           animation: slowSequence,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

@@ -14,7 +14,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "small-window",
     {
-      panel: { width: 200, height: 50, x: 100, y: 100 },
+      panel: { width: 200, height: 50, x: hostApi.runtime.number.of(100), y: hostApi.runtime.number.of(100)},
     },
     [hostApi.ui.text("small-text", "Small", smallFont)],
   )
@@ -22,7 +22,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "large-window",
     {
-      panel: { width: 200, height: 60, x: 100, y: 200 },
+      panel: { width: 200, height: 60, x: hostApi.runtime.number.of(100), y: hostApi.runtime.number.of(200)},
     },
     [hostApi.ui.text("large-text", "Large", largeFont)],
   )

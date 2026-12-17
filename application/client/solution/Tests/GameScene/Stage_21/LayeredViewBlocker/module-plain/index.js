@@ -19,6 +19,7 @@
 // Control point (35,100): on the exposed trackView strip LEFT of the blocker
 // and the covering — proves the lower view's onClick is observable at all in
 // this fixture, so a suppressed probe click is a real arbitration decision.
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   const { string, number } = runtime
   const cellAnim = runtime.setAnimation(string.of("layer-cell"), {
@@ -83,7 +84,7 @@ export default ({ ui, runtime }) => {
   // Single host with the three authored siblings.
   ui.window(
     "layer-host",
-    { panel: { x: 20, y: 20, width: 240, height: 180, background: "window-bg.png" } },
+    { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
     [
       // LOWER layer: the trackView (reparented into the host box by the
       // engine; painted below the blocker and the groupView). View-level
@@ -109,8 +110,8 @@ export default ({ ui, runtime }) => {
         "layer-blocker",
         {
           panel: {
-            x: 30,
-            y: 40,
+            x: number.of(30),
+            y: number.of(40),
             width: 80,
             height: 60,
             title: "blocker",
@@ -128,7 +129,7 @@ export default ({ ui, runtime }) => {
           group: "grid",
           list: "members",
           emptyCell: { animation: tileAnim, fill },
-          panel: { x: 40, y: 30, width: 120, height: 90 },
+          panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
         (item) =>
           ui.window(item.id + "-cell", {

@@ -20,8 +20,8 @@ export default (hostApi) => {
       panel: {
         width: 100,
         height: 100,
-        x: 100,
-        y: 100,
+        x: number.of(100),
+        y: number.of(100),
         background: {
           animation: sequence,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

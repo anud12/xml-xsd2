@@ -14,8 +14,8 @@ export default (hostApi) => {
       panel: {
         width: 120,
         height: 60,
-        x: 20,
-        y: 20,
+        x: hostApi.runtime.number.of(20),
+        y: hostApi.runtime.number.of(20),
         onClick: (ctx) => {
           ctx.emitAction(buyAction)
         },

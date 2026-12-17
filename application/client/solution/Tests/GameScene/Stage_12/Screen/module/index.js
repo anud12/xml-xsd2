@@ -10,8 +10,8 @@ export default (hostApi) => {
   // Screen A's clickable child: swaps the current screen to screen B.
   const target = hostApi.ui.window("s1-target", {
     panel: {
-      x: 50,
-      y: 50,
+      x: number.of(50),
+      y: number.of(50),
       width: 100,
       height: 40,
       background: {
@@ -52,8 +52,8 @@ export default (hostApi) => {
   // A regular window: above the screen.
   hostApi.ui.window("top-win", {
     panel: {
-      x: 400,
-      y: 400,
+      x: number.of(400),
+      y: number.of(400),
       width: 50,
       height: 50,
       background: {

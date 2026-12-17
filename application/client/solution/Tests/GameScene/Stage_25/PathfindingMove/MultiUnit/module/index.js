@@ -78,25 +78,25 @@ export default (hostApi) => {
   })
 
   // Viewport readouts for both units.
-  hostApi.ui.window("hx1", { panel: { width: 80, height: 40, x: 10, y: 10 } },
+  hostApi.ui.window("hx1", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10)} },
     [hostApi.ui.field("hx1-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy1", { panel: { width: 80, height: 40, x: 100, y: 10 } },
+  hostApi.ui.window("hy1", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10)} },
     [hostApi.ui.field("hy1-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })])
-  hostApi.ui.window("hx2", { panel: { width: 80, height: 40, x: 10, y: 60 } },
+  hostApi.ui.window("hx2", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(60)} },
     [hostApi.ui.field("hx2-value", { entity: unit2, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy2", { panel: { width: 80, height: 40, x: 100, y: 60 } },
+  hostApi.ui.window("hy2", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(60)} },
     [hostApi.ui.field("hy2-value", { entity: unit2, map: "number", name: "worldY", fallback: "4" })])
 
   // Two move commands: unit-1 => (3, 0), unit-2 => (4, 4).
   hostApi.ui.window("cmd1", {
     panel: {
-      width: 120, height: 40, x: 10, y: 110,
+      width: 120, height: 40, x: number.of(10), y: number.of(110),
       onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-1", x: 3, y: 0 }),
     },
   }, [])
   hostApi.ui.window("cmd2", {
     panel: {
-      width: 120, height: 40, x: 10, y: 160,
+      width: 120, height: 40, x: number.of(10), y: number.of(160),
       onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-2", x: 4, y: 4 }),
     },
   }, [])
@@ -112,7 +112,7 @@ export default (hostApi) => {
   })
   hostApi.ui.window("probe", {
     panel: {
-      width: 200, height: 100, x: 300, y: 300,
+      width: 200, height: 100, x: number.of(300), y: number.of(300),
       background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
     },
   }, [

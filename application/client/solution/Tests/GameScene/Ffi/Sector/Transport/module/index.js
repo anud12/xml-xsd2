@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   hostApi.world.sectorGrid(hostApi.runtime.string.of("cave"));
   hostApi.runtime.setEntity({

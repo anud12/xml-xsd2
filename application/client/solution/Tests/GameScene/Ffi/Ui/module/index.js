@@ -30,7 +30,7 @@ export default (hostApi) => {
     panel: {},
   }, [
     hostApi.ui.progress("slab-progress", {
-      panel: { x: 0, y: 0 },
+      panel: { x: number.of(0), y: number.of(0)},
       progress: {
         fill: { animation: fill, fill: hFill },
         track: { animation: track, fill: hFill },

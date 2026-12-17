@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const { number, string } = hostApi.runtime
 
@@ -51,8 +52,8 @@ export default (hostApi) => {
     "plane-center-host",
     {
       panel: {
-        x: 10,
-        y: 80,
+        x: number.of(10),
+        y: number.of(80),
         width: 700,
         height: 500,
       },
@@ -80,8 +81,8 @@ export default (hostApi) => {
     "plane-default-host",
     {
       panel: {
-        x: 10,
-        y: 600,
+        x: number.of(10),
+        y: number.of(600),
         width: 700,
         height: 500,
       },

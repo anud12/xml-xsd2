@@ -33,8 +33,8 @@ export default (hostApi) => {
           panel: {
             width: 20,
             height: 20,
-            x: 40,
-            y: 40,
+            x: hostApi.runtime.number.of(40),
+            y: hostApi.runtime.number.of(40),
             background: {
               animation: texture,
               fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

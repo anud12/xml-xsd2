@@ -10,8 +10,8 @@ export default (hostApi) => {
   })
   hostApi.ui.window("frame-open", {
     panel: {
-      x: 100,
-      y: 100,
+      x: hostApi.runtime.number.of(100),
+      y: hostApi.runtime.number.of(100),
       width: 120,
       height: 120,
       background: { animation: background, fill: { width: "stretch", height: "stretch" } },

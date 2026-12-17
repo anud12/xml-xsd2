@@ -17,8 +17,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 50,
-        x: 100,
-        y: 100,
+        x: hostApi.runtime.number.of(100),
+        y: hostApi.runtime.number.of(100),
       },
     },
     [hostApi.ui.text("font-text", "Hello", styledFont)],
@@ -30,8 +30,8 @@ export default (hostApi) => {
       panel: {
         width: 200,
         height: 50,
-        x: 100,
-        y: 200,
+        x: hostApi.runtime.number.of(100),
+        y: hostApi.runtime.number.of(200),
       },
     },
     [hostApi.ui.text("plain-text", "World", defaultFont)],

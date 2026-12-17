@@ -63,8 +63,8 @@ export default (hostApi) => {
           panel: {
             width: 20,
             height: 20,
-            x: 40,
-            y: 40,
+            x: number.of(40),
+            y: number.of(40),
             onHover: {
               emitAction: childHover,
               stopPropagation: true,

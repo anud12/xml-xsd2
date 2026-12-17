@@ -147,8 +147,8 @@ export default (hostApi) => {
     "shop",
     {
       panel: {
-        x: 20,
-        y: 20,
+        x: number.of(20),
+        y: number.of(20),
         width: 300,
         height: 100,
         draggable: LAND.draggable({ payload: { entityId: 1, sourceContainerId: "lands" } }),
@@ -168,8 +168,8 @@ export default (hostApi) => {
     "inventory",
     {
       panel: {
-        x: 340,
-        y: 20,
+        x: number.of(340),
+        y: number.of(20),
         width: 300,
         height: 100,
         droppable: LAND.droppable(),

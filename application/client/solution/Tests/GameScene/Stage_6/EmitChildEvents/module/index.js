@@ -79,8 +79,8 @@ export default (hostApi) => {
     "center",
     {
       panel: {
-        x: 200,
-        y: 450,
+        x: number.of(200),
+        y: number.of(450),
         width: 100,
         height: 100,
         anchor: "center",
@@ -104,8 +104,8 @@ export default (hostApi) => {
     "isModifiedPanel",
     {
       panel: {
-        x: 700,
-        y: 450,
+        x: number.of(700),
+        y: number.of(450),
         width: 100,
         height: 100,
         anchor: "center",

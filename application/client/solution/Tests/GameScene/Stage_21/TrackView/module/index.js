@@ -1,13 +1,14 @@
+/** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
   runtime.setEntity({ id: runtime.string.of("track-member"), numberMap: { col: 0, row: 1 } })
   const emptyTexture = runtime.setAnimation(runtime.string.of("track-empty"), {
     frames: [{ sprite: ui.getSpritePNG("item.png") }],
     duration: runtime.number.of(1),
   })
-  ui.window("track-probe", { panel: { x: 10, y: 10, width: 20, height: 20 } }, [])
+  ui.window("track-probe", { panel: { x: runtime.number.of(10), y: runtime.number.of(10), width: 20, height: 20 } }, [])
   ui.window(
     "track-view-window",
-    { panel: { x: 100, y: 100, width: 200, height: 110, background: "window-bg.png" } },
+    { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: 200, height: 110, background: "window-bg.png" } },
     [
       ui.trackView(
         "tracks",

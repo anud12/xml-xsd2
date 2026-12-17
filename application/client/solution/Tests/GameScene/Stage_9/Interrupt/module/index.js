@@ -1,3 +1,4 @@
+/** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const font = hostApi.ui.setFont({ file: "fonts/Ubuntu-Regular.ttf", size: 16, color: "#FFFFFF" })
   const { number, string } = hostApi.runtime
@@ -67,8 +68,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 10,
-        y: 10,
+        x: number.of(10),
+        y: number.of(10),
       },
     },
     [
@@ -86,8 +87,8 @@ export default (hostApi) => {
       panel: {
         width: 80,
         height: 40,
-        x: 100,
-        y: 10,
+        x: number.of(100),
+        y: number.of(10),
       },
     },
     [

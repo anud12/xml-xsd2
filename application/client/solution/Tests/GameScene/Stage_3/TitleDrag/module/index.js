@@ -5,15 +5,15 @@ export default (hostApi) => {
     duration: hostApi.runtime.number.of(1),
   })
   hostApi.ui.window("titled", {
+    title: {
+      name: "My Window",
+      background: { animation: titledTex, fill: { width: "stretch", height: "stretch" } },
+    },
     panel: {
-      x: 100,
-      y: 100,
+      x: hostApi.runtime.number.of(100),
+      y: hostApi.runtime.number.of(100),
       width: 200,
       height: 120,
-      title: {
-        name: "My Window",
-        background: { animation: titledTex, fill: { width: "stretch", height: "stretch" } },
-      },
     },
   })
   const tex = hostApi.runtime.setAnimation(hostApi.runtime.string.of("title-still"), {
@@ -21,15 +21,15 @@ export default (hostApi) => {
     duration: hostApi.runtime.number.of(1),
   })
   hostApi.ui.window("titled-texture", {
+    title: {
+      name: "Texture",
+      background: { animation: tex, fill: { width: "stretch", height: "stretch" } },
+    },
     panel: {
-      x: 100,
-      y: 250,
+      x: hostApi.runtime.number.of(100),
+      y: hostApi.runtime.number.of(250),
       width: 200,
       height: 120,
-      title: {
-        name: "Texture",
-        background: { animation: tex, fill: { width: "stretch", height: "stretch" } },
-      },
     },
   })
   const anim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("title-anim"), {
@@ -41,15 +41,15 @@ export default (hostApi) => {
     loop: true,
   })
   hostApi.ui.window("titled-animated", {
+    title: {
+      name: "Animated",
+      background: { animation: anim, fill: { width: "stretch", height: "stretch" } },
+    },
     panel: {
-      x: 400,
-      y: 250,
+      x: hostApi.runtime.number.of(400),
+      y: hostApi.runtime.number.of(250),
       width: 200,
       height: 120,
-      title: {
-        name: "Animated",
-        background: { animation: anim, fill: { width: "stretch", height: "stretch" } },
-      },
     },
   })
   const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
@@ -58,8 +58,8 @@ export default (hostApi) => {
   })
   hostApi.ui.window("titled-resizable", {
     panel: {
-      x: 400,
-      y: 100,
+      x: hostApi.runtime.number.of(400),
+      y: hostApi.runtime.number.of(100),
       width: 200,
       height: 120,
       // @ts-ignore legacy string-title compatibility is under test.
