@@ -19,6 +19,7 @@ Direct FFI boundary tests that verify the runtime-to-host contract without full 
 | `Ffi/Entity/Mutation` | Entity number_map/text_map put/get/remove via FFI |
 | `Ffi/Module/cross-module` | Cross-module entity and container sharing |
 | `Ffi/Module/HotReload` | Module hot-reload (swap, reoccur, no-effect variants) |
+| `Ffi/Module/LxmSeed` | LXM random seed seeding through the module entry |
 | `Ffi/Panel/Anchor` | Panel anchor FFI |
 | `Ffi/Panel/Content` | Panel content (entity-bound, constant) FFI |
 | `Ffi/Panel/Hover` | Panel hover state FFI |
@@ -26,13 +27,6 @@ Direct FFI boundary tests that verify the runtime-to-host contract without full 
 | `Ffi/Panel/Size` | Panel size FFI |
 | `Ffi/Sector/Transport` | Sector transport (portal traversal) FFI |
 | `Ffi/Ui` | UI host state snapshot via FetchUiState |
-
-## Stage_18 — Slot selection and inspection
-
-| Folder | Scope |
-|--------|-------|
-| Stage_18/SlotSelection | Godot clicks select an entity through a typed UI setter, change its displayed animation, and pass the entity reference and count to an action. |
-| Stage_18/SlotTypes | TypeScript checks that slot leaf types carry through reads, setter patches, and emitSetter payloads. |
 
 ## Stage_0 — Static UI rendering
 
@@ -45,26 +39,33 @@ Baseline panel rendering with no interactivity or data binding.
 | `Background/NestedLayout` | Nested row/column layout: row → [full-height panel, column → [top, bottom]] |
 | `Background/PaintMode` | Texture fill modes (stretch/tile), 9-slice, per-slot paint override |
 | `Border` | Panel border (default and custom) rendering |
+| `Border/CameraCorner` | Border rendering on bordered camera windows (corner gaps) |
+| `Border/Default` | Default border rendering |
+| `Border/FrameOpen` | Frame-open border variant |
+| `Border/Placement` | Border placement (`inside`/`outside`) |
 | `ChildPanels` | Nested child panel layout |
 | `ConditionReadOnlyExpression/ValueCarryThrough` | Condition expression value propagation through ifTrue/ifFalse |
 | `ContentText` | Static text content rendering with font |
 | `DivLayout` | Div layout (row/column) child arrangement |
 | `EsModule` | ES module entrypoint loading and panel creation |
 | `Existence` | Panel existence (show/hide) verification |
-| `Expression/ContainerReadOnlyExpression/Entities` | Type-level: `ContainerReadOnlyExpression.entities` must be `ArrayReadOnlyExpression<EntityReadOnlyExpression>` |
+| `Expression/ContainerReadOnlyExpression/Entities` | Type-level: `ContainerReadOnlyExpression.entities` must be `ArrayReadOnlyExpression<EntityReadOnlyExpression>` (scoped module lint) |
 | `Expression/ListReadOnlyExpression/Count` | `count()` on a list expression: returns element count and updates when the list changes |
 | `Expression/ListReadOnlyExpression/ExactlyOne` | `exactlyOne()` on a list expression: present iff exactly one value, absent for zero or multiple |
-| `Expression/ListReadOnlyExpression/Map` | Type-level: `map` returns `ListReadOnlyExpression<U>` of the callback's mapped element type (not the original) |
+| `Expression/ListReadOnlyExpression/Map` | Type-level: `map` returns `ListReadOnlyExpression<U>` of the callback's mapped element type (not the original) (scoped module lint) |
+| `Expression/ListReadOnlyExpression/RandomElement` | `randomElement()` on a list expression |
+| `Expression/NumberReadOnlyExpression/Random` | Random number expression |
+| `Expression/NumberReadOnlyExpression/ToStringExpression` | Number-to-string expression conversion |
 | `ExpressionInto` | Expression-to-value resolution in panel properties |
+| `Font` | Font rendering (base) |
 | `Font/ColorChange` | Font color rendering |
 | `Font/SizeChange` | Font size rendering |
-| `LintInvalid` | TypeScript lint rejection of invalid module code |
 | `OnClick` | Panel click event registration (no action, just cursor) |
 | `OnClickCursor` | Cursor change on hover/click |
 | `PanelSurface` | Panel surface (title bar, content area) layout |
 | `Positioning` | Absolute panel positioning (x, y) |
 | `ScreenRegion` | Screen region clipping |
-| `Typescript` | TypeScript module compilation and execution |
+| `Typescript/ModuleImport` | TypeScript module compilation, imports, and execution |
 | `ViewportSize` | Viewport dimension reporting |
 
 ## Stage_1 — Panel layout properties
@@ -87,7 +88,7 @@ User interaction (click, hover) and entity-bound content rendering.
 | `Animation/GetAnimation` | Animation handle retrieval |
 | `Animation/Loop` | Looping animation playback |
 | `Children` | Dynamic child panel enumeration |
-| `Content/ConstantTextContent` | Constant text with alignment (9 positions) |
+| `Content/ConstantTextContent` | Constant text with alignment (9 positions: top/center/bottom × left/center/right) |
 | `Content/ContainerViewContent` | Container view as panel content |
 | `Content/EntityNumberValueContent` | Entity number map value displayed as text |
 | `Content/EntityTextValueContent` | Entity text map value displayed as text |
@@ -106,9 +107,13 @@ Runtime panel tree modification (add/remove/resize/drag).
 
 | Folder | Scope |
 |--------|-------|
-| `AddChild` | Runtime child panel addition |
+| `AddChild` | Runtime child panel addition (before and after first paint) |
 | `EmitActionAndTriggerOnClick` | Click emits action AND triggers panel response |
 | `Resizable` | Panel resize interaction |
+| `Resizable/PerAxis` | Per-axis resize constraints |
+| `Resizable/WithEntities` | Resize with entity content |
+| `Resizable/WithHorizontalScrollbar` | Resize with horizontal scrollbar |
+| `Resizable/WithScrollbar` | Resize with scrollbar |
 | `ResizableAspect` | Aspect-ratio-locked resize |
 | `TitleDrag` | Panel drag via title bar |
 
@@ -122,6 +127,7 @@ Scheduled/concurrent effects that update entity values visible in the UI.
 | `EffectInputOutputFlow` | Emit payload reaches `prepare`'s `input`; `prepare`'s return reaches `apply`'s `output` |
 | `EntityNumberValueUpdate` | Effect updates entity number map; UI reflects new value |
 | `EntityTextValueUpdate` | Effect updates entity text map; UI reflects new value |
+| `FieldValueCleanRerender` | Field bound to a tick-driven value: label always shows exactly the current value (no accumulation) and exactly one folded `text` label exists |
 
 ## Stage_5 — Time-based and recurring updates
 
@@ -142,18 +148,25 @@ Child-to-parent and parent-to-child event emission.
 
 ## Stage_7 — Container views and entity lists
 
-Container-to-panel binding: entity lists, grid views, alignment, and container mutation.
+Container-to-panel binding: entity lists, grid views, alignment, overflow, and container mutation.
 
 | Folder | Scope |
 |--------|-------|
 | `ContainerListView` | entityList panel renders one child panel per container entity |
 | `ContainerViewAlignment` | Container grid alignment (top-left vs center) on sector grid |
 | `DynamicEntityList` | entityList panel dynamically reflects entities added via effects |
+| `EntityListBackgroundAnim` | Animated backgrounds on entity list items |
+| `EntityListLayout` | Entity list layout arrangement |
 | `MutableAddEntity` | getMutableContainersBy + addEntity adds entity to container |
+| `Overflow/BarSize` | Scrollbar/overflow bar sizing |
+| `Overflow/NativeBarLeak` | Native scrollbar does not leak into layout |
+| `Overflow/OverflowViewport` | Overflow viewport clipping and scrolling |
+| `Overflow/PanelOverflowFfiTests` | Panel overflow via FFI |
+| `Overflow/ScrollBarAnim` | Scrollbar animation |
 
 ## Stage_8 — Behavior and action planning
 
-Structured action sequences: plans, waits, conditional action dispatch.
+Structured action sequences: plans, waits, conditional action dispatch, recurring effects.
 
 | Folder | Scope |
 |--------|-------|
@@ -161,6 +174,7 @@ Structured action sequences: plans, waits, conditional action dispatch.
 | `Behavior/ActionExists` | Behavior checks if an action is registered |
 | `Behavior/CallAction` | Behavior calls a named action |
 | `Behavior/Wait` | Behavior wait (delay) step |
+| `RecurringTopUp` | Reoccurring tick effect tops an empty container up to its cap and never exceeds it |
 
 ## Stage_9 — Movement and teleportation
 
@@ -212,15 +226,16 @@ Full-screen UI elements and screen-level layout.
 |--------|-------|
 | `Screen` | Screen-level panel (fullscreen overlay) |
 
-## Stage_13 — Blueprints
+## Stage_13 — Blueprints and hover windows
 
-Runtime procedural blueprints (string, number, entity).
+Runtime procedural blueprints (string, number, entity) and hover windows.
 
 | Folder | Scope |
 |--------|-------|
 | `StringBlueprint` | Procedural string generation (ids, names) |
 | `NumberBlueprint` | Procedural integer generation (ranges, unions) |
 | `EntityBlueprint` | Procedural entity generation (text/number maps) |
+| `HoverWindow` | Hover window is reconciled on enter and exit |
 
 ## Stage_14 — Entity filter system
 
@@ -233,18 +248,102 @@ Structured entity filtering: predicates, composition, edge cases.
 | `EmptyArrays` | Empty filter arrays (no-op, no crash) |
 | `FiltersLeaf` | Single-leaf filter predicate evaluation |
 | `Malformed` | Malformed filter structures (graceful rejection) |
+| `Members` | Filter by container membership |
 | `NoMatch` | Filters that match no entities (empty result, no fallback) |
+| `ParentsInKey` | Parent chain matching in filter keys |
 
-## Stage_15 — UI traceability and replay
+## Stage_15 — UI traceability, replay, and pinning
 
 Clicks are recorded (what node + when) to a `.replay` file by the Logging
 thread; the file is self-contained and can be re-driven to reproduce the
-interaction.
+interaction. Windows can be pinned/unpinned to survive hover exit.
 
 | Folder | Scope |
 |--------|-------|
 | `window_OnClick` | Replay a committed replay file and assert the recorded actions re-fire; click the window and validate the resulting replay file (node + ordered `timestamp` + pointer + schema); reject malformed replay lines |
 | `Panel_OnClick` | Same traceability tests, but the `onClick` lives on a panel nested under a window: the recorded node is the nested panel's id (not the host's) |
+| `PinnableWindow` | Pin survives hover exit; unpin dismisses after exit; unpin while hovering remains transient; pin indicator tracks state |
+
+## Stage_16 — Window positioning and drag & drop
+
+Window link positioning against live targets and drag/drop interaction.
+
+| Folder | Scope |
+|--------|-------|
+| `WindowPositioning` | Linked window follows target movement/resize; cursor follows simulated mouse; drag overrides link across layout passes; missing target falls back to parent origin |
+| `ContainerDrag` | Drag a container's child window to another container moves the container entity |
+| `ContainerDragResize` | Entity still drops onto a resized container window |
+| `DragDropBuy` | Land for sale dropped on inventory is bought: moves to inventory, cost deducted (effect carries the entity id through the action-args bridge) |
+| `DragDropChannels` | Independent drag channels are isolated |
+| `DragDropVisual` | Ghost and drop feedback render and the drop completes |
+
+## Stage_17 — Action guard
+
+Guarded actions: denial messages, stacking, and drain semantics.
+
+| Folder | Scope |
+|--------|-------|
+| `ActionGuard` | Guarded action dispatch: false guard denies and drains the composed message; equal-value denial; true/absent guard runs `apply`; join prefix/suffix resolve; guard exception reported as denial; viewer shows the denial message, stacks denials and appended messages (fading each independently), drains them in order, and drains the `apply` message after the tick |
+
+## Stage_18 — Slot selection and inspection
+
+| Folder | Scope |
+|--------|-------|
+| Stage_18/SlotSelection | Godot clicks select an entity through a typed UI setter, change its displayed animation, and pass the entity reference and count to an action. |
+| Stage_18/SlotTypes | TypeScript checks that slot leaf types carry through reads, setter patches, and emitSetter payloads. |
+| `ErrorMessageViewer` | Runtime/action error messages surface in the viewer: viewer shows the guard denial message; denials stack with appended messages and fade each independently; appended messages drain in order; the effect `apply` message drains after the tick |
+
+## Stage_19 — Dynamic hover windows
+
+Hover windows whose content changes without pointer motion.
+
+| Folder | Scope |
+|--------|-------|
+| `HoverWindowDynamic` | Hover windows reconcile against entity data without pointer motion: full paint after a capability gain creates a tooltip; added and removed hover windows update in place |
+
+## Stage_20 — Hover window data updates
+
+Hover window content tracks entity data changes under a stationary cursor.
+
+| Folder | Scope |
+|--------|-------|
+| `HoverWindowDataUpdate` | Stationary hover rechecks changed data |
+
+## Stage_21 — Track views and layered click pass-through
+
+Track view geometry, headers, cells, scrolling, and click/hover routing between
+overlapping views.
+
+| Folder | Scope |
+|--------|-------|
+| `TrackView` | Track lengths and header lengths resolve geometry; header mutations round-trip |
+| `TrackViewPanel` | Track view hosted in a panel: empty cell click reaches the view; click and hover use track cells |
+| `TrackViewDropCell` | Live drops distinguish signed keys from no-cell |
+| `TrackViewDynamicChildren` | Entity position update preserves item id |
+| `TrackViewHeaderOverrides` | Header overrides preserve defaults and insets |
+| `TrackViewResizeCursor` | Header cursor reflects resize capability |
+| `TrackViewScroll` | Track view scrolls in both axes |
+| `LayeredViewBlocker` | Blocker stacks between covering and lower views and keeps stop filter; clicks under a passive covering route to the frontmost blocker, never past it |
+| `LayeredViewPassthrough` | Passive covering does not route past a plain stop blocker; groupView over trackView: click reaches the lower view and the upper item responds; hover reaches the lower view |
+| `TestTickMinimap` | Minimap over the TestTick module: empty tile click teleports the MCV; teleport tooltip under a stationary cursor; hover shows/dismisses stats; tooltip pin freezes and drag persists until unpin; enter and boundary hover decisions |
+
+## Stage_23 — Window camera
+
+Camera-equipped windows: declaration round-trips, transform layer, and pan
+interaction.
+
+| Folder | Scope |
+|--------|-------|
+| `WindowCamera` | Camera declaration combinations and limit-zero round-trip; transform layer does not change 1:1 layout; title drag, screen anchoring, and resize still work; grab pan follows pointer; middle-button pan over inner panel; steer pan constant rate / dead zone / stops on release; edge pan at window edge (top band below title, inert when pointer not near edge, respects player pref) |
+
+## Stage_24 — Entity extensions
+
+Read-only expression extensions on entities: custom keys, authority, query
+ops, per-entity state, and persistence.
+
+| Folder | Scope |
+|--------|-------|
+| `EntityExtensions/*` | ActionEffectAdd, EffectAdd (action/effect-side extension writes); AngleBam family (read, decimals, live updates, write); Authority; DuplicateKey / MissingKey (rejection); ExtensionIndependence; PerEntityState; PrecisionCasting; QueryOps; ReadOnlyView; ReopenReadsStore |
 
 ## Stage_25 — Pathfinding move command (end-to-end RTS move)
 
@@ -265,3 +364,13 @@ UI viewport across `RunIteration` steps, not just runtime state.
 | `PathfindingMove/ReloadPersistence` | Hot reload without state clear keeps position and goal keys; re-issuing the same order resumes movement from the current cell to arrival |
 | `PathfindingMove/EntityMovesOnBoard` | The unit rendered as a `trackView` node on a board window physically changes its ON-SCREEN pixel position per tick (deterministic 10 px header + 20 px cells); per-step board captures (start / each change / arrived) prove the visible movement |
 | `PathfindingMove/EntityPositionMoved` | The entity's ACTUAL container position moves: asserted through the FFI container position API (`EntityInterop.GetEntityById("unit-1").X/.Y`, position-key aware) at (0,0) → (1,0) → (2,0) → (3,0); the blueprint publishes state.x/y to the real `x`/`y` keys and the trackView reads them directly, so the board captures prove the container movement visually |
+
+## Stage_26 — Expression-driven panel positions
+
+`panel.x`/`panel.y` accept `NumberReadOnlyExpression`s. Declared geometry is
+the fallback; expression axes are re-evaluated every tick against live entity
+state. Division (panel) nodes honor the same geometry rules as windows.
+
+| Folder | Scope |
+|--------|-------|
+| `EntityPanelPosition` | Static expression position resolves and sticks; window x/y tracks a bumped hero entity number across ticks; a throwing expression falls back to the declared/default geometry; drag override wins over entity position; a division (panel) tracks the entity number across ticks — each asserted per-node and at the viewport with screenshot captures |
