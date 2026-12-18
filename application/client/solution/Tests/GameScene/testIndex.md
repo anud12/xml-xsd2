@@ -323,8 +323,6 @@ overlapping views.
 | `TrackViewHeaderOverrides` | Header overrides preserve defaults and insets |
 | `TrackViewResizeCursor` | Header cursor reflects resize capability |
 | `TrackViewScroll` | Track view scrolls in both axes |
-| `LayeredViewBlocker` | Blocker stacks between covering and lower views and keeps stop filter; clicks under a passive covering route to the frontmost blocker, never past it |
-| `LayeredViewPassthrough` | Passive covering does not route past a plain stop blocker; groupView over trackView: click reaches the lower view and the upper item responds; hover reaches the lower view |
 | `TestTickMinimap` | Minimap over the TestTick module: empty tile click teleports the MCV; teleport tooltip under a stationary cursor; hover shows/dismisses stats; tooltip pin freezes and drag persists until unpin; enter and boundary hover decisions |
 
 ## Stage_23 — Window camera
