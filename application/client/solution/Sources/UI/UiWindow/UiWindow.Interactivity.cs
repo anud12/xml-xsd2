@@ -745,8 +745,13 @@ public partial class UiWindow
         // Use the declared extent, which is also used to lay out the markers.
         var view = _windowExplicitSize != Godot.Vector2.Zero ? _windowExplicitSize : Size;
         if (view.X <= 0 || view.Y <= 0) return null;
-        int col = (int)((localPos.X / view.X) * sx);
-        int row = (int)((localPos.Y / view.Y) * sy);
+        // The event-local position carries sub-pixel float noise (the canvas
+        // transform chain runs on 32-bit reals), so a click exactly on a cell
+        // boundary can arrive a hair below it (e.g. 139.999997) and truncate
+        // to the previous cell. The epsilon absorbs that noise; it is far
+        // below any real sub-cell movement (1e-4 cells).
+        int col = (int)((localPos.X / view.X) * sx + 1e-4);
+        int row = (int)((localPos.Y / view.Y) * sy + 1e-4);
         return (Math.Clamp(col, 0, (int)sx - 1), Math.Clamp(row, 0, (int)sy - 1));
     }
 
