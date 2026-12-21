@@ -109,6 +109,20 @@ function (root) {
     var groupViewRenders = Object.create(null);
     // Item node ids materialized per container view by the last expansion.
     var groupViewItems = Object.create(null);
+    // { filter, render } entries for ui.entityView views, keyed by view name.
+    // An entity view is NOT a node: the factory's handle stringifies to a
+    // `$$entityView:` marker that a host node (window/panel) stores in its
+    // children, and expansion splices the materialized items in at the marker.
+    // The render lambda returns a LIST of node ids per entity; every item is
+    // stamped with `options.entity = entityId`.
+    var entityViewRenders = Object.create(null);
+    // entityView name -> site index -> entityId -> [item node ids], from the
+    // last expansion, so resetEntityViews can drop the items (including the
+    // per-site clones) and restore each host's marker between engine ticks.
+    var entityViewItems = Object.create(null);
+    // Per-tick site counter per view name (reset with the items; expansion
+    // increments it once per marker encountered, in scan order).
+    var entityViewSites = Object.create(null);
     var trackViewRenders = Object.create(null);
     var trackViewItems = Object.create(null);
     var trackViewEmptyCells = Object.create(null);
@@ -676,6 +690,17 @@ function (root) {
         return typeof c === 'string' && c.indexOf('$$sectorGrid:') === 0;
     }
 
+    // Marks a host node's children slot where a ui.entityView handle was
+    // embedded. The view itself is not a node: expansion replaces the marker
+    // with the item ids the filter produced for that site.
+    function entityViewMarker(name) {
+        return '$$entityView:' + name;
+    }
+
+    function isEntityViewMarker(c) {
+        return typeof c === 'string' && c.indexOf('$$entityView:') === 0;
+    }
+
     /// Replaces the marker in each node's children with the ids the stored
     /// render lambda declared for that node's container entities. The render
     /// lambda is declarative: re-invoking it per entity re-registers the same
@@ -774,6 +799,112 @@ function (root) {
                 }
                 node.children.splice(j + itemIds.length, 1);
                 changed = true;
+                break;
+            }
+            if (changed) i--;
+        }
+    }
+
+    /// Deep-copies a registered item subtree with every id suffixed by
+    /// `suffix` (per-site entity view instances) and registers the copies.
+    /// Returns the cloned root's id, or null when the source is absent.
+    function cloneSubtree(id, suffix) {
+        if (!nodes[id]) return null;
+        function walk(oldId) {
+            var src = nodes[oldId];
+            if (!src) return oldId;
+            var copy = JSON.parse(JSON.stringify(src));
+            copy.id = oldId + suffix;
+            if (Array.isArray(src.children)) {
+                copy.children = src.children.map(walk);
+            }
+            register(copy);
+            return copy.id;
+        }
+        return walk(id);
+    }
+
+    /// Re-expands every ui.entityView: for each `$$entityView:` marker found
+    /// in a host node's children, evaluates the view's filter over every
+    /// entity (globalThis.__entityIds, sorted for a stable order) and splices
+    /// the items in at the marker. Each marker is a SITE: the first site
+    /// invokes the render lambda once per matched entity (stamping every item
+    /// with `options.entity`); later sites clone site 0's item subtrees with
+    /// ids suffixed `@site` (the render is never re-invoked per site, so its
+    /// id-unique registrations stay unique). The render must return a list of
+    /// node ids.
+    function expandEntityViews() {
+        var idList = (typeof root.__entityIds === 'function') ? root.__entityIds() : [];
+        if (!Array.isArray(idList)) idList = [];
+        var allIds = idList.slice().sort();
+        for (var i = 0; i < order.length; i++) {
+            var node = nodes[order[i]];
+            if (!node || !Array.isArray(node.children)) continue;
+            var changed = false;
+            for (var j = 0; j < node.children.length; j++) {
+                var c = node.children[j];
+                if (!isEntityViewMarker(c)) continue;
+                var name = c.slice('$$entityView:'.length);
+                var entry = entityViewRenders[name];
+                if (!entry) continue;
+                var site = entityViewSites[name] || 0;
+                entityViewSites[name] = site + 1;
+                var matched = [];
+                for (var m = 0; m < allIds.length; m++) {
+                    var proxy = (typeof root.__entityProxy === 'function')
+                        ? root.__entityProxy(allIds[m]) : allIds[m];
+                    var hit = (typeof root.__evalFilterArg === 'function')
+                        ? root.__evalFilterArg(entry.filter, proxy) : false;
+                    if (hit) matched.push(allIds[m]);
+                }
+                var byEntity = Object.create(null);
+                if (site === 0) {
+                    for (var e = 0; e < matched.length; e++) {
+                        var entityId = matched[e];
+                        var renderEntity = (typeof root.__entityProxy === 'function')
+                            ? root.__entityProxy(entityId) : entityId;
+                        var result = entry.render(renderEntity, e);
+                        if (!Array.isArray(result)) {
+                            throw new Error('ui: entityView "' + name + '" render must return a list of node ids');
+                        }
+                        var entItems = [];
+                        for (var k = 0; k < result.length; k++) {
+                            var vid = childRefId(result[k]);
+                            if (vid == null) continue;
+                            // Stamp the item with its entity; clones inherit
+                            // the stamp from the copied options.
+                            var itemNode = nodes[vid];
+                            if (itemNode) {
+                                if (!itemNode.options || typeof itemNode.options !== 'object') itemNode.options = {};
+                                itemNode.options.entity = entityId;
+                            }
+                            entItems.push(vid);
+                        }
+                        if (entItems.length) byEntity[entityId] = entItems;
+                    }
+                } else {
+                    // Per-site instance: clone site 0's items for this site.
+                    var base = (entityViewItems[name] || {})[0] || {};
+                    for (var b = 0; b < matched.length; b++) {
+                        var baseItems = base[matched[b]];
+                        if (!baseItems) continue;
+                        var clones = [];
+                        for (var q = 0; q < baseItems.length; q++) {
+                            var placed = cloneSubtree(baseItems[q], '@' + site);
+                            if (placed != null) clones.push(placed);
+                        }
+                        if (clones.length) byEntity[matched[b]] = clones;
+                    }
+                }
+                if (!entityViewItems[name]) entityViewItems[name] = {};
+                entityViewItems[name][site] = byEntity;
+                var itemIds = [];
+                matched.forEach(function (eid) {
+                    (byEntity[eid] || []).forEach(function (id) { itemIds.push(id); });
+                });
+                node.children.splice.apply(node.children, [j, 1].concat(itemIds));
+                changed = true;
+                i--;
                 break;
             }
             if (changed) i--;
@@ -1278,6 +1409,37 @@ function (root) {
                 sgrid.children = [sectorGridMarker(sname)];
             }
         }
+        for (var ename in entityViewRenders) {
+            // An entity view has no node of its own: its items live in host
+            // nodes' children. Rebuild the item set, restore one marker per
+            // item run in each host, then drop the items (clones included).
+            var bySite = entityViewItems[ename] || {};
+            var itemSet = Object.create(null);
+            Object.keys(bySite).forEach(function (s) {
+                Object.keys(bySite[s]).forEach(function (eid) {
+                    bySite[s][eid].forEach(function (id) { itemSet[id] = true; });
+                });
+            });
+            for (var ri = 0; ri < order.length; ri++) {
+                var rnode = nodes[order[ri]];
+                if (!rnode || !Array.isArray(rnode.children)) continue;
+                var out = [], dirty = false, pending = false;
+                for (var rj = 0; rj < rnode.children.length; rj++) {
+                    var rc = rnode.children[rj];
+                    if (itemSet[rc]) {
+                        dirty = true;
+                        if (!pending) { out.push(entityViewMarker(ename)); pending = true; }
+                    } else {
+                        out.push(rc);
+                        pending = false;
+                    }
+                }
+                if (dirty) rnode.children = out;
+            }
+            Object.keys(itemSet).forEach(function (id) { removeSubtree(id); });
+            entityViewItems[ename] = {};
+            entityViewSites[ename] = 0;
+        }
     }
 
     // Keep the live declaration intact so callbacks added or removed by an
@@ -1641,6 +1803,30 @@ function (root) {
                 options: opts,
                 children: [groupViewMarker(name)]
             }));
+        },
+        // A filter-sourced view: not a node itself. The returned handle
+        // stringifies to the `$$entityView:` marker a host node (window/panel)
+        // stores in its children; expansion evaluates the filter over every
+        // entity and splices the render's items in at each marker (a site),
+        // cloning the item subtrees for sites beyond the first. The render
+        // receives the entity proxy and MUST return a list of node ids.
+        entityView: function (name, args, render) {
+            if (typeof name !== 'string' || name.length === 0) {
+                throw new Error('ui: entityView mandatory name missing');
+            }
+            if (!args || typeof args !== 'object' || Array.isArray(args)) {
+                throw new Error('ui: entityView args must be an object with a filter');
+            }
+            if (args.filter == null) {
+                throw new Error('ui: entityView requires args.filter');
+            }
+            if (typeof render !== 'function') {
+                throw new Error('ui: entityView render must be a function(entity) => id[]');
+            }
+            entityViewRenders[name] = { filter: args.filter, render: render };
+            entityViewItems[name] = {};
+            entityViewSites[name] = 0;
+            return nodeHandle(entityViewMarker(name));
         },
         trackView: function (name, args, render) {
             if (typeof name !== 'string' || !name || !args || typeof args !== 'object')
@@ -2021,6 +2207,9 @@ function (root) {
             entityListItems = Object.create(null);
             groupViewRenders = Object.create(null);
             groupViewItems = Object.create(null);
+            entityViewRenders = Object.create(null);
+            entityViewItems = Object.create(null);
+            entityViewSites = Object.create(null);
             trackViewRenders = Object.create(null);
             trackViewEmptyRender = Object.create(null);
             trackViewHeaderRenders = Object.create(null);
@@ -2042,6 +2231,8 @@ function (root) {
             entityListItems = Object.create(null);
             panelPosExprs = Object.create(null);
             groupViewItems = Object.create(null);
+            entityViewItems = Object.create(null);
+            entityViewSites = Object.create(null);
             trackViewItems = Object.create(null);
             trackViewEmptyCells = Object.create(null);
             sectorGridItems = Object.create(null);
@@ -2059,6 +2250,9 @@ function (root) {
         },
         expandGroupViews: function (entitiesFor) {
             expandGroupViews(entitiesFor);
+        },
+        expandEntityViews: function () {
+            expandEntityViews();
         },
         expandTrackViews: function (entitiesFor, readEntity) {
             expandTrackViews(entitiesFor, readEntity);

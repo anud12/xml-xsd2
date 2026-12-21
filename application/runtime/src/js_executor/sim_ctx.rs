@@ -225,6 +225,10 @@ if (__uih && globalThis.host) {
   __u.canvas = __uih.canvas;
   __u.entityList = __uih.entityList;
   __u.groupView = __uih.groupView;
+  // entityView is not a node: its handle embeds into a host's children and
+  // the per-tick expansion splices filter-matched items in (no click/drag prep
+  // of its own — item windows are ordinary ui.window calls, already prepped).
+  __u.entityView = __uih.entityView;
   __u.sectorGrid = __uih.sectorGrid;
   __u.trackView = __uih.trackView;
   // panel is a plain flow container (a division): only ui.window creates a

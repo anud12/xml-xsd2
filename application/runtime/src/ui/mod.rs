@@ -245,6 +245,7 @@ fn tick_inner() -> Result<()> {
          globalThis.__uiSectorGrids = {};\n\
          __uiHost.expandEntityLists(globalThis.__uiEntitiesFor, globalThis.__entityProxy);\n\
          __uiHost.expandGroupViews(globalThis.__uiEntitiesFor);\n\
+         __uiHost.expandEntityViews();\n\
          __uiHost.expandTrackViews(globalThis.__uiEntitiesFor, globalThis.__readEntity);\n\
          __uiHost.expandSectorGrids();\n\
          JSON.stringify(__uiHost.snapshot())",

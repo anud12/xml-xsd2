@@ -54,6 +54,11 @@ public class AssertScene {
     /// </summary>
     public UiWindow? GetWindowOrNull(string id)
     {
+        // Preferred: the RootNode registry, keyed by the ORIGINAL runtime id.
+        // Godot sanitizes node names (':' and '@' become '_'), so a name-based
+        // lookup misses ids like "unit-1-win@1" (sanitized to "unit-1-win_1").
+        var byId = _root.FindWindowById(id);
+        if (byId != null) return byId;
         var direct = _root.GetNodeOrNull<UiWindow>(id);
         if (direct != null) return direct;
         // Global screens are hosted on the UI layer root (the module root's

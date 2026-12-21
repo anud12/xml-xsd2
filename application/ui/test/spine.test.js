@@ -587,6 +587,118 @@ test('ui.groupView reset restores the view marker', () => {
   assert.deepStrictEqual(view.children, ['$$groupView:world']);
 });
 
+test('ui.entityView returns a marker handle and is not a node', () => {
+  host.clear();
+  const handle = host.entityView('roster', { filter: () => true }, (entity) => [host.window(entity.id, {}, [])]);
+  assert.strictEqual(String(handle), '$$entityView:roster');
+  host.window('field', { panel: {} }, [handle]);
+  const snap = host.snapshot();
+  assert.deepStrictEqual(snap.find((n) => n.id === 'field').children, ['$$entityView:roster']);
+  assert.ok(!snap.some((n) => n.id === 'roster'), 'the view itself is not a node');
+});
+
+test('ui.entityView rejects bad name, args, or render', () => {
+  host.clear();
+  assert.throws(() => host.entityView('', { filter: () => true }, () => []), /mandatory name/);
+  assert.throws(() => host.entityView('v', null, () => []), /args must be an object/);
+  assert.throws(() => host.entityView('v', { filter: null }, () => []), /requires args\.filter/);
+  assert.throws(() => host.entityView('v', { filter: () => true }, null), /render must be a function/);
+});
+
+test('ui.entityView expands filter matches in sorted order and stamps options.entity', () => {
+  host.clear();
+  globalThis.__entityIds = () => ['b', 'a', 'c'];
+  globalThis.__entityProxy = (id) => ({ id: id });
+  globalThis.__evalFilterArg = (filter, e) => filter(e);
+  try {
+    const handle = host.entityView('roster', { filter: (e) => e.id !== 'b' },
+      (entity) => [host.window(entity.id, {}, [])]);
+    host.window('field', { panel: {} }, [handle]);
+    host.expandEntityViews();
+    const snap = host.snapshot();
+    assert.deepStrictEqual(snap.find((n) => n.id === 'field').children, ['a', 'c']);
+    assert.strictEqual(snap.find((n) => n.id === 'a').options.entity, 'a');
+    assert.strictEqual(snap.find((n) => n.id === 'c').options.entity, 'c');
+  } finally {
+    delete globalThis.__entityIds; delete globalThis.__entityProxy; delete globalThis.__evalFilterArg;
+  }
+});
+
+test('ui.entityView render must return a list', () => {
+  host.clear();
+  globalThis.__entityIds = () => ['a'];
+  globalThis.__entityProxy = (id) => ({ id: id });
+  globalThis.__evalFilterArg = (filter, e) => filter(e);
+  try {
+    host.entityView('bad', { filter: () => true }, (entity) => host.window(entity.id, {}, []));
+    host.window('hostA', { panel: {} }, ['$$entityView:bad']);
+    assert.throws(() => host.expandEntityViews(), /render must return a list/);
+  } finally {
+    delete globalThis.__entityIds; delete globalThis.__entityProxy; delete globalThis.__evalFilterArg;
+  }
+});
+
+test('ui.entityView per-site instances clone item subtrees', () => {
+  host.clear();
+  globalThis.__entityIds = () => ['unit'];
+  globalThis.__entityProxy = (id) => ({ id: id });
+  globalThis.__evalFilterArg = (filter, e) => filter(e);
+  try {
+    const handle = host.entityView('roster', { filter: () => true },
+      (entity) => [host.window(entity.id + '-win', { panel: {} }, [host.text(entity.id + '-label', 'x')])]);
+    host.window('left', { panel: {} }, [handle]);
+    host.window('right', { panel: {} }, [handle]);
+    host.expandEntityViews();
+    let snap = host.snapshot();
+    assert.deepStrictEqual(snap.find((n) => n.id === 'left').children, ['unit-win']);
+    assert.deepStrictEqual(snap.find((n) => n.id === 'right').children, ['unit-win@1']);
+    const clone = snap.find((n) => n.id === 'unit-win@1');
+    assert.ok(clone, 'clone registered');
+    assert.deepStrictEqual(clone.children, ['unit-label@1']);
+    assert.strictEqual(clone.options.entity, 'unit');
+    assert.ok(snap.some((n) => n.id === 'unit-label@1'));
+    host.resetEntityViews();
+    snap = host.snapshot();
+    assert.deepStrictEqual(snap.find((n) => n.id === 'left').children, ['$$entityView:roster']);
+    assert.deepStrictEqual(snap.find((n) => n.id === 'right').children, ['$$entityView:roster']);
+    assert.ok(!snap.some((n) => n.id === 'unit-win' || n.id === 'unit-win@1'));
+    host.expandEntityViews();
+    snap = host.snapshot();
+    assert.deepStrictEqual(snap.find((n) => n.id === 'left').children, ['unit-win']);
+    assert.deepStrictEqual(snap.find((n) => n.id === 'right').children, ['unit-win@1']);
+  } finally {
+    delete globalThis.__entityIds; delete globalThis.__entityProxy; delete globalThis.__evalFilterArg;
+  }
+});
+
+test('ui.entityView drops items the filter no longer matches', () => {
+  host.clear();
+  globalThis.__entityIds = () => ['a', 'b'];
+  globalThis.__entityProxy = (id) => ({ id: id });
+  globalThis.__evalFilterArg = (filter, e) => filter(e);
+  try {
+    const keep = { a: true };
+    const handle = host.entityView('roster', { filter: (e) => keep[e.id] },
+      (entity) => [host.window(entity.id, {}, [])]);
+    host.window('field', { panel: {} }, [handle]);
+    const tick = () => { host.resetEntityViews(); host.expandEntityViews(); };
+    tick();
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, ['a']);
+    keep.b = true;
+    tick();
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, ['a', 'b']);
+    keep.a = false;
+    tick();
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, ['b']);
+    assert.ok(!host.snapshot().some((n) => n.id === 'a'), 'dropped item removed');
+    keep.b = false;
+    tick();
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, []);
+  } finally {
+    delete globalThis.__entityIds; delete globalThis.__entityProxy; delete globalThis.__evalFilterArg;
+  }
+});
+
 test('snapshot is ordered by declaration and deep-copied', () => {
   host.clear();
   host.text('a', '1');

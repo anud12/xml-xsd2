@@ -608,6 +608,23 @@ export interface UiEntityListComponent
 /** A sized view of a container (a window): one panel per entity placed on its cell, re-resolved each tick. */
 export interface UiGroupViewComponent
   extends UiParentComponent<UiGroupViewOptions, (item: { id: string; index: number }) => UiChildRef> {}
+export type UiEntityViewOptions = {
+  /** A FilterArg evaluated per entity each tick (see the entity-filter
+   * runtime: { filters } / { and } / { or } / { not }). */
+  filter: unknown;
+};
+
+/**
+ * A filter-sourced view. Unlike the other view factories it takes no node id
+ * for placement — the returned handle stringifies to the `$$entityView:`
+ * marker a host stores in its children. The render receives the entity proxy
+ * and MUST return a list of node ids (windows) per entity; every item is
+ * stamped with `options.entity`.
+ */
+export interface UiEntityViewComponent {
+  (name: string, args: UiEntityViewOptions, render: (entity: EntityReadOnlyExpression, index: number) => UiChildRef[]): UiNodeExpression;
+}
+
 export interface UiTrackViewComponent
   extends UiParentComponent<UiTrackViewOptions, (ctx: UiTrackContextApi) => UiChildRef[], UiParentExpression> {}
 
@@ -698,6 +715,7 @@ export type UiApi = {
   entityList: UiEntityListComponent;
 
   groupView: UiGroupViewComponent;
+  entityView: UiEntityViewComponent;
   trackView: UiTrackViewComponent;
 
   sectorGrid: UiSectorGridComponent;

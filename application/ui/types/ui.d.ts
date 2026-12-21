@@ -88,6 +88,13 @@ export interface UiFactories {
   groupView(name: string, args: { group: string; list: string; panel: { width: number; height: number }; /** Texture for empty cells; omitted cells remain transparent. */ emptyCell?: UiTexture }, render: (member: UiContainerEntity) => string | null): string;
   trackView(name: string, args: UiTrackViewOptions, render: (ctx: UiTrackContextApi) => UiTrackViewHandle[]): UiTrackViewHandle;
   entityList(name: string, args: { group: string; list: string }, render: (entity: UiContainerEntity) => string | string[]): string;
+  /**
+   * A filter-sourced view (not a node): the handle stringifies to a
+   * `$$entityView:` marker embeddable in a window/panel's children; expansion
+   * evaluates the filter over every entity and splices the render's items in
+   * at the marker (sites beyond the first get cloned item subtrees).
+   */
+  entityView(name: string, args: { filter: unknown }, render: (entity: UiContainerEntity, index: number) => string[]): string;
 }
 
 export interface UiTransport {
