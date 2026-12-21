@@ -67,27 +67,21 @@ public partial class UiWindow
         bool outsideBorder = _borderOutsidePlacement;
         if (outsideBorder) childSize += new Vector2(_borderWidth * 2f, _borderWidth * 2f);
         if (_userSize != Vector2.Zero) childSize = _userSize;
-        // anchorOrigin selects the placement reference point: with "center"
-        // the window's center lands on the resolved x/y or anchor point
-        // instead of its top-left corner.
-        var originShift = _anchorOriginCenter ? childSize * 0.5f : Vector2.Zero;
         if (_hasUserPosition)
             Position = _userPosition;
         else if (!_windowHasXY && parentAnchorChild != null)
         {
             var (fx, fy) = AnchorFraction(parentAnchorChild);
-            Position = _anchorOriginCenter
-                ? parentRect.Position + parentRect.Size * new Vector2(fx, fy) - originShift
-                : parentRect.Position + (parentRect.Size - childSize) * new Vector2(fx, fy);
+            Position = parentRect.Position + (parentRect.Size - childSize) * new Vector2(fx, fy);
         }
         else
             Position = _windowHasXY
                 ? new Vector2(
-                    parentRect.Position.X + _windowOffset.X - originShift.X,
-                    parentRect.Position.Y + _windowOffset.Y - originShift.Y)
+                    parentRect.Position.X + _windowOffset.X,
+                    parentRect.Position.Y + _windowOffset.Y)
                 : new Vector2(
-                    parentRect.Position.X + parentRect.Size.X * _windowAnchorFrac.X - originShift.X,
-                    parentRect.Position.Y + parentRect.Size.Y * _windowAnchorFrac.Y - originShift.Y);
+                    parentRect.Position.X + parentRect.Size.X * _windowAnchorFrac.X,
+                    parentRect.Position.Y + parentRect.Size.Y * _windowAnchorFrac.Y);
         if (GetParent() is Control content && content.Name == "positioned"
             && content.GetParent() is ScrollContainer scroll)
             Position -= scroll.Position;
@@ -215,10 +209,6 @@ public partial class UiWindow
             anchorFrac = new Vector2(fx, fy);
         }
         _windowAnchorFrac = anchorFrac;
-        // anchorOrigin (optional): "center" switches the placement reference
-        // point from the window's top-left corner to its center. Any other
-        // value (or absence) keeps the top-left semantics.
-        _anchorOriginCenter = string.Equals(TryStr(opts, "anchorOrigin"), "center", StringComparison.OrdinalIgnoreCase);
         TryNum(opts, "width", out var w);
         TryNum(opts, "height", out var h);
         _windowExplicitSize = new Vector2(w, h);

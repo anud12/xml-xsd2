@@ -279,18 +279,7 @@ export type UiPanelOptions = {
     y?: NumberReadOnlyExpression;
     width?: number;
     height?: number;
-    /** Places the window by a named point of its container. Top-level
-     * windows resolve against the viewport; child windows that declare an
-     * `anchor` are placed directly under their parent (instead of the
-     * parent's flow container) and resolve against the parent's rect.
-     * Children without x/y or anchor are flow-placed and ignore this. */
     anchor?: "top-left" | "top" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom" | "bottom-right" | { x?: number; y?: number };
-    /** Placement reference point for the resolved x/y or anchor position.
-     * "top-left" (default) puts the window's top-left corner on that point;
-     * "center" puts the window's center there instead (the resolved position
-     * is shifted by half the window size). Applies to the x/y, anchor, and
-     * anchorChild placement branches alike. */
-    anchorOrigin?: "top-left" | "center";
     /** Anchor the first declared child window by matching its corresponding
      * point to this parent's point (e.g. center subtracts half its size).
      * Other children and non-positioned first children are unaffected. A

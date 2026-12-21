@@ -222,9 +222,6 @@ pub struct UiNodeOptions {
     pub has_size: u8,
     pub anchor: u32,
     pub anchor_child: u32,
-    /// Panel placement reference point: absent or "top-left" keeps the
-    /// top-left corner semantics; "center" places the window's center.
-    pub anchor_origin: u32,
     pub align: u32,
     pub width: f32,
     pub height: f32,
@@ -762,7 +759,6 @@ fn empty_options() -> UiNodeOptions {
         has_size: 0,
         anchor: NO_STR,
         anchor_child: NO_STR,
-        anchor_origin: NO_STR,
         align: NO_STR,
         width: 0.0,
         height: 0.0,
@@ -1538,7 +1534,6 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     o.has_xy = (has_x || has_y) as u8;
     o.anchor = opt_str(panel, "anchor", slab);
     o.anchor_child = opt_str(panel, "anchorChild", slab);
-    o.anchor_origin = opt_str(panel, "anchorOrigin", slab);
     o.align = opt_str(panel, "align", slab);
     let title = panel.get("title");
     if let Some(title) = title {
@@ -2129,12 +2124,12 @@ mod tests {
         assert_eq!(s.size_background, 48);
         assert_eq!(s.size_paint_spec, 12);
         assert_eq!(s.size_on_hover, 48);
-        assert_eq!(s.size_options, 592);
-        assert_eq!(s.size_node, 640);
+        assert_eq!(s.size_options, 584);
+        assert_eq!(s.size_node, 632);
         assert_eq!(s.size_animation, 24);
         assert_eq!(s.size_snapshot, 40);
         assert_eq!(s.size_delta, 32);
-        assert_eq!(s.size_delta_op, 648);
+        assert_eq!(s.size_delta_op, 640);
         // Pointer offsets land on 8-byte boundaries.
         for off in [
             s.off_node_children,
@@ -2157,7 +2152,7 @@ mod tests {
     #[test]
     fn snapshot_round_trips_nodes_options_and_strings() {
         let nodes = vec![
-            node(r#"{"kind":"window","id":"hud","options":{"panel":{"x":10,"y":-20,"anchor":"top-left","anchorOrigin":"center","align":"top-left","title":"Hud Title","pinnable":{"key":"P"},"width":200,"height":100,"layout":{"columns":[{"min":50,"scale":1},{"max":120},80],"rows":[],"rowFirst":true,"gap":{"row":4,"column":2},"group":"items"},"background":{"map":"art/map.tiff","layers":[{"texture":"skin/a.png","layer":0},{"texture":"skin/b.png","layer":1}]},"border":{"texture":"art/border.png","width":3},"onClick":{"steps":[{"action":"click-a","args":{"col":{"__cursor":"x"},"row":{"__cursor":"y"},"entity":"ent-1","count":5}},{"action":"click-b","args":{}}]},"onHover":{"__jsHandler":"hoverWindow","emitAction":"hud-hover","stopPropagation":true,"background":"art/hover.png","texture":"art/outline.png","thickness":2}}},"children":["title","hp"]}"#),
+            node(r#"{"kind":"window","id":"hud","options":{"panel":{"x":10,"y":-20,"anchor":"top-left","align":"top-left","title":"Hud Title","pinnable":{"key":"P"},"width":200,"height":100,"layout":{"columns":[{"min":50,"scale":1},{"max":120},80],"rows":[],"rowFirst":true,"gap":{"row":4,"column":2},"group":"items"},"background":{"map":"art/map.tiff","layers":[{"texture":"skin/a.png","layer":0},{"texture":"skin/b.png","layer":1}]},"border":{"texture":"art/border.png","width":3},"onClick":{"steps":[{"action":"click-a","args":{"col":{"__cursor":"x"},"row":{"__cursor":"y"},"entity":"ent-1","count":5}},{"action":"click-b","args":{}}]},"onHover":{"__jsHandler":"hoverWindow","emitAction":"hud-hover","stopPropagation":true,"background":"art/hover.png","texture":"art/outline.png","thickness":2}}},"children":["title","hp"]}"#),
             node(r#"{"kind":"text","id":"title","value":"Health","children":[]}"#),
             node(r#"{"kind":"field","id":"hp","binding":{"entity":"ent-1","map":"number","name":"hp","fallback":"n/a"},"value":"7","children":[]}"#),
             node(r#"{"kind":"image","id":"icon","src":"art/icon.png","children":[]}"#),
@@ -2181,7 +2176,6 @@ mod tests {
         assert!((hud.opt.x - 10.0).abs() < f32::EPSILON);
         assert_eq!(hud.opt.has_xy, 1);
         assert_eq!(cstr(arena, hud.opt.anchor), "top-left");
-        assert_eq!(cstr(arena, hud.opt.anchor_origin), "center");
         assert_eq!(cstr(arena, hud.opt.title), "Hud Title");
         assert_eq!(cstr(arena, hud.opt.pinnable_key), "P");
         assert_eq!(hud.opt.has_size, 1);

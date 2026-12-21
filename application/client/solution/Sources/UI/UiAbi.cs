@@ -169,7 +169,6 @@ public static class UiAbi
         public byte HasSize;
         public uint Anchor;
         public uint AnchorChild;
-        public uint AnchorOrigin;
         public uint Align;
         public float Width;
         public float Height;

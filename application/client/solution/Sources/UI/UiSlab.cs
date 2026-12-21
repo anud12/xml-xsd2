@@ -121,7 +121,6 @@ public static class UiSlab
             Add("resolvedTrackAxes", Str(arena, o.ResolvedTrackAxes));
         AddStr("anchor", o.Anchor);
         AddStr("anchorChild", o.AnchorChild);
-        AddStr("anchorOrigin", o.AnchorOrigin);
         AddStr("align", o.Align);
         if (o.Title != UiAbi.NoStr)
         {

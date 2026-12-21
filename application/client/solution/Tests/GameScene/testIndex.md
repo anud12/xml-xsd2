@@ -75,7 +75,6 @@ Layout modifiers that affect panel geometry without user interaction.
 | Folder | Scope |
 |--------|-------|
 | `Anchor` | Panel anchor point (top-left, center, etc.) positioning |
-| `AnchorOrigin` | Placement reference point option: `anchorOrigin: "center"` puts the window's center on the resolved x/y / anchor / anchorChild point (default `"top-left"` keeps corner semantics). All demo panels live inside one gray-checkered host window (x/y, anchor, and anchorChild branches host-relative); per-window screenshot proofs on unique 0.5-alpha checkerboards plus a whole-viewport capture |
 | `Offset` | Panel offset from anchor |
 | `Size` | Panel explicit size (width, height) |
 
