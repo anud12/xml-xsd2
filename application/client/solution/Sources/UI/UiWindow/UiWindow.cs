@@ -41,6 +41,9 @@ public partial class UiWindow : Control, IControlDuplicateState
     Vector2 _windowOffset = Vector2.Zero;
     bool _windowHasXY;
     Vector2 _windowAnchorFrac = new(0.5f, 0.5f);
+    // anchorOrigin: "center" places the window's CENTER at the resolved
+    // anchor/x-y point instead of its top-left corner (the default).
+    bool _anchorOriginCenter;
     Vector2 _windowExplicitSize = Vector2.Zero; // (0,0) = size to content
     bool _isWindow;
     // True when this node is a division (panel): a non-surface layout node that

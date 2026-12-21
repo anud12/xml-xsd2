@@ -21,7 +21,11 @@ public partial class RootNode
             return;
         }
         bool hasXY = win.HasWindowXY;
-        if ((hasXY || anchorChild) && !(parent.FlowContainer() is Control content
+        // A child that declares its own `anchor` positions against the
+        // parent's rect (PositionWithin's anchor branch), so it belongs
+        // directly under the parent instead of the flow container.
+        bool hasAnchor = DeclaresPanelAnchor(node);
+        if ((hasXY || anchorChild || hasAnchor) && !(parent.FlowContainer() is Control content
             && content.Name == "positioned" && (node.Id.StartsWith(parent.TrackItemPrefix) || node.Id.StartsWith(parent.TrackEmptyPrefix))))
         {
             var target = (parent.CameraActive && parent.CameraContent != null) ? parent.CameraContent! : (Node)parent;
@@ -54,5 +58,18 @@ public partial class RootNode
                 }
             }
         }
+    }
+
+    /// True when the node's options declare a panel `anchor` (string or
+    /// fraction-pair form).
+    static bool DeclaresPanelAnchor(UiNodeData node)
+    {
+        try
+        {
+            using var options = System.Text.Json.JsonDocument.Parse(node.OptionsJson);
+            return options.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && options.RootElement.TryGetProperty("anchor", out _);
+        }
+        catch (System.Text.Json.JsonException) { return false; }
     }
 }
