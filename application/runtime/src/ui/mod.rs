@@ -244,8 +244,8 @@ fn tick_inner() -> Result<()> {
         "__uiHost.resetEntityViews();\n\
          globalThis.__uiSectorGrids = {};\n\
          __uiHost.expandEntityLists(globalThis.__uiEntitiesFor, globalThis.__entityProxy);\n\
-         __uiHost.expandGroupViews(globalThis.__uiEntitiesFor);\n\
          __uiHost.expandEntityViews();\n\
+         __uiHost.expandAreaOutlineViews(globalThis.__uiEntitiesFor);\n\
          __uiHost.expandTrackViews(globalThis.__uiEntitiesFor, globalThis.__readEntity);\n\
          __uiHost.expandSectorGrids();\n\
          JSON.stringify(__uiHost.snapshot())",
@@ -258,7 +258,6 @@ fn tick_inner() -> Result<()> {
     resolve_panel_positions(&mut snapshot);
     resolve_group_view_positions(&mut snapshot);
     resolve_track_view_geometry_v2(&mut snapshot);
-    add_empty_group_cells(&mut snapshot);
     let snapshot = visible_nodes(&snapshot);
 
     // Keep the animation-definition store in sync for the fetch FFI (the
@@ -427,16 +426,6 @@ fn resolve_panel_positions(snapshot: &mut [UiNode]) {
     }
 }
 
-/// A per-area outline style parsed from a container-view's `area` option
-/// entry. Every field is required: the named area to draw plus its outline
-/// line color, body fill color, and outline thickness.
-struct AreaStyle {
-    name: String,
-    color: [f64; 4],
-    body_color: [f64; 4],
-    thickness: f64,
-}
-
 /// Read an `rgba` JSON array `[r, g, b, a]` into a `[f64; 4]`, defaulting any
 /// missing/non-numeric component to 1.0.
 fn rgba(v: Option<&serde_json::Value>) -> [f64; 4] {
@@ -460,9 +449,7 @@ fn rgba(v: Option<&serde_json::Value>) -> [f64; 4] {
 /// `(getX * cellW, getY * cellH)` with span `(getSpanX * cellW, getSpanY * cellH)`.
 fn resolve_group_view_positions(snapshot: &mut [UiNode]) {
     let entities = crate::state::entity_map().lock().unwrap();
-    let mut views: Vec<
-        (f64, f64, bool, Vec<String>, Vec<AreaStyle>),
-    > = Vec::new();
+    let mut views: Vec<(f64, f64, bool, Vec<String>)> = Vec::new();
     for node in snapshot.iter() {
         // A container view is a division (it must live under a window); the
         // window arm is kept for safety. Both carry options + children.
@@ -488,39 +475,7 @@ fn resolve_group_view_positions(snapshot: &mut [UiNode]) {
         let (Some(sx), Some(sy)) = (group.number("sizeX"), group.number("sizeY")) else { continue };
         if sx <= 0.0 || sy <= 0.0 { continue; }
         let center = group.string_map.get("alignment").is_some_and(|a| a == "center");
-        // `area` (optional) selects which of each entity's named areas the
-        // outline renders and the outline style for each. It is an array of
-        // entries, every field required:
-        //   { name, color: [r,g,b,a], bodyColor: [r,g,b,a], thickness: number }
-        // When omitted, the entity's first declared area (id ascending) is
-        // drawn with the renderer's default red/green/thickness.
-        let mut area_styles: Vec<AreaStyle> = Vec::new();
-        if let Some(arr) = opts_obj.get("area").and_then(|a| a.as_array()) {
-            for entry in arr {
-                let Some(obj) = entry.as_object() else {
-                    continue;
-                };
-                let Some(name) = obj.get("name").and_then(|v| v.as_str()) else {
-                    continue;
-                };
-                let color = rgba(obj.get("color"));
-                let body_color = rgba(obj.get("bodyColor"));
-                let thickness = obj.get("thickness").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                area_styles.push(AreaStyle {
-                    name: name.to_string(),
-                    color,
-                    body_color,
-                    thickness,
-                });
-            }
-        }
-        views.push((
-            view_w / sx,
-            view_h / sy,
-            center,
-            children.clone(),
-            area_styles,
-        ));
+        views.push((view_w / sx, view_h / sy, center, children.clone()));
     }
 
     // Second pass (mutable): index snapshot positions by id (owned keys),
@@ -530,7 +485,7 @@ fn resolve_group_view_positions(snapshot: &mut [UiNode]) {
         index.insert(node.id().to_string(), i);
     }
 
-    for (cell_w, cell_h, center, children, area_styles) in views {
+    for (cell_w, cell_h, center, children) in views {
         for child_id in children {
             let Some(pos) = index.get(child_id.as_str()).copied() else {
                 continue;
@@ -581,17 +536,7 @@ fn resolve_group_view_positions(snapshot: &mut [UiNode]) {
             // (getX * cell_w, getY * cell_h) relative to the view origin. The
             // view's `area` selects which named areas to draw and the outline
             // style for each (first declared area with defaults when omitted).
-            stamp_area_outline(
-                panel,
-                member,
-                world_x,
-                world_y,
-                cell_w,
-                cell_h,
-                ox,
-                oy,
-                &area_styles,
-            );
+            stamp_area_outline(panel, world_x, world_y, cell_w, cell_h, ox, oy);
         }
     }
 }
@@ -702,136 +647,71 @@ fn resolve_track_view_geometry_v2(snapshot: &mut Vec<UiNode>) {
     snapshot.extend(added);
 }
 
-/// Add transient, stable-id background nodes after JS expansion. They are not
-/// registered in the host, so its reset/marker restoration remains unchanged.
-fn add_empty_group_cells(snapshot: &mut Vec<UiNode>) {
-    let entities = crate::state::entity_map().lock().unwrap();
-    let mut added = Vec::new();
-    for node in snapshot.iter_mut() {
-        let (id, options, children) = match node {
-            UiNode::Window { id, options, children } | UiNode::Division { id, options, children } => (id, options, children),
-            _ => continue,
-        };
-        let Some(texture) = options.get("emptyCell").cloned() else { continue };
-        let Some(group) = options.get("group").and_then(|v| v.as_str()).and_then(|id| entities.get(id)) else { continue };
-        let (Some(sx), Some(sy), Some(w), Some(h)) = (group.number("sizeX"), group.number("sizeY"), options.get("viewWidth").and_then(|v| v.as_f64()), options.get("viewHeight").and_then(|v| v.as_f64())) else { continue };
-        // A grid has integral, positive dimensions; avoid unbounded allocations.
-        if !sx.is_finite() || !sy.is_finite() || sx < 1.0 || sy < 1.0 || sx.fract() != 0.0 || sy.fract() != 0.0 || sx * sy > 1_000_000.0 { continue; }
-        let (nx, ny) = (sx as usize, sy as usize);
-        let (cw, ch) = (w / sx, h / sy);
-        let center = group.string_map.get("alignment").is_some_and(|a| a == "center");
-        let mut occupied = vec![false; nx * ny];
-        if let Some(members) = options.get("emptyCellMembers").and_then(|v| v.as_array()) {
-            for member in members.iter().filter_map(|v| v.as_str()).filter_map(|id| entities.get(id)) {
-                let (x, y) = member.position();
-                let (sw, sh) = (member.number("spanX").unwrap_or(1.0).max(1.0), member.number("spanY").unwrap_or(1.0).max(1.0));
-                let (left, top) = if center { (x - sw / 2.0, y - sh / 2.0) } else { (x, y) };
-                if !left.is_finite() || !top.is_finite() || !sw.is_finite() || !sh.is_finite() { continue; }
-                let (x0, y0) = (left.floor().max(0.0).min(sx) as usize, top.floor().max(0.0).min(sy) as usize);
-                let (x1, y1) = ((left + sw).ceil().max(0.0).min(sx) as usize, (top + sh).ceil().max(0.0).min(sy) as usize);
-                for cy in y0..y1 { for cx in x0..x1 { occupied[cy * nx + cx] = true; } }
-            }
-        }
-        let mut tile_ids = Vec::new();
-        for cy in 0..ny { for cx in 0..nx {
-            if occupied[cy * nx + cx] { continue; }
-            let tile_id = format!("$$groupViewEmpty:{}:{}:{}:{}", id.len(), id, cx, cy);
-            let mut background = texture.clone();
-            if let Some(obj) = background.as_object_mut() {
-                obj.insert("fill".into(), serde_json::json!({"width":"stretch","height":"stretch","keepAspectRatio":false}));
-            }
-            added.push(UiNode::Window { id: tile_id.clone(), options: serde_json::json!({"containerView": true, "panel": {"x": cx as f64 * cw, "y": cy as f64 * ch, "width": cw, "height": ch, "background": background}}), children: vec![] });
-            tile_ids.push(tile_id);
-        }}
-        tile_ids.append(children);
-        *children = tile_ids;
-    }
-    snapshot.extend(added);
-}
-
-/// Stamp the entity's declared areas (translated to view-local logical units)
-/// into the item's `options.panel.areaOutline`. `area_styles` selects which named
-/// areas to draw and the outline style for each (every field required on each
-/// entry). When `area_styles` is empty (the view omitted `area`), the
-/// entity's first declared area (id ascending) is drawn with the renderer's
-/// default red/green/thickness. The result is a list of polygons, each with
-/// its own `points`, `color`, `bodyColor` and `thickness`:
+/// Stamp the item's declared area outlines into its `options.panel.areaOutline`
+/// in the shape the C# renderer consumes. The render lambda supplies the item's
+/// `areaOutline` as a LIST of entries
+///   { polygon, color: [r,g,b,a], bodyColor: [r,g,b,a], thickness }
+/// where `polygon` is the entity's point list (the `entity.polygon(name)` handle
+/// resolves to it at snapshot time) or `null` when the entity declares no such
+/// area. Each polygon's points are translated from the entity's local space into
+/// view-local space (the same space as the stamped x/y/width/height):
 ///   { polygons: [ { points, color, bodyColor, thickness }, ... ] }
-/// An entity with no matching area gets a 1x1 pixel/rectangle fallback polygon
-/// at its view-local position. `cell_w`/`cell_h` are the per-unit view scale;
-/// `ox`/`oy` are the alignment offsets already applied to x/y so each polygon
-/// tracks the marker.
+/// A `null` polygon draws a 1x1 fallback rectangle at the view-local origin.
+/// `cell_w`/`cell_h` are the per-unit view scale; `ox`/`oy` are the alignment
+/// offsets already applied to x/y so each polygon tracks the marker.
 fn stamp_area_outline(
     panel: &mut serde_json::Map<String, serde_json::Value>,
-    entity: &crate::state::Entity,
     ent_x: f64,
     ent_y: f64,
     cell_w: f64,
     cell_h: f64,
     ox: f64,
     oy: f64,
-    area_styles: &[AreaStyle],
 ) {
     // The entity's view-local top-left (matches the x/y stamp above).
     let vx = ent_x * cell_w - ox;
     let vy = ent_y * cell_h - oy;
 
-    // The per-area styles to render (owned names so the borrow of
-    // `area_styles` ends before the mutable `panel` writes below). When the
-    // view omitted `area`, draw the entity's first declared area (id
-    // ascending) with default styling.
-    let styled: Vec<(String, [f64; 4], [f64; 4], f64)> = if area_styles.is_empty() {
-        let first = entity.polygons.keys().next().cloned();
-        match first {
-            Some(name) => vec![(name, [1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0], 2.0)],
-            None => Vec::new(),
-        }
-    } else {
-        area_styles
-            .iter()
-            .map(|s| (s.name.clone(), s.color, s.body_color, s.thickness))
-            .collect()
-    };
-
-    let fallback_points = || {
-        // No area: a 1x1 pixel/rectangle fallback at the view-local origin.
-        vec![
-            serde_json::json!([vx, vy]),
-            serde_json::json!([vx + 1.0, vy]),
-            serde_json::json!([vx + 1.0, vy + 1.0]),
-            serde_json::json!([vx, vy + 1.0]),
-        ]
-    };
+    // The render lambda's `areaOutline` list (each entry's `polygon` is either
+    // the entity's resolved point list or null). Read it out before rewriting
+    // the key below.
+    let entries = panel
+        .get("areaOutline")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     let mut polys: Vec<serde_json::Value> = Vec::new();
-    for (name, color, body_color, thickness) in &styled {
-        let points = match entity.polygons.get(name) {
-            Some(poly) => poly
-                .into_iter()
-                .map(|(px, py)| {
-                    serde_json::json!([
+    for entry in entries.iter() {
+        let color = rgba(entry.get("color"));
+        let body_color = rgba(entry.get("bodyColor"));
+        let thickness = entry.get("thickness").and_then(|v| v.as_f64()).unwrap_or(2.0);
+        let points = match entry.get("polygon").and_then(|p| p.as_array()) {
+            Some(pts) => pts
+                .iter()
+                .filter_map(|p| {
+                    let a = p.as_array()?;
+                    let px = a.first()?.as_f64()?;
+                    let py = a.get(1)?.as_f64()?;
+                    Some(serde_json::json!([
                         (px * cell_w + vx) as f64,
                         (py * cell_h + vy) as f64,
-                    ])
+                    ]))
                 })
                 .collect(),
-            None => fallback_points(),
+            // No polygon for this entry: a 1x1 fallback at the view-local origin.
+            None => vec![
+                serde_json::json!([vx, vy]),
+                serde_json::json!([vx + 1.0, vy]),
+                serde_json::json!([vx + 1.0, vy + 1.0]),
+                serde_json::json!([vx, vy + 1.0]),
+            ],
         };
         polys.push(serde_json::json!({
             "points": points,
             "color": [color[0], color[1], color[2], color[3]],
             "bodyColor": [body_color[0], body_color[1], body_color[2], body_color[3]],
             "thickness": thickness,
-        }));
-    }
-
-    if polys.is_empty() {
-        // The entity declares no areas at all: a single 1x1 fallback polygon.
-        polys.push(serde_json::json!({
-            "points": fallback_points(),
-            "color": [1.0, 0.0, 0.0, 1.0],
-            "bodyColor": [0.0, 1.0, 0.0, 1.0],
-            "thickness": 2.0,
         }));
     }
 
@@ -1174,110 +1054,6 @@ mod tests {
         let after = build(view);
         assert_eq!(track_panel(&after, "override-item")["width"], 45.0);
         assert_eq!(track_panel(&after, "$$trackViewHeader:override-view:top:0"), serde_json::json!({"background":"bg.png","x":0.0,"y":0.0,"width":45.0,"height":8.0}));
-    }
-
-    #[test]
-    fn empty_group_cells_follow_spans_and_order() {
-        let _guard = lock();
-        {
-            let mut entities = crate::state::entity_map().lock().unwrap();
-            let group = crate::state::ensure_entity(&mut entities, "empty-test-group");
-            group.number_map.extend([("sizeX".into(), 3.0), ("sizeY".into(), 2.0)]);
-            let member = crate::state::ensure_entity(&mut entities, "empty-test-member");
-            member.number_map.extend([("x".into(), 0.0), ("y".into(), 0.0), ("spanX".into(), 2.0)]);
-        }
-        let view = node_json(r#"{"kind":"window","id":"empty-test-view","options":{"group":"empty-test-group","viewWidth":300,"viewHeight":100,"emptyCell":{"animation":{"name":"tile"},"fill":{}},"emptyCellMembers":["empty-test-member"]},"children":["member"]}"#);
-        let mut snapshot = vec![view.clone()];
-        add_empty_group_cells(&mut snapshot);
-        assert_eq!(snapshot.len(), 5);
-        let UiNode::Window { children, .. } = &snapshot[0] else { panic!() };
-        assert_eq!(children.last().unwrap(), "member");
-        let UiNode::Window { options, .. } = &snapshot[1] else { panic!() };
-        assert_eq!(options["panel"]["x"], 200.0);
-        assert_eq!(options["panel"]["y"], 0.0);
-        assert_eq!(options["panel"]["width"], 100.0);
-        assert_eq!(options["panel"]["height"], 50.0);
-        let mut absent = vec![view];
-        if let UiNode::Window { options, .. } = &mut absent[0] { options.as_object_mut().unwrap().remove("emptyCell"); }
-        let original = absent.clone();
-        add_empty_group_cells(&mut absent);
-        assert_eq!(absent, original);
-    }
-
-    #[test]
-    fn empty_group_cells_exact_geometry_and_abi_passthrough() {
-        let _guard = lock();
-        crate::state::clear_state();
-        {
-            let mut entities = crate::state::entity_map().lock().unwrap();
-            let group = crate::state::ensure_entity(&mut entities, "tile-grid");
-            group.number_map.extend([("sizeX".into(), 4.0), ("sizeY".into(), 2.0)]);
-            let member = crate::state::ensure_entity(&mut entities, "tile-member");
-            member.number_map.extend([("x".into(), 1.0), ("y".into(), 0.0), ("spanX".into(), 2.0), ("spanY".into(), 2.0)]);
-        }
-        let view = node_json(r#"{"kind":"window","id":"grid","options":{"group":"tile-grid","viewWidth":400,"viewHeight":100,"emptyCell":{"animation":{"name":"tile"}},"emptyCellMembers":["tile-member"]},"children":["member"]}"#);
-        let mut snapshot = vec![view.clone()];
-        add_empty_group_cells(&mut snapshot);
-        let expected = [(0, 0), (3, 0), (0, 1), (3, 1)];
-        assert_eq!(snapshot.len(), 5);
-        let UiNode::Window { children, .. } = &snapshot[0] else { panic!() };
-        let ids: Vec<String> = expected.iter().map(|(x, y)| format!("$$groupViewEmpty:4:grid:{x}:{y}")).collect();
-        assert_eq!(&children[..4], ids.as_slice());
-        assert_eq!(children[4], "member");
-        for (node, ((x, y), id)) in snapshot[1..].iter().zip(expected.iter().zip(&ids)) {
-            let UiNode::Window { id: actual, options, .. } = node else { panic!() };
-            assert_eq!(actual, id);
-            assert_eq!(options["panel"]["x"], (*x as f64) * 100.0);
-            assert_eq!(options["panel"]["y"], (*y as f64) * 50.0);
-            assert_eq!(options["panel"]["width"], 100.0);
-            assert_eq!(options["panel"]["height"], 50.0);
-            assert_eq!(options["containerView"], true);
-        }
-        let slab = abi::build_snapshot(&snapshot, &HashMap::new());
-        unsafe {
-            let s = &*slab;
-            let nodes = std::slice::from_raw_parts(s.nodes, s.node_count as usize);
-            assert_eq!(nodes[1].opt.container_view, 1);
-            assert_eq!(nodes[1].opt.background.kind, abi::UI_BG_ANIMATION);
-            assert_eq!(nodes[1].opt.background.paint.flags, 0);
-            abi::free_snapshot(slab);
-        }
-        let mut absent = vec![view];
-        if let UiNode::Window { options, .. } = &mut absent[0] { options.as_object_mut().unwrap().remove("emptyCell"); }
-        let original = absent.clone();
-        add_empty_group_cells(&mut absent);
-        assert_eq!(absent, original);
-    }
-
-    #[test]
-    fn empty_group_cells_clip_centered_members_and_guard_dimensions() {
-        let _guard = lock();
-        crate::state::clear_state();
-        {
-            let mut entities = crate::state::entity_map().lock().unwrap();
-            let group = crate::state::ensure_entity(&mut entities, "clip-grid");
-            group.number_map.extend([("sizeX".into(), 4.0), ("sizeY".into(), 2.0)]);
-            group.string_map.insert("alignment".into(), "center".into());
-            let member = crate::state::ensure_entity(&mut entities, "clip-member");
-            member.number_map.extend([("x".into(), 0.0), ("y".into(), 1.0), ("spanX".into(), 2.0), ("spanY".into(), 2.0)]);
-        }
-        let view = node_json(r#"{"kind":"window","id":"clip","options":{"group":"clip-grid","viewWidth":400,"viewHeight":100,"emptyCell":{"animation":{"name":"tile"}},"emptyCellMembers":["clip-member"]},"children":[]}"#);
-        let mut snapshot = vec![view.clone()];
-        add_empty_group_cells(&mut snapshot);
-        let UiNode::Window { children, .. } = &snapshot[0] else { panic!() };
-        let expected: Vec<String> = (0..2).flat_map(|y| (1..4).map(move |x| format!("$$groupViewEmpty:4:clip:{x}:{y}"))).collect();
-        assert_eq!(children, &expected);
-        for (x, y) in [(1001.0, 1001.0), (4.5, 2.0), (0.0, 2.0)] {
-            {
-                let mut entities = crate::state::entity_map().lock().unwrap();
-                let group = entities.get_mut("clip-grid").unwrap();
-                group.number_map.insert("sizeX".into(), x);
-                group.number_map.insert("sizeY".into(), y);
-            }
-            let mut guarded = vec![view.clone()];
-            add_empty_group_cells(&mut guarded);
-            assert_eq!(guarded, vec![view.clone()], "dimensions {x}x{y}");
-        }
     }
 
     /// Install `source` as the module entry in the persistent sim context
@@ -2120,14 +1896,16 @@ export default (hostApi) => {
     numberMap: { sizeX: hostApi.runtime.number.of(100), sizeY: hostApi.runtime.number.of(100) },
     stringMap: { outOfBoundsX: 'clamp', outOfBoundsY: 'clamp' },
   });
+  // Each item declares its own areaOutline: `polygon` is an entity.polygon
+  // handle that the snapshot resolves to room's floor points (or null for
+  // crate, which declares no area, so the engine draws a 1x1 fallback).
   hostApi.ui.window('world-win', {}, [
-    hostApi.ui.groupView('world', {
+    hostApi.ui.areaOutlineView('world', {
       group: 'grid-1', list: "members",
       panel: { width: 700, height: 500 },
-      area: [
-        { name: 'floor', color: [1, 0, 0, 1], bodyColor: [0, 1, 0, 1], thickness: 3 }
-      ]
-    }, (entity) => hostApi.ui.window(entity.id, {}, []))
+    }, (entity) => [hostApi.ui.window(String(entity.id), { panel: {
+      areaOutline: [{ polygon: entity.polygon('floor'), color: [1, 0, 0, 1], bodyColor: [0, 1, 0, 1], thickness: 3 }]
+    } }, [])])
   ]);
 };
 "#;
@@ -2157,11 +1935,11 @@ export default (hostApi) => {
         });
         let outline = room["options"]["panel"]["areaOutline"].clone();
         assert!(outline.is_object(), "room should have areaOutline: {outline}");
-        // The view's `area` selects room's "floor" area, so exactly one
-        // polygon is stamped, carrying the view's per-area styling.
+        // The item's areaOutline names room's "floor" area, so exactly one
+        // polygon is stamped, carrying the item's per-polygon styling.
         let polys = outline["polygons"].as_array().unwrap();
         assert_eq!(polys.len(), 1, "room should stamp one polygon: {outline}");
-        // Per-polygon styling from the view's `area` entry.
+        // Per-polygon styling from the item's areaOutline entry.
         let color = polys[0]["color"].as_array().unwrap();
         assert_eq!(
             (color[0].as_f64().unwrap(), color[1].as_f64().unwrap(), color[2].as_f64().unwrap(), color[3].as_f64().unwrap()),
@@ -2207,7 +1985,7 @@ export default (hostApi) => {
         // crate declares no areas: a single 1x1 fallback polygon.
         let c_polys = c_outline["polygons"].as_array().unwrap();
         assert_eq!(c_polys.len(), 1, "crate should stamp one fallback polygon: {c_outline}");
-        // The view requested the "floor" style; crate declares no "floor"
+        // The item requested the "floor" style; crate declares no "floor"
         // area, so its 1x1 fallback carries that same requested style.
         let c_color = c_polys[0]["color"].as_array().unwrap();
         assert_eq!(

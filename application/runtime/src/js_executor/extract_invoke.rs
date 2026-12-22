@@ -97,7 +97,7 @@ if (globalThis.__entityBlueprintFactory) {
 // Extraction only needs the module to run to completion so its runtime
 // declarations (containers/entities/actions) are baked; UI nodes are captured
 // by the persistent sim install path, not here. Provide no-op ui factories so
-// the module does not abort on hostApi.ui.panel/field/groupView.
+// the module does not abort on hostApi.ui.panel/field/window.
 (function(){
   var u=hostApi.ui;
   var noop=function(){return null;};
@@ -109,7 +109,6 @@ if (globalThis.__entityBlueprintFactory) {
   if(!u.image)u.image=noop;
   if(!u.progress)u.progress=noop;
   if(!u.canvas)u.canvas=noop;
-  if(!u.groupView)u.groupView=noop;
   if(!u.sectorGrid)u.sectorGrid=noop;
   if(!u.trackView)u.trackView=noop;
   if(!u.entityList)u.entityList=noop;

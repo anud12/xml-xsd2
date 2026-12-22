@@ -225,6 +225,15 @@ export type UiHoverOptions = {
  */
 export type UiWindowOptions = UiPanelOptions & {
   /**
+   * The container group this window belongs to — a plain group-id string or an
+   * entity handle. Declaring it flags the window as a container view (MouseFilter
+   * Pass at construction) and enables click->cursor cell resolution against the
+   * group's sizeX/sizeY — the mechanism a covering grid uses so presses fall
+   * through to the layers beneath. Position is NOT stamped from the group (only
+   * the view factories do that), so an explicitly-placed window is unaffected.
+   */
+  group?: string | EntityReadOnlyExpression;
+  /**
    * Window title: drawn as a title strip across the top of the window with
    * the text centered, and makes the window draggable by the strip
    * (native-window style). Window concept — divisions never get a title strip.
@@ -315,28 +324,26 @@ export type UiPanelOptions = {
      */
     overflow?: UiOverflow;
     /**
-     * The entity's declared area polygons, drawn over the item sprite as a
-     * solid outline (line color + thickness) and a translucent rgba body each.
-     * Engine-owned for container-view items: the engine stamps `polygons`
-     * (view-local logical units) from the entity's declared areas every tick
-     * (the areas selected by the view's `area` option, or the entity's first
-     * declared area with default styling when omitted). An entity with no
-     * matching area gets a 1x1 pixel/rectangle fallback polygon. Modules may
-     * also set this explicitly on any panel to draw arbitrary polygons.
+     * The polygons to draw over the item, each as a solid outline (line color
+     * + thickness) and a translucent rgba body. Modules declare this list on a
+     * container-view item (one entry per polygon, each selecting a named area
+     * via `entity.polygon(name)`); the engine translates the points into
+     * view-local logical units every tick and rewrites this key into
+     * `{ polygons: [{ points, ... }] }` for the renderer. An entry whose
+     * polygon resolves to null (the entity declares no such area) gets a 1x1
+     * rectangle fallback.
      */
     areaOutline?: {
-      /** The polygons to draw; each carries its own vertices and outline style. */
-      polygons: {
-        /** Polygon vertices in view-local logical units, implicitly closed. */
-        points: [number, number][];
-        /** Outline line color as [r, g, b, a] in 0..1 (default red). */
-        color?: [number, number, number, number];
-        /** Body fill color as [r, g, b, a] in 0..1 (default green). */
-        bodyColor?: [number, number, number, number];
-        /** Outline line thickness in logical units (default 2). */
-        thickness?: number;
-      }[];
-    };
+      /** The area's vertices in the entity's local space — a polygon handle from
+       * `entity.polygon(name)` — implicitly closed; `null` draws a 1x1 fallback. */
+      polygon: Array<[number, number]> | null;
+      /** Outline line color as [r, g, b, a] in 0..1 (default red). */
+      color?: [number, number, number, number];
+      /** Body fill color as [r, g, b, a] in 0..1 (default green). */
+      bodyColor?: [number, number, number, number];
+      /** Outline line thickness in logical units (default 2). */
+      thickness?: number;
+    }[];
     /** Marks this panel as a drag source. See {@link DraggableOptions}. */
     draggable?: DraggableOptions;
     /** Marks this panel as a drop target. See {@link DroppableOptions}. */
@@ -430,33 +437,16 @@ export type UiProgressOptions = UiPanelOptions & {
 };
 
 /**
- * Arguments for ui.groupView: a sized view of one named group list. Each
- * member is placed using its own position/span keys and the view
- * is re-laid-out every tick so panels track movement. The view's total
- * width/height live in `panel` (host-validated as positive).
+ * Arguments for ui.areaOutlineView: a sized view of one named group list. Each
+ * member is placed using its own position/span keys and the view is re-laid-out
+ * every tick so panels track movement. The view's total width/height live in
+ * `panel` (host-validated as positive). Each item's `panel.areaOutline` declares
+ * the polygons to draw; the engine translates them into view-local space.
  */
-export type UiGroupViewOptions = UiPanelOptions & {
+export type UiAreaOutlineViewOptions = UiPanelOptions & {
   panel: UiPanelOptions["panel"] & { width: number; height: number };
-  group: EntityReadOnlyExpression;
+  group: string | EntityReadOnlyExpression;
   list: string;
-  /** Texture rendered as the background of every empty cell (a cell with no member). Omitted → empty cells remain transparent as before. */
-  emptyCell?: UiTexture;
-  /**
-   * The declared areas to draw as outlines, one entry per area. Each entry
-   * selects a named area and the outline style for it. When omitted, the
-   * entity's first declared area (id ascending) is drawn with default styling
-   * (red outline / green body / thickness 2).
-   */
-  area?: {
-    /** The entity's declared area name (a key in the entity's polygons). */
-    name: string;
-    /** Outline line color as [r, g, b, a] in 0..1. */
-    color: [number, number, number, number];
-    /** Body fill color as [r, g, b, a] in 0..1. */
-    bodyColor: [number, number, number, number];
-    /** Outline line thickness in logical units. */
-    thickness: number;
-  }[];
 };
 
 export type UiTrackDefValue = number | { length?: number; name?: string };
@@ -573,7 +563,7 @@ export type UiScreenOptions = {
  * defines the children channel they all share: the `children` parameter is
  * either an explicit {@link UiChildren} list (panel/window) or a render
  * lambda that materializes children per item (entityList: a list per entity;
- * groupView/sectorGrid: one per item). Every child-hosting factory in
+ * areaOutlineView/sectorGrid: one per item). Every child-hosting factory in
  * {@link UiApi} extends it; all return the registered node's
  * {@link UiNodeExpression} handle (the child-list components return the
  * richer {@link UiParentExpression}).
@@ -605,9 +595,16 @@ export interface UiScreenComponent {
 export interface UiEntityListComponent
   extends UiParentComponent<UiEntityListOptions, (item: { id: string; index: number; entity: EntityReadOnlyExpression }) => UiChildren> {}
 
-/** A sized view of a container (a window): one panel per entity placed on its cell, re-resolved each tick. */
-export interface UiGroupViewComponent
-  extends UiParentComponent<UiGroupViewOptions, (item: { id: string; index: number }) => UiChildRef> {}
+/**
+ * A sized view of a container (a window): one item per entity placed on its
+ * cell and re-resolved each tick. Unlike entityView this IS a node — the
+ * returned handle is the view window itself. The render receives the entity
+ * proxy and MUST return a list of node ids (the item windows) per entity;
+ * every item is stamped with `options.entity`.
+ */
+export interface UiAreaOutlineViewComponent {
+  (name: string, args: UiAreaOutlineViewOptions, render: (entity: EntityReadOnlyExpression, index: number) => UiChildRef[]): UiParentExpression;
+}
 /**
  * Arguments for ui.entityView: a filter-sourced view. The view is NOT a node —
  * its handle embeds into a host node's children (window/panel), and every
@@ -650,7 +647,7 @@ export interface UiSectorGridComponent
  * Every factory returns the registered node's {@link UiNodeExpression} handle,
  * so a node can be built in any order and handed to a parent's `children`
  * (which also accept raw {@link UiNodeId} strings). The child-hosting
- * factories (panel, window, setScreen, entityList, groupView, sectorGrid)
+ * factories (panel, window, setScreen, entityList, areaOutlineView, sectorGrid)
  * all return a {@link UiParentExpression}, whose `addChild` appends a child
  * to the node's children list after the node was created.
  */
@@ -720,7 +717,7 @@ export type UiApi = {
 
   entityList: UiEntityListComponent;
 
-  groupView: UiGroupViewComponent;
+  areaOutlineView: UiAreaOutlineViewComponent;
   entityView: UiEntityViewComponent;
   trackView: UiTrackViewComponent;
 

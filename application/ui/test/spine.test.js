@@ -481,113 +481,105 @@ test('ui.entityList with unknown container renders zero items', () => {
   assert.deepStrictEqual(list.children, []);
 });
 
-test('ui.groupView registers a window node with view options and a view marker', () => {
+test('ui.areaOutlineView registers a window node with view options and a view marker', () => {
   host.clear();
-  const id = host.groupView('world', { group: 'grid-1', list: "members", panel: { width: 700, height: 500, x: 10, y: 80 } },
-    (entity) => host.window(entity.id, { background: 'tex' }, []));
+  const id = host.areaOutlineView('world', { group: 'grid-1', list: 'members', panel: { width: 700, height: 500, x: 10, y: 80 } },
+    (entity) => [host.window(String(entity.id), {}, [])]);
   assert.strictEqual(String(id), 'world');
   const view = host.snapshot().find((n) => n.id === 'world');
   assert.strictEqual(view.kind, 'window');
   assert.strictEqual(view.options.group, 'grid-1');
+  assert.strictEqual(view.options.list, 'members');
   assert.strictEqual(view.options.viewWidth, 700);
   assert.strictEqual(view.options.viewHeight, 500);
   assert.strictEqual(view.options.panel.x, 10);
   assert.strictEqual(view.options.panel.y, 80);
-  assert.deepStrictEqual(view.children, ['$$groupView:world']);
+  assert.deepStrictEqual(view.children, ['$$areaOutlineView:world']);
 });
 
-test('ui.groupView rejects bad name, args, or render', () => {
+test('ui.areaOutlineView rejects bad name, args, or render', () => {
   host.clear();
-  assert.throws(() => host.groupView('', { group: 'c', list: "members", width: 10, height: 10 }, () => 'x'), /mandatory name/);
-  assert.throws(() => host.groupView('v', null, () => 'x'), /args must be an object/);
-  assert.throws(() => host.groupView('v', { group: '', list: "members", width: 10, height: 10 }, () => 'x'), /args.group/);
-  assert.throws(() => host.groupView('v', { group: 'c', list: "members", panel: { width: 0, height: 10 } }, () => 'x'), /panel.width/);
-  assert.throws(() => host.groupView('v', { group: 'c', list: "members", panel: { width: 10, height: 0 } }, () => 'x'), /panel.height/);
-  assert.throws(() => host.groupView('v', { group: 'c', list: "members", panel: { width: 10, height: 10 } }, null), /render must be a function/);
+  assert.throws(() => host.areaOutlineView('', { group: 'c', list: 'members', panel: { width: 10, height: 10 } }, () => []), /mandatory name/);
+  assert.throws(() => host.areaOutlineView('v', null, () => []), /args must be an object/);
+  assert.throws(() => host.areaOutlineView('v', { group: '', list: 'members', panel: { width: 10, height: 10 } }, () => []), /args.group/);
+  assert.throws(() => host.areaOutlineView('v', { group: 'c', list: 'members', panel: { width: 0, height: 10 } }, () => []), /panel.width/);
+  assert.throws(() => host.areaOutlineView('v', { group: 'c', list: 'members', panel: { width: 10, height: 0 } }, () => []), /panel.height/);
+  assert.throws(() => host.areaOutlineView('v', { group: 'c', panel: { width: 10, height: 10 } }, () => []), /named list/);
+  assert.throws(() => host.areaOutlineView('v', { group: 'c', list: 'members', panel: { width: 10, height: 10 } }, null), /render must be a function/);
 });
 
-test('ui.groupView expands one item per entity and stamps options.entity', () => {
+test('ui.areaOutlineView expands one item per entity and stamps options.entity', () => {
   host.clear();
-  const render = (entity) => host.window(entity.id, { background: 'tex' }, []);
-  host.groupView('world', { group: 'grid-1', list: "members", panel: { width: 700, height: 500 } }, render);
-  host.expandGroupViews((cid, list) => {
-    assert.strictEqual(cid, 'grid-1');
-    assert.strictEqual(list, 'members');
-    return ['a', 'b'];
-  });
-  const snap = host.snapshot();
-  const view = snap.find((n) => n.id === 'world');
-  assert.deepStrictEqual(view.children, ['a', 'b']);
-  const itemA = snap.find((n) => n.id === 'a');
-  assert.strictEqual(itemA.options.entity, 'a');
-  const itemB = snap.find((n) => n.id === 'b');
-  assert.strictEqual(itemB.options.entity, 'b');
+  globalThis.__entityProxy = (id) => ({ id: id });
+  try {
+    host.areaOutlineView('world', { group: 'grid-1', list: 'members', panel: { width: 700, height: 500 } },
+      (entity) => [host.window(String(entity.id), {}, [])]);
+    host.expandAreaOutlineViews((cid, list) => {
+      assert.strictEqual(cid, 'grid-1');
+      assert.strictEqual(list, 'members');
+      return ['a', 'b'];
+    });
+    const snap = host.snapshot();
+    assert.deepStrictEqual(snap.find((n) => n.id === 'world').children, ['a', 'b']);
+    assert.strictEqual(snap.find((n) => n.id === 'a').options.entity, 'a');
+    assert.strictEqual(snap.find((n) => n.id === 'b').options.entity, 'b');
+  } finally {
+    delete globalThis.__entityProxy;
+  }
 });
 
-test('ui.groupView validates and preserves emptyCell through expansion and reset', () => {
+test('ui.areaOutlineView render must return a list', () => {
   host.clear();
-  const base = { group: 'grid-1', list: 'members', panel: { width: 100, height: 100 } };
-  assert.throws(() => host.groupView('bad', { ...base, emptyCell: {} }, () => null), /emptyCell/);
-  assert.throws(() => host.groupView('bad-ref', { ...base, emptyCell: { animation: { frames: [] } } }, () => null), /emptyCell/);
-  assert.throws(() => host.groupView('bad-name', { ...base, emptyCell: { animation: { name: '' } } }, () => null), /emptyCell/);
-  const texture = { animation: { name: 'tile' }, fill: { width: 'stretch', height: 'stretch' } };
-  host.groupView('world', { ...base, emptyCell: texture }, () => null);
-  host.expandGroupViews(() => ['one']);
-  let view = host.snapshot().find(n => n.id === 'world');
-  assert.deepStrictEqual(view.options.emptyCell, texture);
-  assert.deepStrictEqual(view.options.emptyCellMembers, ['one']);
-  host.resetEntityViews();
-  view = host.snapshot().find(n => n.id === 'world');
-  assert.deepStrictEqual(view.children, ['$$groupView:world']);
-  host.expandGroupViews(() => ['two']);
-  view = host.snapshot().find(n => n.id === 'world');
-  assert.deepStrictEqual(view.options.emptyCellMembers, ['two']);
+  globalThis.__entityProxy = (id) => ({ id: id });
+  try {
+    host.areaOutlineView('bad', { group: 'g', list: 'members', panel: { width: 10, height: 10 } },
+      (entity) => host.window(String(entity.id), {}, []));
+    assert.throws(() => host.expandAreaOutlineViews(() => ['x']), /render must return a list/);
+  } finally {
+    delete globalThis.__entityProxy;
+  }
 });
 
-test('ui.groupView snapshots occupancy only with emptyCell and reset removes only host members', () => {
+test('ui.areaOutlineView passes the render areaOutline through to the item', () => {
   host.clear();
-  const base = { group: 'grid', list: 'members', panel: { width: 100, height: 100 } };
-  host.groupView('plain', base, () => null);
-  host.groupView('tiled', { ...base, emptyCell: { animation: { name: 'tile' } } },
-    e => e.id === 'hidden' ? null : host.window('item-' + e.id, {}, []));
-  const members = ['visible', 'hidden'];
-  host.expandGroupViews(() => members);
-  members.push('later');
-  let snap = host.snapshot();
-  assert.strictEqual(Object.hasOwn(snap.find(n => n.id === 'plain').options, 'emptyCellMembers'), false);
-  assert.deepStrictEqual(snap.find(n => n.id === 'tiled').options.emptyCellMembers, ['visible', 'hidden']);
-  assert.deepStrictEqual(snap.find(n => n.id === 'tiled').children, ['item-visible']);
-  assert.ok(!snap.some(n => n.id.startsWith('$$groupViewEmpty:')));
-  host.resetEntityViews();
-  snap = host.snapshot();
-  assert.deepStrictEqual(snap.find(n => n.id === 'tiled').children, ['$$groupView:tiled']);
-  assert.ok(!snap.some(n => n.id === 'item-visible' || n.id.startsWith('$$groupViewEmpty:')));
-  host.expandGroupViews(() => ['next']);
-  assert.deepStrictEqual(host.snapshot().find(n => n.id === 'tiled').children, ['item-next']);
+  const points = [[0, 0], [10, 0], [10, 10]];
+  globalThis.__entityProxy = (id) => ({ id: id, polygon: () => ({ value: points, toJSON: () => points }) });
+  try {
+    host.areaOutlineView('world', { group: 'g', list: 'members', panel: { width: 100, height: 100 } },
+      (entity) => [host.window(String(entity.id), { panel: {
+        areaOutline: [{ polygon: entity.polygon('floor'), color: [1, 0, 0, 1], thickness: 3 }]
+      } }, [])]);
+    host.expandAreaOutlineViews(() => ['room']);
+    const item = host.snapshot().find((n) => n.id === 'room');
+    assert.strictEqual(item.options.entity, 'room');
+    assert.deepStrictEqual(item.options.panel.areaOutline, [{ polygon: points, color: [1, 0, 0, 1], thickness: 3 }]);
+  } finally {
+    delete globalThis.__entityProxy;
+  }
 });
 
-test('ui.groupView with unknown container renders zero items', () => {
+test('ui.areaOutlineView with unknown container renders zero items', () => {
   host.clear();
-  host.groupView('world', { group: 'grid-1', list: "members", panel: { width: 700, height: 500 } },
-    (entity) => host.window(entity.id, {}, []));
-  host.expandGroupViews(() => []);
-  const view = host.snapshot().find((n) => n.id === 'world');
-  assert.deepStrictEqual(view.children, []);
+  host.areaOutlineView('world', { group: 'grid-1', list: 'members', panel: { width: 700, height: 500 } },
+    (entity) => [host.window(String(entity.id), {}, [])]);
+  host.expandAreaOutlineViews(() => []);
+  assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'world').children, []);
 });
 
-test('ui.groupView reset restores the view marker', () => {
+test('ui.areaOutlineView reset restores the view marker', () => {
   host.clear();
-  host.groupView('world', { group: 'grid-1', list: "members", panel: { width: 700, height: 500 } },
-    (entity) => host.window(entity.id, {}, []));
-  host.expandGroupViews(() => ['a']);
-  let view = host.snapshot().find((n) => n.id === 'world');
-  assert.deepStrictEqual(view.children, ['a']);
-  host.resetEntityViews();
-  view = host.snapshot().find((n) => n.id === 'world');
-  assert.deepStrictEqual(view.children, ['$$groupView:world']);
-});
-
-test('ui.entityView returns a marker handle and is not a node', () => {
+  globalThis.__entityProxy = (id) => ({ id: id });
+  try {
+    host.areaOutlineView('world', { group: 'grid-1', list: 'members', panel: { width: 700, height: 500 } },
+      (entity) => [host.window(String(entity.id), {}, [])]);
+    host.expandAreaOutlineViews(() => ['a']);
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'world').children, ['a']);
+    host.resetEntityViews();
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'world').children, ['$$areaOutlineView:world']);
+  } finally {
+    delete globalThis.__entityProxy;
+  }
+});test('ui.entityView returns a marker handle and is not a node', () => {
   host.clear();
   const handle = host.entityView('roster', { filter: () => true }, (entity) => [host.window(entity.id, {}, [])]);
   assert.strictEqual(String(handle), '$$entityView:roster');

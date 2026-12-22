@@ -6,7 +6,7 @@ export default (hostApi) => {
   const stretchFill = { width: "stretch", height: "stretch", keepAspectRatio: false };
 
   // 10x10 cell field shared by BOTH units: sizeX/sizeY = 10 gives the
-  // groupView renderer and the click->cursor resolver the SAME 10 cells
+  // areaOutlineView renderer and the click->cursor resolver the SAME 10 cells
   // (renderer: cell = view/size; resolver: clamp(0, sizeX-1)), so a click on
   // a pixel maps to exactly the cell rendered there. All gameplay coordinates
   // stay within 0..9.
@@ -37,7 +37,7 @@ export default (hostApi) => {
   });
 
   // One shared blueprint: state.x/y publish the per-step position to BOTH the
-  // real x/y keys (the groupView renders items from them, so the markers move
+  // real x/y keys (the areaOutlineView renders items from them, so the markers move
   // on screen) and the worldX/worldY readouts (assertion/screenshot evidence);
   // state.goal publishes (present) / removes (empty) the moveGoalX/Y keys.
   const route = runtime.extensions.pathfinding({
@@ -118,13 +118,13 @@ export default (hostApi) => {
     duration: number.of(1),
   });
   // Per-unit render descriptor: entity handle + plain/selected sprites. The
-  // groupView item renderer looks entries up by id — a table lookup
+  // areaOutlineView item renderer looks entries up by id — a table lookup
   // replaces any conditional selection.
   const unitDescriptors = {
     "unit-1": { handle: unit1, sprite: unit1Tex, selected: unit1SelTex },
     "unit-2": { handle: unit2, sprite: unit2Tex, selected: unit2SelTex },
   };
-  // The field window hosts the groupView: the window carries the position and
+  // The field window hosts the areaOutlineView: the window carries the position and
   // this test's 0.5-alpha teal checkerboard background; the view fills it and
   // its onClick implements the RTS loop for EMPTY cells:
   //  - click any cell => command the SLOT-HELD unit to pathfind (A*) there.
@@ -138,8 +138,8 @@ export default (hostApi) => {
       background: { animation: fieldBg, fill: { width: "stretch", height: "stretch", keepAspectRatio: false } },
     },
   }, [
-  hostApi.ui.groupView("field-view", {
-    group: map,
+  hostApi.ui.areaOutlineView("field-view", {
+    group: "map",
     list: "members",
     panel: {
       width: 270, height: 270,
@@ -157,22 +157,23 @@ export default (hostApi) => {
     },
   }, (item) => {
     // Per-unit descriptor lookup — no conditional expressions.
-    const d = unitDescriptors[item.id];
+    const id = String(item.id);
+    const d = unitDescriptors[id];
     // Godot's gui_input bubbling stops at the first Stop-filter control, and
     // the item marker covers its whole cell — so the marker itself carries
     // the onClick: clicking a unit writes the selection slot, while clicks
-    // on empty cells fall through to the groupView handler above.
-    return hostApi.ui.window(item.id + "-cell", { panel: {} }, [
-      hostApi.ui.panel(item.id + "-marker", {
+    // on empty cells fall through to the view handler above.
+    return [hostApi.ui.window(id + "-cell", { panel: {} }, [
+      hostApi.ui.panel(id + "-marker", {
         panel: {
           width: 27, height: 27,
           // The background composes over the selection slot: the ringed
           // sprite renders while this unit is the slot's selection.
           background: () => selection.state.unit.isSameEntity(d.handle).ifTrue(() => d.selected).or(() => d.sprite),
-          onClick: (ctx) => ctx.emitSetter(selection.setters.select, d.handle, item.id),
+          onClick: (ctx) => ctx.emitSetter(selection.setters.select, d.handle, id),
         },
       }),
-    ]);
+    ])];
   })]);
 
   // PROBE: fixed-position screenshot window with this test's 0.5-alpha purple

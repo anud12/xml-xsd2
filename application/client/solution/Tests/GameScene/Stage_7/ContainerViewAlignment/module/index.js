@@ -59,7 +59,7 @@ export default (hostApi) => {
       },
     },
     [
-      hostApi.ui.groupView(
+      hostApi.ui.areaOutlineView(
         "plane-center",
         {
           group: "grid-center",
@@ -70,9 +70,9 @@ export default (hostApi) => {
           },
         },
         (entity) =>
-          hostApi.ui.window(entity.id, {}, [
-            hostApi.ui.window(entity.id + "-marker", { panel: { width: 140, height: 200 } }),
-          ]),
+          [hostApi.ui.window(String(entity.id), {}, [
+            hostApi.ui.window(String(entity.id) + "-marker", { panel: { width: 140, height: 200 } }),
+          ])],
       ),
     ],
   )
@@ -88,7 +88,7 @@ export default (hostApi) => {
       },
     },
     [
-      hostApi.ui.groupView(
+      hostApi.ui.areaOutlineView(
         "plane-default",
         {
           group: "grid-default",
@@ -99,9 +99,9 @@ export default (hostApi) => {
           },
         },
         (entity) =>
-          hostApi.ui.window(entity.id, {}, [
-            hostApi.ui.window(entity.id + "-marker", { panel: { width: 140, height: 200 } }),
-          ]),
+          [hostApi.ui.window(String(entity.id), {}, [
+            hostApi.ui.window(String(entity.id) + "-marker", { panel: { width: 140, height: 200 } }),
+          ])],
       ),
     ],
   )

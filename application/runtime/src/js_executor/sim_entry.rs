@@ -159,7 +159,7 @@ if (globalThis.__entityBlueprintFactory) {
   hostApi.runtime.entityBlueprint = globalThis.__entityBlueprintFactory.create();
 }
 // Wire the live .ui node factories from the persistent __uiHost layer so the
-// module's hostApi.ui.panel/field/groupView calls register real nodes.
+// module's hostApi.ui.panel/field/window calls register real nodes.
 (function(){
   var u=hostApi.ui;
   var H=globalThis.__uiHost;
@@ -174,10 +174,10 @@ if (globalThis.__entityBlueprintFactory) {
     if(H.progress)u.progress=H.progress;
     if(H.canvas)u.canvas=H.canvas;
     if(H.entityList)u.entityList=H.entityList;
-    if(H.groupView)u.groupView=H.groupView;
     if(H.sectorGrid)u.sectorGrid=H.sectorGrid;
     if(H.trackView)u.trackView=H.trackView;
     if(H.entityView)u.entityView=H.entityView;
+    if(H.areaOutlineView)u.areaOutlineView=H.areaOutlineView;
     if(H.setActor)u.setActor=H.setActor;
     if(H.setFont)u.setFont=H.setFont;
     if(H.dragAndDropChannel)u.dragAndDropChannel=H.dragAndDropChannel;

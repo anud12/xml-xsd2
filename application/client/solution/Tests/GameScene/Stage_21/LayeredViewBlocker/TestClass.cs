@@ -11,7 +11,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.LayeredViewBlocker;
 /// Checkpoint o78 (D1) regression tests: the SAME single-host layered
 /// fixture as Stage_21/LayeredViewPassthrough plus a third authored sibling
 /// "layer-blocker" placed as a direct child of the host BETWEEN the lower
-/// trackView and the upper groupView covering: host -> [box(tracks),
+/// trackView and the upper members covering: host -> [box(tracks),
 /// layer-blocker, members].
 ///
 /// Two blocker variants, pinned by the two module flavors:
@@ -102,7 +102,7 @@ public partial class TestClass : Steps {
     }
 
     /// The passthrough fixture's shared probe: center of the intersection of
-    /// the LOWER trackView's empty cell (1,1) and the UPPER groupView's empty
+    /// the LOWER trackView's empty cell (1,1) and the UPPER covering's empty
     /// cell (col 1, row 1) — passive on both tracks/members layers; in THESE
     /// fixtures the blocker covers the point as well.
     static Vector2 ProbePoint(AssertScene scene) {
@@ -111,7 +111,7 @@ public partial class TestClass : Steps {
         // Grid cells are 30px in this layout; (15,15) offset inside cell
         // (col 1,row 1) lands at members-local (45,45).
         var gridEmpty = FindDescendantContaining(
-            members, members.GetGlobalRect().Position + new Vector2(45, 45), "$$groupViewEmpty")!;
+            members, members.GetGlobalRect().Position + new Vector2(45, 45), "$$gridEmpty")!;
         return Center(trackEmpty.GetGlobalRect().Intersection(gridEmpty.GetGlobalRect()));
     }
 
@@ -160,7 +160,7 @@ public partial class TestClass : Steps {
             .OverrideFailureMessage("the blocker must cover the probe point")
             .IsTrue();
         Assertions.AssertThat(members.GetGlobalRect().HasPoint(probe))
-            .OverrideFailureMessage("the probe must sit under the upper groupView")
+            .OverrideFailureMessage("the probe must sit under the upper members covering")
             .IsTrue();
         Assertions.AssertThat(tracks.GetGlobalRect().HasPoint(probe))
             .OverrideFailureMessage("the probe must sit over the lower trackView")

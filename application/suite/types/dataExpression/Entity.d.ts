@@ -93,6 +93,11 @@ export type EntityReadOnlyExpression = Expression & {
   number_map: { get: (key: string | StringReadOnlyExpression) => MaybeReadOnlyExpression<NumberReadOnlyExpression> };
   /** The entity's string_map accessor (keyed lookups returning MaybeReadOnlyExpressions). */
   string_map: { get: (key: string | StringReadOnlyExpression) => MaybeReadOnlyExpression<StringReadOnlyExpression> };
+  /** Selects one of the entity's declared areas for rendering: a live handle
+   * that serializes to the area's point list ([[x, y], ...]), or null when the
+   * entity declares no such area. Geometry, not a filter value, so it carries
+   * no expression combinators. */
+  polygon: (name: string) => Array<[number, number]> | null;
   /**
    * The entities inside one *named* area of this entity. The area name is
    * required: it is resolved first, then the containment/overlap test runs.

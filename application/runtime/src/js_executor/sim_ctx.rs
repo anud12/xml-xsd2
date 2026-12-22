@@ -53,7 +53,7 @@ if (__uih && globalThis.host) {
   // runtime_ui_js_drag_start / _drag_end / _js_drop.
   globalThis.__uiDragHandlers = globalThis.__uiDragHandlers || {};
   globalThis.__uiDropHandlers = globalThis.__uiDropHandlers || {};
-  var __uWin0 = __uih.window, __uDiv0 = __uih.div, __uCV0 = __uih.groupView, __uSG0 = __uih.sectorGrid, __uTV0 = __uih.trackView;
+  var __uWin0 = __uih.window, __uDiv0 = __uih.div, __uAOV0 = __uih.areaOutlineView, __uSG0 = __uih.sectorGrid, __uTV0 = __uih.trackView;
   // Each feedback state (onDrag / onHover) carries a `text: { value, font }`
   // whose `font` is a setFont handle (it carries the resolved config on
   // `.__font`). Handles stringify to their bare name in the JSON snapshot, so
@@ -203,14 +203,14 @@ if (__uih && globalThis.host) {
   __uih.div = function (id, options, children) {
     return __prepBoth(id, options, children, __uDiv0);
   };
-  __uih.groupView = function (name, args, render) {
-    return __prepBoth(name, args, render, __uCV0);
-  };
   __uih.sectorGrid = function (name, args, render) {
     return __prepBoth(name, args, render, __uSG0);
   };
   __uih.trackView = function (name, args, render) {
     return __prepBoth(name, args, render, __uTV0);
+  };
+  __uih.areaOutlineView = function (name, args, render) {
+    return __prepBoth(name, args, render, __uAOV0);
   };
   __u.div = __uih.div;
   __u.text = __uih.text;
@@ -224,13 +224,17 @@ if (__uih && globalThis.host) {
   __u.progress = __uih.progress;
   __u.canvas = __uih.canvas;
   __u.entityList = __uih.entityList;
-  __u.groupView = __uih.groupView;
   // entityView is not a node: its handle embeds into a host's children and
   // the per-tick expansion splices filter-matched items in (no click/drag prep
   // of its own — item windows are ordinary ui.window calls, already prepped).
   __u.entityView = __uih.entityView;
   __u.sectorGrid = __uih.sectorGrid;
   __u.trackView = __uih.trackView;
+  // areaOutlineView IS a node (a window hosting one item per container
+  // entity); the per-tick expansion splices the render lambda's item ids in.
+  // Wrapped with the shared click/drag prep, so a view node may
+  // carry its own onClick; the items are ordinary ui.window calls, prepped.
+  __u.areaOutlineView = __uih.areaOutlineView;
   // panel is a plain flow container (a division): only ui.window creates a
   // window and ui.setScreen a screen that hosts a window and fills the viewport
   // (declared size is a minimum). A standalone (window-less,

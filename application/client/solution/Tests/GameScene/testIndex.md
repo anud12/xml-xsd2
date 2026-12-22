@@ -323,7 +323,6 @@ overlapping views.
 | `TrackViewHeaderOverrides` | Header overrides preserve defaults and insets |
 | `TrackViewResizeCursor` | Header cursor reflects resize capability |
 | `TrackViewScroll` | Track view scrolls in both axes |
-| `TestTickMinimap` | Minimap over the TestTick module: empty tile click teleports the MCV; teleport tooltip under a stationary cursor; hover shows/dismisses stats; tooltip pin freezes and drag persists until unpin; enter and boundary hover decisions |
 
 ## Stage_23 — Window camera
 

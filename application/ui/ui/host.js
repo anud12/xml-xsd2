@@ -101,14 +101,6 @@ function (root) {
     // snapshot's panel.x/y; the serialized panel keeps the declaration-time
     // number as the fallback geometry.
     var panelPosExprs = Object.create(null);
-    // Render lambdas for ui.groupView views, keyed by view name. Unlike
-    // container lists (which return an array of node ids), a view render
-    // returns a single panel id per entity; the engine stamps each item with
-    // `options.entity = entityId` so the per-tick position pass can resolve
-    // its geometry from the container.
-    var groupViewRenders = Object.create(null);
-    // Item node ids materialized per container view by the last expansion.
-    var groupViewItems = Object.create(null);
     // { filter, render } entries for ui.entityView views, keyed by view name.
     // An entity view is NOT a node: the factory's handle stringifies to a
     // `$$entityView:` marker that a host node (window/panel) stores in its
@@ -123,6 +115,15 @@ function (root) {
     // Per-tick site counter per view name (reset with the items; expansion
     // increments it once per marker encountered, in scan order).
     var entityViewSites = Object.create(null);
+    // Render lambdas + materialized item ids for ui.areaOutlineView views,
+    // keyed by view name. Unlike entityView an area-outline view IS a node (a
+    // window carrying group/viewWidth/viewHeight); the engine stamps each item's
+    // cell geometry. The render lambda receives the entity proxy and returns a
+    // LIST of node ids; each item may declare `panel.areaOutline` (a list of
+    // { polygon, color, bodyColor, thickness }) whose `polygon` is an
+    // `entity.polygon(name)` handle the engine resolves to view-local points.
+    var areaOutlineViewRenders = Object.create(null);
+    var areaOutlineViewItems = Object.create(null);
     var trackViewRenders = Object.create(null);
     var trackViewItems = Object.create(null);
     var trackViewEmptyCells = Object.create(null);
@@ -665,19 +666,6 @@ function (root) {
         return '$$entityList:' + name;
     }
 
-    // Marks the children slot of a container view with `name`: same marker
-    // mechanism as container lists, but the render lambda returns a single
-    // panel per entity (not an array), and the engine stamps each item with
-    // `options.entity = entityId` so the per-tick position pass can resolve
-    // its geometry from the container's getX/getY/getSpanX/getSpanY.
-    function groupViewMarker(name) {
-        return '$$groupView:' + name;
-    }
-
-    function isGroupViewMarker(c) {
-        return typeof c === 'string' && c.indexOf('$$groupView:') === 0;
-    }
-
     // Marks the children slot of a sector grid view with `name`: same marker
     // mechanism as container views, but the engine materializes one cell
     // window per footprint square (positioned by cellSize) and one thin marker
@@ -699,6 +687,17 @@ function (root) {
 
     function isEntityViewMarker(c) {
         return typeof c === 'string' && c.indexOf('$$entityView:') === 0;
+    }
+
+    // Marks a ui.areaOutlineView window's children slot. The view node is a
+    // real window; expansion replaces the marker with the item ids the render
+    // lambda produced for the container's entities.
+    function areaOutlineViewMarker(name) {
+        return '$$areaOutlineView:' + name;
+    }
+
+    function isAreaOutlineViewMarker(c) {
+        return typeof c === 'string' && c.indexOf('$$areaOutlineView:') === 0;
     }
 
     /// Replaces the marker in each node's children with the ids the stored
@@ -746,62 +745,6 @@ function (root) {
                 // declared further markers (nested container lists).
                 i--;
             }
-        }
-    }
-
-    /// Re-expands every container view's marker against the current entity
-    /// list, stamping each materialized item panel with `options.entity` so
-    /// the engine's per-tick position pass can resolve its geometry. The
-    /// render lambda returns a single panel id per entity (not an array);
-    /// returning null skips the entity.
-    function expandGroupViews(entitiesFor) {
-        for (var i = 0; i < order.length; i++) {
-            var node = nodes[order[i]];
-            if (!node || node.kind !== 'window') continue;
-            if (!Array.isArray(node.children)) continue;
-            var changed = false;
-            for (var j = 0; j < node.children.length; j++) {
-                var c = node.children[j];
-                if (!isGroupViewMarker(c)) continue;
-                var name = c.slice('$$groupView:'.length);
-                var render = groupViewRenders[name];
-                var cid = node.options && node.options.group;
-                var entities = (typeof entitiesFor === 'function' && render && typeof cid === 'string')
-                    ? entitiesFor(cid, node.options.list) : [];
-                var itemIds = [];
-                if (node.options.emptyCell !== undefined) node.options.emptyCellMembers = Array.isArray(entities) ? entities.slice() : [];
-                if (render && Array.isArray(entities)) {
-                    for (var e = 0; e < entities.length; e++) {
-                        var result = render({ id: entities[e], index: e });
-                        if (result == null) continue;
-                        // The render returns a single panel id (a string). If a
-                        // module returns an array or multiple, take the first
-                        // id; the view cannot place more than one panel per
-                        // entity.
-                        var itemId = Array.isArray(result) ? result[0] : result;
-                        var vid = childRefId(itemId);
-                        if (vid == null) continue;
-                        itemIds.push(vid);
-                        // Stamp the item with its entity so the position pass
-                        // can resolve geometry. The item node may be a window
-                        // or division; both carry an options object.
-                        var itemNode = nodes[vid];
-                        if (itemNode) {
-                            if (!itemNode.options || typeof itemNode.options !== 'object')
-                                itemNode.options = {};
-                            itemNode.options.entity = entities[e];
-                        }
-                    }
-                }
-                groupViewItems[name] = itemIds;
-                for (var m = itemIds.length - 1; m >= 0; m--) {
-                    node.children.splice(j, 0, itemIds[m]);
-                }
-                node.children.splice(j + itemIds.length, 1);
-                changed = true;
-                break;
-            }
-            if (changed) i--;
         }
     }
 
@@ -905,6 +848,60 @@ function (root) {
                 node.children.splice.apply(node.children, [j, 1].concat(itemIds));
                 changed = true;
                 i--;
+                break;
+            }
+            if (changed) i--;
+        }
+    }
+
+    /// Re-expands every ui.areaOutlineView: for each `$$areaOutlineView:`
+    /// marker in a view window's children, resolves the container's entities
+    /// (`entitiesFor(group, list)`), invokes the render lambda with each entity's
+    /// proxy, and splices the returned item ids in at the marker. Every item is
+    /// stamped with `options.entity` so the engine's geometry pass can position
+    /// it; the render lambda is what supplies each item's `panel.areaOutline`.
+    function expandAreaOutlineViews(entitiesFor) {
+        for (var i = 0; i < order.length; i++) {
+            var node = nodes[order[i]];
+            if (!node || node.kind !== 'window') continue;
+            if (!Array.isArray(node.children)) continue;
+            var changed = false;
+            for (var j = 0; j < node.children.length; j++) {
+                var c = node.children[j];
+                if (!isAreaOutlineViewMarker(c)) continue;
+                var name = c.slice('$$areaOutlineView:'.length);
+                var render = areaOutlineViewRenders[name];
+                var cid = node.options && node.options.group;
+                var entities = (typeof entitiesFor === 'function' && render && typeof cid === 'string')
+                    ? entitiesFor(cid, node.options.list) : [];
+                var itemIds = [];
+                if (render && Array.isArray(entities)) {
+                    for (var e = 0; e < entities.length; e++) {
+                        var entityId = entities[e];
+                        var renderEntity = (typeof root.__entityProxy === 'function')
+                            ? root.__entityProxy(entityId) : entityId;
+                        var result = render(renderEntity, e);
+                        if (!Array.isArray(result)) {
+                            throw new Error('ui: areaOutlineView "' + name + '" render must return a list of node ids');
+                        }
+                        for (var k = 0; k < result.length; k++) {
+                            var vid = childRefId(result[k]);
+                            if (vid == null) continue;
+                            var itemNode = nodes[vid];
+                            if (itemNode) {
+                                if (!itemNode.options || typeof itemNode.options !== 'object') itemNode.options = {};
+                                itemNode.options.entity = entityId;
+                            }
+                            itemIds.push(vid);
+                        }
+                    }
+                }
+                areaOutlineViewItems[name] = itemIds;
+                for (var m = itemIds.length - 1; m >= 0; m--) {
+                    node.children.splice(j, 0, itemIds[m]);
+                }
+                node.children.splice(j + itemIds.length, 1);
+                changed = true;
                 break;
             }
             if (changed) i--;
@@ -1387,17 +1384,6 @@ function (root) {
                 list.children = [entityListMarker(name)];
             }
         }
-        for (var vname in groupViewRenders) {
-            var vitems = groupViewItems[vname];
-            if (vitems) {
-                for (var vi = 0; vi < vitems.length; vi++) removeSubtree(vitems[vi]);
-            }
-            groupViewItems[vname] = [];
-            var view = nodes[vname];
-            if (view && Array.isArray(view.children)) {
-                view.children = [groupViewMarker(vname)];
-            }
-        }
         for (var sname in sectorGridItems) {
             var sitems = sectorGridItems[sname];
             if (sitems) {
@@ -1439,6 +1425,19 @@ function (root) {
             Object.keys(itemSet).forEach(function (id) { removeSubtree(id); });
             entityViewItems[ename] = {};
             entityViewSites[ename] = 0;
+        }
+        for (var aname in areaOutlineViewRenders) {
+            // An area-outline view is a real window node; drop the items its
+            // last expansion spliced in and restore the marker child.
+            var aitems = areaOutlineViewItems[aname];
+            if (aitems) {
+                for (var ai = 0; ai < aitems.length; ai++) removeSubtree(aitems[ai]);
+            }
+            areaOutlineViewItems[aname] = [];
+            var aview = nodes[aname];
+            if (aview && Array.isArray(aview.children)) {
+                aview.children = [areaOutlineViewMarker(aname)];
+            }
         }
     }
 
@@ -1663,11 +1662,17 @@ function (root) {
             // Strict border validation is window-only; other UI nodes remain permissive.
             validateWindowBorder(panel, id);
             var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
+            // options.group names the container grid this window represents (an
+            // entity id or handle). The C# click path resolves the cursor's
+            // cell from the group's sizeX/sizeY (TryResolveGroupCell), so a
+            // host window that embeds an entityView and wants empty-cell click
+            // coordinates declares it here. Kept top-level (outside panel).
+            var group = (options && options.group != null) ? resolveId(options.group) : undefined;
             capturePanelPositionAxes(panel, id);
             return parentHandle(register({
                 id: id,
                 kind: 'window',
-                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
+                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(group !== undefined ? { group: group } : {}), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
                 children: childIds(children)
             }));
         },
@@ -1754,56 +1759,6 @@ function (root) {
                 children: [entityListMarker(name)]
             }));
         },
-        groupView: function (name, args, render) {
-            if (typeof name !== 'string' || name.length === 0) {
-                throw new Error('ui: groupView mandatory name missing');
-            }
-            if (!args || typeof args !== 'object') {
-                throw new Error('ui: groupView args must be an object with group and list and panel');
-            }
-            var groupViewGroup = resolveId(args.group);
-            if (typeof groupViewGroup !== 'string' || groupViewGroup.length === 0) {
-                throw new Error('ui: groupView args.group must be a non-empty group id');
-            }
-            var panel = (args.panel && typeof args.panel === 'object') ? args.panel : {};
-            if (typeof panel.width !== 'number' || !(panel.width > 0)) {
-                throw new Error('ui: groupView panel.width must be a positive number (view width)');
-            }
-            if (typeof panel.height !== 'number' || !(panel.height > 0)) {
-                throw new Error('ui: groupView panel.height must be a positive number (view height)');
-            }
-            if (typeof args.list !== 'string' || !args.list) throw new Error('ui: groupView requires a named list');
-            if (typeof render !== 'function') {
-                throw new Error('ui: groupView render must be a function(entity) => panelId');
-            }
-            var emptyCell;
-            if (args.emptyCell !== undefined) {
-                emptyCell = backgroundRef(args.emptyCell);
-                if (!emptyCell || typeof emptyCell !== 'object' || !emptyCell.animation || !validProgressTexRef(emptyCell.animation)) {
-                    throw new Error('ui: groupView emptyCell must be a valid texture');
-                }
-            }
-            groupViewRenders[name] = render;
-            // The view node is a window (it extends panel: the size/position/
-            // background/anchor live in `panel`). It carries `container`,
-            // `viewWidth`, `viewHeight` (top-level, for the per-tick position
-            // pass) plus `area?` and the resolved `panel` config.
-            var opts = {
-                group: groupViewGroup,
-                list: args.list,
-                viewWidth: panel.width,
-                viewHeight: panel.height
-            };
-            if (args.area != null) opts.area = args.area;
-            if (emptyCell !== undefined) opts.emptyCell = emptyCell;
-            opts.panel = normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel))));
-            return parentHandle(register({
-                id: name,
-                kind: 'window',
-                options: opts,
-                children: [groupViewMarker(name)]
-            }));
-        },
         // A filter-sourced view: not a node itself. The returned handle
         // stringifies to the `$$entityView:` marker a host node (window/panel)
         // stores in its children; expansion evaluates the filter over every
@@ -1827,6 +1782,53 @@ function (root) {
             entityViewItems[name] = {};
             entityViewSites[name] = 0;
             return nodeHandle(entityViewMarker(name));
+        },
+        // An area-outline view: a real window node that hosts one item window
+        // per container entity. The engine stamps each
+        // item's cell geometry from the group's sizeX/sizeY and the view's
+        // width/height; the render lambda supplies each item's `panel.areaOutline`
+        // (a list of { polygon, color, bodyColor, thickness }), where `polygon`
+        // is an `entity.polygon(name)` handle the engine resolves to view-local
+        // points. The render returns a LIST of node ids per entity.
+        areaOutlineView: function (name, args, render) {
+            if (typeof name !== 'string' || name.length === 0) {
+                throw new Error('ui: areaOutlineView mandatory name missing');
+            }
+            if (!args || typeof args !== 'object') {
+                throw new Error('ui: areaOutlineView args must be an object with group and list and panel');
+            }
+            var aovGroup = resolveId(args.group);
+            if (typeof aovGroup !== 'string' || aovGroup.length === 0) {
+                throw new Error('ui: areaOutlineView args.group must be a non-empty group id');
+            }
+            var aovPanel = (args.panel && typeof args.panel === 'object') ? args.panel : {};
+            if (typeof aovPanel.width !== 'number' || !(aovPanel.width > 0)) {
+                throw new Error('ui: areaOutlineView panel.width must be a positive number (view width)');
+            }
+            if (typeof aovPanel.height !== 'number' || !(aovPanel.height > 0)) {
+                throw new Error('ui: areaOutlineView panel.height must be a positive number (view height)');
+            }
+            if (typeof args.list !== 'string' || !args.list) throw new Error('ui: areaOutlineView requires a named list');
+            if (typeof render !== 'function') {
+                throw new Error('ui: areaOutlineView render must be a function(entity) => id[]');
+            }
+            areaOutlineViewRenders[name] = render;
+            // The view node is a window carrying `group`, `viewWidth` and
+            // `viewHeight` (top-level, for the per-tick geometry pass) plus the
+            // resolved `panel` config. Children start as the expansion marker.
+            var aovOpts = {
+                group: aovGroup,
+                list: args.list,
+                viewWidth: aovPanel.width,
+                viewHeight: aovPanel.height
+            };
+            aovOpts.panel = normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(aovPanel))));
+            return parentHandle(register({
+                id: name,
+                kind: 'window',
+                options: aovOpts,
+                children: [areaOutlineViewMarker(name)]
+            }));
         },
         trackView: function (name, args, render) {
             if (typeof name !== 'string' || !name || !args || typeof args !== 'object')
@@ -2205,11 +2207,11 @@ function (root) {
             order = [];
             entityListRenders = Object.create(null);
             entityListItems = Object.create(null);
-            groupViewRenders = Object.create(null);
-            groupViewItems = Object.create(null);
             entityViewRenders = Object.create(null);
             entityViewItems = Object.create(null);
             entityViewSites = Object.create(null);
+            areaOutlineViewRenders = Object.create(null);
+            areaOutlineViewItems = Object.create(null);
             trackViewRenders = Object.create(null);
             trackViewEmptyRender = Object.create(null);
             trackViewHeaderRenders = Object.create(null);
@@ -2230,9 +2232,9 @@ function (root) {
             order = [];
             entityListItems = Object.create(null);
             panelPosExprs = Object.create(null);
-            groupViewItems = Object.create(null);
             entityViewItems = Object.create(null);
             entityViewSites = Object.create(null);
+            areaOutlineViewItems = Object.create(null);
             trackViewItems = Object.create(null);
             trackViewEmptyCells = Object.create(null);
             sectorGridItems = Object.create(null);
@@ -2248,11 +2250,11 @@ function (root) {
         evalAllPanelPos: function () {
             return evalAllPanelPos();
         },
-        expandGroupViews: function (entitiesFor) {
-            expandGroupViews(entitiesFor);
-        },
         expandEntityViews: function () {
             expandEntityViews();
+        },
+        expandAreaOutlineViews: function (entitiesFor) {
+            expandAreaOutlineViews(entitiesFor);
         },
         expandTrackViews: function (entitiesFor, readEntity) {
             expandTrackViews(entitiesFor, readEntity);

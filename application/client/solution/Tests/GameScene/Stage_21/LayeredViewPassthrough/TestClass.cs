@@ -12,9 +12,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.LayeredViewPassthrough;
 /// (module/index.js, rewritten in checkpoint 2): ONE host window
 /// "layer-host" with two authored sibling children — the trackView
 /// "tracks" (engine reparents it into the host's auto `box`, painted below)
-/// and the groupView "members" (engine places it as a LATER direct child of
-/// the host, painted above). Only the groupView-over-trackView direction is
-/// covered here; there is deliberately no reverse-order scenario.
+/// and the "members" covering window (engine places it as a LATER direct
+/// child of the host, painted above). Only the covering-over-trackView
+/// direction is covered here; there is deliberately no reverse-order scenario.
 ///
 /// Every test drives real viewport pointer events (synthetic mouse button
 /// press/release through the viewport, simulated-mouse hover transitions)
@@ -77,7 +77,7 @@ public partial class TestClass : Steps {
 
     /// The runtime probe point shared by all tests: the center of the
     /// intersection of the LOWER trackView's empty cell (1,1) and the UPPER
-    /// groupView's empty cell (col 1, row 1). Both are passive there, and the
+    /// covering's empty cell (col 1, row 1). Both are passive there, and the
     /// point avoids every Stop control by construction (see module header).
     static Vector2 ProbePoint(AssertScene scene, out UiWindow trackEmpty, out UiWindow gridEmpty) {
         trackEmpty = scene.Root.FindWindowById("$$trackViewEmpty:tracks:1:1")!;
@@ -85,7 +85,7 @@ public partial class TestClass : Steps {
         // Grid cells are 30px in this layout; (15,15) offset inside cell
         // (col 1,row 1) lands at members-local (45,45).
         gridEmpty = FindDescendantContaining(
-            members, members.GetGlobalRect().Position + new Vector2(45, 45), "$$groupViewEmpty")!;
+            members, members.GetGlobalRect().Position + new Vector2(45, 45), "$$gridEmpty")!;
         return Center(trackEmpty.GetGlobalRect().Intersection(gridEmpty.GetGlobalRect()));
     }
 
@@ -122,7 +122,7 @@ public partial class TestClass : Steps {
 
             // Actual stacking order via the host's DIRECT branch indices:
             // the engine reparents the trackView into the host's auto `box`
-            // while the groupView becomes a later direct child of the host.
+            // while the members covering becomes a later direct child of the host.
             var box = host!.GetNodeOrNull<Control>("box");
             Assertions.AssertThat(box != null)
                 .OverrideFailureMessage("the host must own the auto flow 'box'")
@@ -134,7 +134,7 @@ public partial class TestClass : Steps {
                 .OverrideFailureMessage("'members' must be a direct child of the host (explicit x/y placement)")
                 .IsTrue();
             Assertions.AssertThat(members.GetIndex() > box!.GetIndex())
-                .OverrideFailureMessage("the groupView branch must stack above the trackView branch")
+                .OverrideFailureMessage("the members covering branch must stack above the trackView branch")
                 .IsTrue();
             Assertions.AssertThat(BranchUnder(tracks, host!).GetIndex() < BranchUnder(members, host!).GetIndex())
                 .OverrideFailureMessage("host direct-branch order must paint tracks below members")
@@ -152,14 +152,14 @@ public partial class TestClass : Steps {
             // every layer covering it is a pass-through control, never a Stop.
             var probe = ProbePoint(scene, out var trackEmpty, out var gridEmpty);
             Assertions.AssertThat(members.GetGlobalRect().HasPoint(probe))
-                .OverrideFailureMessage("the probe must sit under the upper groupView")
+                .OverrideFailureMessage("the probe must sit under the upper members covering")
                 .IsTrue();
             Assertions.AssertThat(tracks.GetGlobalRect().HasPoint(probe))
                 .OverrideFailureMessage("the probe must sit over the lower trackView")
                 .IsTrue();
             Assertions.AssertThat(members.MouseFilter == Control.MouseFilterEnum.Pass).IsTrue();
             Assertions.AssertThat(gridEmpty.MouseFilter == Control.MouseFilterEnum.Pass)
-                .OverrideFailureMessage("the upper groupView empty cell must be passive at the probe")
+                .OverrideFailureMessage("the upper grid empty cell must be passive at the probe")
                 .IsTrue();
             Assertions.AssertThat(trackEmpty.MouseFilter == Control.MouseFilterEnum.Pass)
                 .OverrideFailureMessage("the lower trackView empty cell must be passive at the probe")
@@ -176,9 +176,9 @@ public partial class TestClass : Steps {
             Assertions.AssertThat(!item.GetGlobalRect().HasPoint(probe))
                 .OverrideFailureMessage("probe must avoid the lower track item")
                 .IsTrue();
-            var passive = FindDescendantContaining(members, probe, "$$groupViewEmpty");
+            var passive = FindDescendantContaining(members, probe, "$$gridEmpty");
             Assertions.AssertThat(passive != null)
-                .OverrideFailureMessage("probe must sit on a passive groupView empty cell")
+                .OverrideFailureMessage("probe must sit on a passive grid empty cell")
                 .IsTrue();
 
             // Interactive layers keep consuming filters (probe passivity is a
@@ -213,7 +213,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task groupview_over_trackview_click_reaches_lower_view_and_upper_item_responds() {
+    public async Task covering_over_trackview_click_reaches_lower_view_and_upper_item_responds() {
         try {
             var scene = await SetupAsync();
             var cell = scene.Root.FindWindowById("member-cell")!;
@@ -228,7 +228,7 @@ public partial class TestClass : Steps {
                 .IsTrue();
 
             // The core checkpoint-3 hypothesis: a click at the shared overlap,
-            // through two stacked passive layers (groupView empty cell over
+            // through two stacked passive layers (grid empty cell over
             // trackView empty cell), must reach the lower trackView's
             // view-level onClick. If it does not, run a diagnostic control
             // click on the same trackView empty cell OUTSIDE the upper layer
@@ -239,7 +239,7 @@ public partial class TestClass : Steps {
             int? diagnostic = null;
             if (throughProbe == 0) {
                 // trackView empty cell (1,1) spans global (90,85)-(190,130);
-                // the groupView spans x<=180, so x=185 is on the lower empty
+                // the covering spans x<=180, so x=185 is on the lower empty
                 // cell with NO upper layer above it.
                 await ClickAt(new Vector2(185, 100));
                 diagnostic = Count(LowerClick);
@@ -263,7 +263,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task groupview_over_trackview_hover_reaches_lower_view() {
+    public async Task covering_over_trackview_hover_reaches_lower_view() {
         try {
             var scene = await SetupAsync();
             var probe = ProbePoint(scene, out _, out _);
@@ -273,7 +273,7 @@ public partial class TestClass : Steps {
             await runner.SimulateFrames(10);
             Assertions.AssertThat(Count(LowerEnter) == 1)
                 .OverrideFailureMessage(
-                    "hover over the upper groupView's passive area did not reach the lower trackView")
+                    "hover over the upper covering's passive area did not reach the lower trackView")
                 .IsTrue();
             HoverAt(new Vector2(0, 0));
             await runner.SimulateFrames(10);

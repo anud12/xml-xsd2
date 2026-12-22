@@ -1,18 +1,25 @@
-// Layered groupView / trackView stacking regression fixture — CHECKPOINT 2.
+// Layered members-covering / trackView stacking regression fixture — CHECKPOINT 2.
 //
 // ONE host window ("layer-host") with TWO direct authored sibling children:
-// a ui.trackView ("tracks") and a ui.groupView ("members"). This checkpoint
-// sets up ONLY the first scenario: the groupView stacks OVER the trackView.
+// a ui.trackView ("tracks") and a "members" covering window. This checkpoint
+// sets up ONLY the first scenario: the members covering stacks OVER the
+// trackView.
+//
+// The "members" covering is a plain ui.window (not a view): its children are
+// an explicit 4x3 grid of 30px cell windows at authored coordinates. The
+// covering window and each empty cell carry group:"grid", which the engine
+// flags as a container view (MouseFilter Pass at construction) — the
+// passivity a covering grid needs so presses fall through to the layers below.
 //
 // Engine reparenting caveat (observed in checkpoint 1, see the h71 report):
 // the trackView is always reparented into the host's inset `box` (painted
-// below), while a groupView whose panel carries an explicit x/y becomes a
+// below), while a window whose panel carries an explicit x/y becomes a
 // LATER direct child of the host (painted above). So the authored sibling
 // pair materializes as: host -> [background, box(tracks), members]. That is
-// exactly the "groupView on top of trackView" order. The explicit x/y on the
-// groupView panel is REQUIRED for this placement (without it the groupView
+// exactly the "members over trackView" order. The explicit x/y on the
+// members panel is REQUIRED for this placement (without it the window
 // flows inside the box, Stage_7 style). Declaration order below (trackView
-// first, groupView second) also matches the intended paint order; in the
+// first, members second) also matches the intended paint order; in the
 // h71 dumps declaration order alone did NOT decide stacking — the x/y
 // reparenting did.
 //
@@ -28,7 +35,7 @@
 //     the members grid empty cell (col 1,row 1)
 //                                     global (90,80) 30x30
 //   => intersection (90,85)-(120,110), center ~= (105, 97.5).
-//   At that point the upper groupView is PASSIVE (empty cell, mouse filter
+//   At that point the upper covering is PASSIVE (empty cell, mouse filter
 //   Pass) and the point lands on the LOWER trackView's EMPTY cell (1,1) —
 //   never on an interactive item. The track item sits at col 0/row 1
 //   (global (40,85)-(90,130)) and the member cell at grid (2,0)
@@ -42,10 +49,10 @@
 //     not wired by the engine (checkpoint 1 finding).
 //   - Hover: view-level onHover with emitAction on the same panel; the
 //     deepest hover-capable window under the pointer owns hover, and the
-//     upper groupView has no hover option, so the lower trackView keeps
+//     upper covering has no hover option, so the lower trackView keeps
 //     hover ownership through the passive upper layer (same convention as
 //     the checkpoint-1 hoverA test, which passed).
-//   - Upper groupView item cell: declared child window with onClick
+//   - Upper covering item cell: declared child window with onClick
 //     ("member-cell"), so a later checkpoint can still assert direct clicks
 //     on the upper view's interactive item.
 //
@@ -91,7 +98,7 @@ export default ({ ui, runtime }) => {
     apply: () => runtime.log("___LAYER_LOWER_HOVER_EXIT___"),
   })
 
-  // Entities. The groupView member sits in cell (2,0) and the trackView item
+  // Entities. The member sits in cell (2,0) and the trackView item
   // in col 0/row 1, so the probe cell (grid col 1/row 1, track col 1/row 1)
   // stays EMPTY (passive) on both layers.
   const member = runtime.setEntity({
@@ -134,13 +141,55 @@ export default ({ ui, runtime }) => {
     ),
   ]
 
-  // Single host with the two authored sibling views.
+  // The member grid is drawn as explicit cell windows at exact coordinates.
+  // Cell (2,0) holds the member; every other cell is a passive empty tile.
+  // Each cell carries group:"grid" so the engine flags it as a container view
+  // (MouseFilter Pass at construction) — the passivity a covering grid needs
+  // so presses fall through to the layers below. The member's grid cell is
+  // (2,0), matching the member entity declared above.
+  const CELL = 30
+  const memberCells = []
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = number.of(col * CELL)
+      const y = number.of(row * CELL)
+      if (col === 2 && row === 0) {
+        memberCells.push(
+          ui.window("member-cell", {
+            panel: {
+              x,
+              y,
+              width: CELL,
+              height: CELL,
+              // Upper interactive item: declared child window onClick (works,
+              // unlike ctx.add item onClick); must still respond on direct
+              // clicks at later checkpoints.
+              onClick: (ctx) => ctx.emitAction("layer-upper-click"),
+            },
+          }, [
+            ui.window("member-marker", {
+              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+            }, []),
+          ]),
+        )
+      } else {
+        memberCells.push(
+          ui.window("$$gridEmpty:" + col + ":" + row, {
+            group: "grid",
+            panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+          }, []),
+        )
+      }
+    }
+  }
+
+  // Single host with the two authored sibling children.
   ui.window(
     "layer-host",
     { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
     [
       // LOWER layer: the trackView (reparented into the host box by the
-      // engine; painted below the groupView). View-level onClick + onHover.
+      // engine; painted below the members covering). View-level onClick + onHover.
       ui.trackView(
         "tracks",
         {
@@ -156,30 +205,19 @@ export default ({ ui, runtime }) => {
         },
         trackRender("track-member"),
       ),
-      // UPPER layer: the groupView. The explicit panel x/y makes the engine
-      // place it as a LATER direct child of the host, i.e. painted OVER the
-      // trackView box (the checkpoint-1 host-a arrangement).
-      ui.groupView(
+      // UPPER layer: the members covering — a plain window holding the
+      // explicit cell grid. The explicit panel x/y makes the engine place it
+      // as a LATER direct child of the host, i.e. painted OVER the trackView
+      // box (the checkpoint-1 host-a arrangement). group:"grid" flags it as a
+      // container view (MouseFilter Pass), keeping it a passive covering for
+      // the click router.
+      ui.window(
         "members",
         {
           group: "grid",
-          list: "members",
-          emptyCell: { animation: tileAnim, fill },
           panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
-        (item) =>
-          ui.window(item.id + "-cell", {
-            panel: {
-              // Upper interactive item: declared child window onClick (works,
-              // unlike ctx.add item onClick); must still respond on direct
-              // clicks at later checkpoints.
-              onClick: (ctx) => ctx.emitAction("layer-upper-click"),
-            },
-          }, [
-            ui.window(item.id + "-marker", {
-              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
-            }, []),
-          ]),
+        memberCells,
       ),
     ],
   )

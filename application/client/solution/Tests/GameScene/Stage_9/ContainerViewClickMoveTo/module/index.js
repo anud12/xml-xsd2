@@ -83,7 +83,7 @@ export default (hostApi) => {
       },
     },
     [
-      hostApi.ui.groupView(
+      hostApi.ui.areaOutlineView(
         "plane",
         {
           group: "grid-1",
@@ -100,14 +100,14 @@ export default (hostApi) => {
           },
         },
         (entity) =>
-          hostApi.ui.window(entity.id, {}, [
-            hostApi.ui.window(entity.id + "-marker", {
+          [hostApi.ui.window(String(entity.id), {}, [
+            hostApi.ui.window(String(entity.id) + "-marker", {
               panel: {
                 width: 10,
                 height: 10,
               },
             }),
-          ]),
+          ])],
       ),
     ],
   )

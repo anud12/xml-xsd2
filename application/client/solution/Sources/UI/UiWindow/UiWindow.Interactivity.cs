@@ -255,8 +255,8 @@ public partial class UiWindow
     ///
     /// Filter handling is deliberately minimal (no sticky passive filter):
     /// the window's MouseFilter is only flipped when it would actually swallow
-    /// the press — a window that is already passive (e.g. the division-backed
-    /// groupView) is left untouched, and a native Stop control keeps receiving
+    /// the press — a window that is already passive (e.g. a container-view
+    /// window) is left untouched, and a native Stop control keeps receiving
     /// its own GuiInput as usual. The flip is recorded and restored when the
     /// window later becomes ineligible.
     internal void EvaluateLayerPassThrough()
@@ -870,14 +870,6 @@ public partial class UiWindow
         else contentLocal = local;
         var cell = inCameraClip ? TryResolveTrackCell(contentLocal) ?? TryResolveGroupCell(contentLocal) : null;
         var rect = GetGlobalRect();
-        if (System.Environment.GetEnvironmentVariable("TESTTICK_TOOLTIP_DEBUG") == "1" && _nodeId == "mcv-map-view")
-        {
-            var entity = EntityInterop.GetEntityById("mcv");
-            var x = entity?.NumberMap.GetValueOrDefault("x");
-            var y = entity?.NumberMap.GetValueOrDefault("y");
-            var show = kind != 1 && cell.HasValue && x == cell.Value.Col && y == cell.Value.Row;
-            GD.Print($"TESTTICK_TOOLTIP_DEBUG kind={kind} global={cursor} local={local} rect={rect} cell={cell} mcv=({x},{y}) decision={(show ? "show" : "hide")} reason={(kind == 1 ? "exit" : !cell.HasValue ? "no-grid" : entity == null ? "no-mcv" : show ? "match" : "different-cell")}");
-        }
         if (kind < 2)
         {
             for (Node? current = this; current != null; current = current.GetParent())

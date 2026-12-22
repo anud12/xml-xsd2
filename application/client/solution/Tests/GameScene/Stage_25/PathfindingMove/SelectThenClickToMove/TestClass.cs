@@ -8,7 +8,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_25.PathfindingMove.SelectThen
 
 [TestSuite]
 public partial class TestClass : Steps {
-    // Field geometry is deterministic: a 270x270 groupView over a 10x10
+    // Field geometry is deterministic: a 270x270 areaOutlineView over a 10x10
     // group => 27 px cells; a click at local (cx*27 + 13, cy*27 + 13) is the
     // CENTER of cell (cx, cy) for both the click->cursor resolver
     // ((int)(local/270*10)) and the item renderer (position = cell*27).
@@ -32,7 +32,7 @@ public partial class TestClass : Steps {
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(3);
 
-        // The host window carries the checkerboard; the nested groupView is
+        // The host window carries the checkerboard; the nested areaOutlineView is
         // the click/cell-geometry surface (cells = view/10 = 27 px).
         var field = scene.Window("field-view");
 
@@ -169,7 +169,7 @@ public partial class TestClass : Steps {
         await runner.SimulateFrames(2);
     }
 
-    /// Asserts the groupView marker window for the unit renders at the exact
+    /// Asserts the areaOutlineView marker window for the unit renders at the exact
     /// on-screen offset of the given cell (cell*27 inside the field window).
     void AssertUnitCell(AssertScene scene, UiWindow field, string unitId, int cx, int cy) {
         var item = scene.GetWindowOrNull(unitId + "-cell");

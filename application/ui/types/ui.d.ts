@@ -18,6 +18,10 @@ export interface UiNode {
 export interface UiContainerEntity {
   id: string;
   index: number;
+  /** Selects one of the entity's declared areas for rendering: a live handle
+   * that serializes to the area's point list ([[x, y], ...]), or null when the
+   * entity declares no such area (the engine then draws a 1x1 fallback). */
+  polygon(name: string): Array<[number, number]> | null;
 }
 
 export type UiTexture = { animation: unknown; fill: { width: 'stretch' | 'fit' | 'tile'; height: 'stretch' | 'fit' | 'tile'; keepAspectRatio?: boolean }; nineSlice?: unknown };
@@ -80,12 +84,13 @@ export interface UiFactories {
   /** A leaf rendering a string value. Returns the node id. */
   text(id: string, value: string): string;
   /**
-   * A layout node expanded at runtime to one item per entity of the named
-   * container. The render lambda declares what to render per entity and
-   * returns the node id(s) to place as that entity's children. Returns the
-   * list node id.
+   * A sized view of one named group list (a real window node): the engine
+   * places each member on its cell every tick, and the render lambda declares
+   * the item windows to place per entity and returns their node ids as a list.
+   * Each item keeps the geometry it declares; the engine translates the item's
+   * `panel.areaOutline` polygons into view-local space. Returns the view node id.
    */
-  groupView(name: string, args: { group: string; list: string; panel: { width: number; height: number }; /** Texture for empty cells; omitted cells remain transparent. */ emptyCell?: UiTexture }, render: (member: UiContainerEntity) => string | null): string;
+  areaOutlineView(name: string, args: { group: string; list: string; panel: { width: number; height: number } }, render: (entity: UiContainerEntity, index: number) => string[]): string;
   trackView(name: string, args: UiTrackViewOptions, render: (ctx: UiTrackContextApi) => UiTrackViewHandle[]): UiTrackViewHandle;
   entityList(name: string, args: { group: string; list: string }, render: (entity: UiContainerEntity) => string | string[]): string;
   /**

@@ -42,7 +42,7 @@ export default ({ ui, runtime }) => {
     apply: () => runtime.log("___LAYER_LOWER_CLICK___"),
   })
 
-  // Entities. The groupView member sits in cell (2,0) and the trackView item
+  // Entities. The member sits in cell (2,0) and the trackView item
   // in col 0/row 1, so the probe cell (grid col 1/row 1, track col 1/row 1)
   // stays EMPTY (passive) on the tracks/members layers.
   const member = runtime.setEntity({
@@ -81,13 +81,46 @@ export default ({ ui, runtime }) => {
     ),
   ]
 
+  // The member grid is drawn as explicit cell windows at exact coordinates.
+  // Cell (2,0) holds the member; every other cell is a passive empty tile.
+  // Each cell carries group:"grid" so the engine flags it as a container view
+  // (MouseFilter Pass at construction) — the passivity a covering grid needs
+  // so presses fall through to the layers below. The member's grid cell is
+  // (2,0), matching the member entity declared above.
+  const CELL = 30
+  const memberCells = []
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = number.of(col * CELL)
+      const y = number.of(row * CELL)
+      if (col === 2 && row === 0) {
+        memberCells.push(
+          ui.window("member-cell", {
+            panel: { x, y, width: CELL, height: CELL },
+          }, [
+            ui.window("member-marker", {
+              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+            }, []),
+          ]),
+        )
+      } else {
+        memberCells.push(
+          ui.window("$$gridEmpty:" + col + ":" + row, {
+            group: "grid",
+            panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+          }, []),
+        )
+      }
+    }
+  }
+
   // Single host with the three authored siblings.
   ui.window(
     "layer-host",
     { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
     [
       // LOWER layer: the trackView (reparented into the host box by the
-      // engine; painted below the blocker and the groupView). View-level
+      // engine; painted below the blocker and the members covering). View-level
       // onClick — the window the router must NOT reach past the blocker.
       ui.trackView(
         "tracks",
@@ -102,7 +135,7 @@ export default ({ ui, runtime }) => {
         trackRender("track-member"),
       ),
       // MIDDLE layer: the PLAIN blocker. Explicit x/y makes it a direct child
-      // of the host painted between the tracks and the groupView. No onClick:
+      // of the host painted between the tracks and the members covering. No onClick:
       // the title option keeps it out of the layered pass-through eligibility
       // (a title-barred window is never turned passive), so it keeps its
       // native Stop filter and would swallow the press if it were topmost.
@@ -120,25 +153,18 @@ export default ({ ui, runtime }) => {
         },
         [],
       ),
-      // UPPER layer: the groupView (covering). Explicit panel x/y makes the
-      // engine place it as the LAST direct child of the host, painted over
-      // both the blocker and the trackView box.
-      ui.groupView(
+      // UPPER layer: the members covering — a plain window holding the
+      // explicit cell grid. The explicit panel x/y makes the engine place it
+      // as the LAST direct child of the host, painted over both the blocker
+      // and the trackView box. group:"grid" flags it as a container view
+      // (MouseFilter Pass), keeping it a passive covering for the click router.
+      ui.window(
         "members",
         {
           group: "grid",
-          list: "members",
-          emptyCell: { animation: tileAnim, fill },
           panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
-        (item) =>
-          ui.window(item.id + "-cell", {
-            panel: { width: 30, height: 30 },
-          }, [
-            ui.window(item.id + "-marker", {
-              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
-            }, []),
-          ]),
+        memberCells,
       ),
     ],
   )

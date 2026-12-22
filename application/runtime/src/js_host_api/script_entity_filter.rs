@@ -318,6 +318,19 @@ pub fn host_api_script_entity_filter() -> &'static str {
       id: wrapString(eid),
       number_map: { get: numberMaybe },
       string_map: { get: textMaybe },
+      // polygon(name) selects one of the entity's declared areas for
+      // rendering: a live-read handle that serializes (via toJSON, which the
+      // host snapshot's JSON.stringify fires) to the area's point list
+      // [[x,y],...], or null when the entity declares no such area. The UI
+      // engine translates those points into view-local space; a null polygon
+      // draws the 1x1 fallback. Unlike number_map.get this is geometry, not a
+      // filter value, so it carries no expression combinators.
+      polygon: function (name) {
+        return {
+          get value() { var p = (read().polygons || {})[name]; return Array.isArray(p) ? p : null; },
+          toJSON: function () { var p = (read().polygons || {})[name]; return Array.isArray(p) ? p : null; }
+        };
+      },
       getEntitiesInsideArea: function (areaName) {
         var name = globalThis.__entityId(areaName);
         var ids = name !== undefined && globalThis.__nativeInsideArea
@@ -863,5 +876,35 @@ mod tests {
             __entityProxy('missing', true).number_map.remove('hp');
         "#)).unwrap();
         assert!(!entity_map().lock().unwrap().contains_key("missing"));
+    }
+
+    // `polygon(name)` on the entity proxy: a live-read handle that the host
+    // snapshot's JSON.stringify serializes to the area's declared point list,
+    // or to null when the entity declares no such area (areaOutlineView draws
+    // a 1x1 fallback for null). Mirrors the render-lambda access path.
+    #[test]
+    fn polygon_accessor_serializes_to_points_or_null() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        crate::state::set_entity_area("room", "floor", vec![
+            (0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0),
+        ]);
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        crate::js_host_api::entity_access::install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            let room = __entityProxy('room');
+            // Present area: the snapshot's JSON.stringify serializes the live
+            // handle to its declared point list.
+            let pts = JSON.stringify({ polygon: room.polygon('floor') });
+            if (pts !== '{"polygon":[[0,0],[10,0],[10,10],[0,10]]}') throw Error('points: ' + pts);
+            // Absent area: serializes to null (the engine draws a 1x1 fallback).
+            let none = JSON.stringify({ polygon: room.polygon('ghost') });
+            if (none !== '{"polygon":null}') throw Error('absent: ' + none);
+            // The live value getter agrees with toJSON.
+            if (room.polygon('floor').value.length !== 4) throw Error('value len');
+            if (room.polygon('ghost').value !== null) throw Error('value null');
+        "#)).unwrap();
     }
 }

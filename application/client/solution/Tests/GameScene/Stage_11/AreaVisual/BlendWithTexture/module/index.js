@@ -55,30 +55,30 @@ export default (hostApi) => {
       },
     },
     [
-      hostApi.ui.groupView(
+      hostApi.ui.areaOutlineView(
         "world",
         {
-          group: grid1,
+          group: "grid-1",
           list: "members",
           panel: {
             width: 700,
             height: 500,
           },
-          area: [{ name: "floor", color: [1, 0, 0, 0.5], bodyColor: [0, 1, 0, 0.5], thickness: 3 }],
         },
         (entity) =>
-          hostApi.ui.window(
-            entity.id,
+          [hostApi.ui.window(
+            String(entity.id),
             {
               panel: {
                 background: {
                   animation: item,
                   fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
                 },
+                areaOutline: [{ polygon: entity.polygon("floor"), color: [1, 0, 0, 0.5], bodyColor: [0, 1, 0, 0.5], thickness: 3 }],
               },
             },
             [],
-          ),
+          )],
       ),
     ],
   )

@@ -2,13 +2,19 @@
 //
 // Identical to the LayeredViewPassthrough checkpoint-2 fixture (ONE host
 // window "layer-host" with a trackView "tracks" reparented into the host's
-// auto `box` painted below, and a groupView "members" placed as a LATER
+// auto `box` painted below, and a "members" covering window placed as a LATER
 // direct child of the host painted above), PLUS a third authored sibling:
 // a plain window "layer-blocker" with an onClick, declared BETWEEN the
-// trackView and the groupView. The explicit panel x/y makes the engine place
-// it as another direct child of the host, between the two in paint order:
+// trackView and the members covering. The explicit panel x/y makes the engine
+// place it as another direct child of the host, between the two in paint order:
 //
 //   host -> [box(tracks), layer-blocker, members]
+//
+// The "members" covering is a plain ui.window (not a view): its children are
+// an explicit 4x3 grid of 30px cell windows at authored coordinates. The
+// covering window and each empty cell carry group:"grid", which the engine
+// flags as a container view (MouseFilter Pass at construction) — the
+// passivity a covering grid needs so presses fall through to the layers below.
 //
 // Scenario layout (all global rects, host at (20,20) size 240x180):
 //   tracks    (20,20)-(220,130)   inside host `box`, painted below
@@ -57,7 +63,7 @@ export default ({ ui, runtime }) => {
   logAction("layer-lower-click", "___LAYER_LOWER_CLICK___")
   logAction("layer-blocker-click", "___LAYER_BLOCKER_CLICK___")
 
-  // Entities. The groupView member sits in cell (2,0) and the trackView item
+  // Entities. The member sits in cell (2,0) and the trackView item
   // in col 0/row 1, so the probe cell (grid col 1/row 1, track col 1/row 1)
   // stays EMPTY (passive) on the tracks/members layers.
   const member = runtime.setEntity({
@@ -96,13 +102,46 @@ export default ({ ui, runtime }) => {
     ),
   ]
 
+  // The member grid is drawn as explicit cell windows at exact coordinates.
+  // Cell (2,0) holds the member; every other cell is a passive empty tile.
+  // Each cell carries group:"grid" so the engine flags it as a container view
+  // (MouseFilter Pass at construction) — the passivity a covering grid needs
+  // so presses fall through to the layers below. The member's grid cell is
+  // (2,0), matching the member entity declared above.
+  const CELL = 30
+  const memberCells = []
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = number.of(col * CELL)
+      const y = number.of(row * CELL)
+      if (col === 2 && row === 0) {
+        memberCells.push(
+          ui.window("member-cell", {
+            panel: { x, y, width: CELL, height: CELL },
+          }, [
+            ui.window("member-marker", {
+              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+            }, []),
+          ]),
+        )
+      } else {
+        memberCells.push(
+          ui.window("$$gridEmpty:" + col + ":" + row, {
+            group: "grid",
+            panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+          }, []),
+        )
+      }
+    }
+  }
+
   // Single host with the three authored siblings.
   ui.window(
     "layer-host",
     { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
     [
       // LOWER layer: the trackView (reparented into the host box by the
-      // engine; painted below the blocker and the groupView). View-level
+      // engine; painted below the blocker and the members covering). View-level
       // onClick — the window the router must NOT reach past the blocker.
       ui.trackView(
         "tracks",
@@ -117,7 +156,7 @@ export default ({ ui, runtime }) => {
         trackRender("track-member"),
       ),
       // MIDDLE layer: the blocker. Explicit x/y makes it a direct child of
-      // the host declared after the tracks and before the groupView, i.e.
+      // the host declared after the tracks and before the members covering, i.e.
       // painted between them. It carries an onClick (native Stop control) —
       // the covering above must not route clicks past it.
       ui.window(
@@ -134,25 +173,18 @@ export default ({ ui, runtime }) => {
         },
         [],
       ),
-      // UPPER layer: the groupView (covering). Explicit panel x/y makes the
-      // engine place it as the LAST direct child of the host, painted over
-      // both the blocker and the trackView box.
-      ui.groupView(
+      // UPPER layer: the members covering — a plain window holding the
+      // explicit cell grid. The explicit panel x/y makes the engine place it
+      // as the LAST direct child of the host, painted over both the blocker
+      // and the trackView box. group:"grid" flags it as a container view
+      // (MouseFilter Pass), keeping it a passive covering for the click router.
+      ui.window(
         "members",
         {
           group: "grid",
-          list: "members",
-          emptyCell: { animation: tileAnim, fill },
           panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
-        (item) =>
-          ui.window(item.id + "-cell", {
-            panel: { width: 30, height: 30 },
-          }, [
-            ui.window(item.id + "-marker", {
-              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
-            }, []),
-          ]),
+        memberCells,
       ),
     ],
   )
