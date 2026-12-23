@@ -225,12 +225,6 @@ export type UiHoverOptions = {
  */
 export type UiWindowOptions = UiPanelOptions & {
   /**
-   * Flags this window as a container view: the engine sets MouseFilter to Pass
-   * at construction, so clicks fall through to the layers beneath. A covering
-   * grid marks its empty cells with this so presses reach the view below.
-   */
-  containerView?: boolean;
-  /**
    * Window title: drawn as a title strip across the top of the window with
    * the text centered, and makes the window draggable by the strip
    * (native-window style). Window concept — divisions never get a title strip.

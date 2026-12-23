@@ -1662,16 +1662,11 @@ function (root) {
             // Strict border validation is window-only; other UI nodes remain permissive.
             validateWindowBorder(panel, id);
             var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
-            // containerView flags this window as a container view: the engine
-            // sets MouseFilter to Pass at construction, so clicks fall through
-            // to the layers beneath. A covering grid marks its empty cells with
-            // it so presses reach the view below. Kept top-level (outside panel).
-            var containerView = (options && options.containerView === true) ? true : undefined;
             capturePanelPositionAxes(panel, id);
             return parentHandle(register({
                 id: id,
                 kind: 'window',
-                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(containerView ? { containerView: true } : {}), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
+                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
                 children: childIds(children)
             }));
         },

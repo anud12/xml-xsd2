@@ -1675,8 +1675,7 @@ fn options_to_abi(opts: &Value, slab: &mut Slab, r: &NodeRegions) -> UiNodeOptio
     // A container view (top-level container, no layout container) is a
     // division stretched over its host window; the renderer must treat it as
     // one for mouse input (pass-through at the host resize zones).
-    o.container_view = if (layout_container.is_none() && top_container.is_some())
-        || opts.get("containerView").and_then(|v| v.as_bool()) == Some(true) {
+    o.container_view = if layout_container.is_none() && top_container.is_some() {
         1
     } else {
         0

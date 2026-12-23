@@ -65,7 +65,7 @@ public partial class UiWindow
             if (axes.TryGetProperty("offsetY", out var offsetY)) _trackOffsetY = offsetY.GetSingle();
         }
 
-        // A container view (entityList / containerView) fills its host window.
+        // A container view (entityList / areaOutlineView) fills its host window.
         // It must behave like a division for mouse input: pass through so the
         // host's edge/corner resize drags reach the host, and suppress its own
         // onClick over those zones (see OnGuiInput). The flag distinguishes it
@@ -85,6 +85,12 @@ public partial class UiWindow
         // Generated empty track cells are decorative; let clicks bubble to
         // the view rather than swallowing them as ordinary windows do.
         if (_nodeId.StartsWith("$$trackViewEmpty:", StringComparison.Ordinal))
+            MouseFilter = MouseFilterEnum.Pass;
+
+        // Empty grid cells named $$gridEmpty: are decorative passive tiles;
+        // let presses bubble up to the layers below rather than being
+        // swallowed as ordinary windows do.
+        if (_nodeId.StartsWith("$$gridEmpty:", StringComparison.Ordinal))
             MouseFilter = MouseFilterEnum.Pass;
 
         if (opts.TryGetProperty("onClick", out var onClick))

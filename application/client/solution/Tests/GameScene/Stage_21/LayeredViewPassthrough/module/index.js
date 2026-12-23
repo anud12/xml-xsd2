@@ -7,9 +7,9 @@
 //
 // The "members" covering is a plain ui.window (not a view): its children are
 // an explicit 4x3 grid of 30px cell windows at authored coordinates. Each
-// empty cell carries containerView:true, which the
-// engine flags as a container view (MouseFilter Pass at construction) — the
-// passivity a covering grid needs so presses fall through to the layers below.
+// empty cell is named $$gridEmpty: so the engine treats it as a decorative
+// passive tile (MouseFilter Pass) — the passivity a covering grid needs so
+// presses fall through to the layers below.
 //
 // Engine reparenting caveat (observed in checkpoint 1, see the h71 report):
 // the trackView is always reparented into the host's inset `box` (painted
@@ -132,10 +132,9 @@ export default ({ ui, runtime }) => {
 
   // The member grid is drawn as explicit cell windows at exact coordinates.
   // Cell (2,0) holds the member; every other cell is a passive empty tile.
-  // Each cell carries containerView:true so the engine flags it as a
-  // container view (MouseFilter Pass at construction) — the passivity a
-  // covering grid needs so presses fall through to the layers below. The
-  // member's cell is (2,0).
+  // Each empty cell is named $$gridEmpty: so the engine treats it as a
+  // decorative passive tile (MouseFilter Pass), letting presses fall through
+  // to the layers below.
   const CELL = 30
   const memberCells = []
   for (let row = 0; row < 3; row++) {
@@ -164,7 +163,6 @@ export default ({ ui, runtime }) => {
       } else {
         memberCells.push(
           ui.window("$$gridEmpty:" + col + ":" + row, {
-            containerView: true,
             panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
           }, []),
         )
