@@ -76,13 +76,13 @@ export default (hostApi) => {
   // the existing entity) so no captured handle is needed for the add.
   const moveEffect = hostApi.runtime.setEffect({
     name: string.of("move-entity"),
-    apply: (context) => {
-      const args = globalThis.__actionArgs
-      if (!args) return
-      const entityId = String(args.entityId)
-      const from = String(args.from)
-      const to = String(args.to)
-      if (!entityId || !from || !to || from === to) return
+    // The drag payload travels as the effect input: the move action emits it,
+    // prepare passes it through, apply receives it as `output`.
+    prepare: (context, input) => input,
+    apply: (context, output) => {
+      const entityId = output.entityId
+      const from = output.from
+      const to = output.to
       context
         .getMutableEntityBy({
           filters: [(e) => e.id.isContainingExactly(string.of(entityId))],

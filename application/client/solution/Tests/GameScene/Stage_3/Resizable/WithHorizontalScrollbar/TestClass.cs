@@ -11,11 +11,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.Resizable.WithHorizontalScr
 [TestSuite]
 public partial class TestClass : Steps
 {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_horizontal_overflow_panel_it_should_resize_from_the_right_edge()
     {
+        CleanupArchive();
         var scene = await Setup();
         var panel = scene.GetWindowOrNull("resizable-hscroll");
         Assertions.AssertThat(panel != null)
@@ -35,11 +36,12 @@ public partial class TestClass : Steps
         ClearSimulatedMouse();
     }
 
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_horizontal_overflow_panel_it_should_resize_from_the_left_edge()
     {
+        CleanupArchive();
         var scene = await Setup();
         var panel = scene.GetWindowOrNull("resizable-hscroll");
         Assertions.AssertThat(panel != null)

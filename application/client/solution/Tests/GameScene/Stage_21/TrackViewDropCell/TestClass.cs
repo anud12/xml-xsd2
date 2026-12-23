@@ -7,8 +7,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackViewDropCell;
 
 [TestSuite]
 public class TestClass : Steps {
+    [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000), RequireGodotRuntime]
-    public async Task TrackViewDropCell_live_drops_distinguish_signed_keys_from_no_cell() {
+    public async Task Given_live_drops_they_should_distinguish_signed_keys_from_no_cell() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/drop_highlight.png", "drop_highlight.png")

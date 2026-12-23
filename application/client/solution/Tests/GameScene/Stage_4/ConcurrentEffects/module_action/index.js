@@ -12,6 +12,8 @@ export default (hostApi) => {
   const recurEffect = hostApi.runtime.setEffect({
     name: string.of("recur"),
     reoccurAfterMs: () => {
+      // Module-local JS counter: no expression surface exists for plain
+      // JS state under the test runtime shim, so the guard stays imperative.
       if (rCount >= 5) return maybe.none()
       return maybe.of(number.of(1))
     },

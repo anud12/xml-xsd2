@@ -10,10 +10,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Expression.ListReadOnlyExpr
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
-    public void map_returns_a_list_of_the_mapped_element_type()
+    public void Given_a_mapped_list_expression_it_should_return_the_mapped_element_type()
     {
+        CleanupArchive();
         // The assertion lives in src/index.js (JSDoc). The lint (`tsc --noEmit`)
         // validates it; a wrong `map` signature makes the lint fail. The lint
         // is scoped to THIS module (generated tsconfig extending the solution's):

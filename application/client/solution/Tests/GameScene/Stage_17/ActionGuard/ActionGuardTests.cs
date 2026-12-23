@@ -2,7 +2,7 @@ using Godot;
 using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage17;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_17.ActionGuard;
 
 [TestSuite]
 public class ActionGuardTests : Steps
@@ -16,9 +16,10 @@ public class ActionGuardTests : Steps
         RuntimeInterop.DrainActionDenials();
     }
 
+    [TestCategory("Stage_17")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
-    public async Task Viewer_shows_guard_denial_message()
+    public async Task Given_a_guard_denial_the_viewer_should_show_its_message()
     {
         LoadModule();
         var host = LoadSceneForTest("res://Tests/GameScene/Stage_17/ActionGuard/ViewerHost.tscn");
@@ -36,9 +37,10 @@ public class ActionGuardTests : Steps
         AssertPanelThat(viewer).ViewportMatches("viewer-after.png");
     }
 
+    [TestCategory("Stage_17")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
-    public async Task Viewer_stacks_denials_and_fades_each_independently()
+    public async Task Given_stacked_denials_the_viewer_should_fade_each_independently()
     {
         LoadModule();
         var host = LoadSceneForTest("res://Tests/GameScene/Stage_17/ActionGuard/ViewerHost.tscn");
@@ -86,9 +88,10 @@ public class ActionGuardTests : Steps
         AssertPanelThat(viewer).ViewportMatches("viewer-before.png");
     }
 
+    [TestCategory("Stage_17")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
-    public async Task Viewer_stacks_appended_messages_with_denial_and_fades_independently()
+    public async Task Given_appended_messages_with_a_denial_the_viewer_should_stack_and_fade_them_independently()
     {
         LoadModule();
         var host = LoadSceneForTest("res://Tests/GameScene/Stage_17/ActionGuard/ViewerHost.tscn");
@@ -121,8 +124,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(stack.GetChildCount()).IsEqual(2);
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void Appended_messages_are_drained_in_order()
+    public void Given_appended_messages_they_should_drain_in_order()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("append", "append-data-actor");
@@ -134,8 +138,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(RuntimeInterop.DrainActionDenials().Length).IsEqual(0);
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void Effect_apply_message_is_drained_after_tick()
+    public void Given_an_effect_apply_message_it_should_drain_after_the_tick()
     {
         LoadModule();
         RuntimeInterop.emitAction("emit-message-effect");
@@ -147,8 +152,9 @@ public class ActionGuardTests : Steps
     }
 
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void False_guard_denies_and_drains_composed_message()
+    public void Given_a_false_guard_it_should_deny_and_drain_the_composed_message()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("denied", "actor-1");
@@ -159,8 +165,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(RuntimeInterop.DrainActionDenials().Length).IsEqual(0);
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void Join_prefix_and_suffix_resolve()
+    public void Given_join_prefix_and_suffix_they_should_resolve()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("composed", "composed-actor");
@@ -169,8 +176,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(messages[0]).IsEqual("[a-b]");
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void Guard_exception_is_reported_as_denial()
+    public void Given_a_guard_exception_it_should_be_reported_as_a_denial()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("broken", "broken-actor");
@@ -180,8 +188,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(RuntimeInterop.GetActorActiveAction("broken-actor")).IsEqual("");
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void Equal_value_is_denied()
+    public void Given_an_equal_value_guard_it_should_deny()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("boundary", "boundary-actor");
@@ -191,8 +200,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(messages[0]).IsEqual("equal");
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void True_guard_runs_apply()
+    public void Given_a_true_guard_it_should_run_apply()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("allowed", "allowed-actor");
@@ -200,8 +210,9 @@ public class ActionGuardTests : Steps
         Assertions.AssertThat(RuntimeInterop.DrainActionDenials().Length).IsEqual(0);
     }
 
+    [TestCategory("Stage_17")]
     [TestCase]
-    public void Absent_guard_runs_apply()
+    public void Given_an_absent_guard_it_should_run_apply()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("unguarded", "unguarded-actor");

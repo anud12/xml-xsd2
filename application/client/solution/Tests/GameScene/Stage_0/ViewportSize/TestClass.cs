@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.ViewportSize;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ViewportIsSize_it_should_match_declared_window_dimensions() {
+    public async Task Given_declared_window_dimensions_the_viewport_should_match_them() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -26,7 +27,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("tall")
                 .ViewportIsSize(50, 200);
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -35,10 +35,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ViewportIsSize_it_should_fail_when_size_is_wrong() {
+    public async Task Given_wrong_window_dimensions_it_should_fail_the_size_assertion() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

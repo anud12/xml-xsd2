@@ -65,10 +65,11 @@ export default (hostApi) => {
   //    value and move the land from "lands" into "inventory".
   const purchaseEffect = hostApi.runtime.setEffect({
     name: string.of("inventory-purchase"),
-    apply: (context) => {
-      const landId = globalThis.__actionArgs && globalThis.__actionArgs.entityId
-      if (landId === undefined || landId === null) return
-      const idStr = String(landId)
+    // The buy action emits the land id as the effect input; prepare passes
+    // it through and apply receives it as `output`.
+    prepare: (context, input) => input,
+    apply: (context, output) => {
+      const idStr = output.entityId
 
       let cost = number.of(0)
       context

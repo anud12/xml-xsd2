@@ -3,7 +3,6 @@ export default (hostApi) => {
   const runtime = hostApi.runtime
   const { string, number, maybe } = runtime
   const idFilter = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
-  const uid = (u) => (typeof u === "string" ? u : String(u.id && u.id.value !== undefined ? u.id.value : u.id))
 
   // 10x10 cell grid: sizeX/sizeY are the INCLUSIVE maximum cells (0..9).
   // unit-1 is declared first so the group's entityListMap can carry the
@@ -54,7 +53,7 @@ export default (hostApi) => {
       // (0,0) to (4,0); A* must detour around it via the y=4 corridor.
       /** @type {Array<[number, number]>} */
       const blocked = [[2, 0], [2, 1], [2, 2], [2, 3]]
-      ctx.getMutableEntityBy(idFilter(uid(output.entityId))).forEach((u) => {
+      ctx.getMutableEntityBy(idFilter(output.entityId)).forEach((u) => {
         const r = u.withEffectExtensions(ctx, [route]).extensions.route
         r.setGoal({ groupId: string.of("map"), x: output.x, y: output.y, speed: number.of(1) })
         r.advance(blocked)
@@ -62,9 +61,9 @@ export default (hostApi) => {
     },
     reoccurAfterMs: (ctx, executionCount, input) => {
       let target = input.entityId
-      ctx.getEntityBy(idFilter(uid(input.entityId))).forEach((u) => { target = u })
+      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => { target = u })
       const active = target.withReadOnlyExtensions([route]).extensions.route.active()
-      return active.isPresent().value ? maybe.of(number.of(1)) : maybe.none()
+      return active.isPresent().ifTrue(() => maybe.of(number.of(1))).or(() => maybe.none())
     },
   })
 
@@ -73,8 +72,8 @@ export default (hostApi) => {
   const rtsMove = runtime.setAction({
     name: string.of("rts-move-to-cell"),
     apply: (ctx) => {
-      const target = ctx.args && ctx.args.unit !== undefined ? ctx.args.unit : ctx.actor
-      ctx.emitEffect(move, { entityId: uid(target), x: ctx.args.x, y: ctx.args.y })
+      const targetId = ctx.args.unit ?? ctx.actor.id.value
+      ctx.emitEffect(move, { entityId: targetId, x: ctx.args.x, y: ctx.args.y })
     },
   })
 

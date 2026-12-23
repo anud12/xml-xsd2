@@ -4,10 +4,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Background.PaintMode;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_with_explicit_paint_it_should_resolve_and_render_each_mode() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -40,7 +41,6 @@ public class TestClass : Steps {
                     sliceWidth: 2, sliceHeight: 2)
                 .ReferenceBackground("module/expected-stretch.png", 120, 80);
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

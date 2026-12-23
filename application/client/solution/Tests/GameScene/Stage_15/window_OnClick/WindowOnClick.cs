@@ -16,7 +16,8 @@ public class WindowOnClick : Steps {
     [TestCategory("Stage_15")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task it_should_replay_a_replay_file_and_fire_the_actions() {
+    public async Task Given_a_committed_replay_file_it_should_replay_and_fire_the_recorded_actions() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -36,7 +37,6 @@ public class WindowOnClick : Steps {
             Assertions.AssertThat(replayed).IsEqual(2);
             AssertRuntimeOutputContains("___From module buy fired line___");
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -50,7 +50,8 @@ public class WindowOnClick : Steps {
     [TestCategory("Stage_15")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task it_should_validate_the_emitted_replay_file() {
+    public async Task Given_recorded_clicks_it_should_emit_a_replay_file_that_validates() {
+        CleanupArchive();
         try {
             var expected = UiTraceability.ReadFile(Path.Combine(TestDir(), "buy-btn.expected.replay.jsonl"));
             string actualPath = Path.Combine(TestDir(), "buy-btn.actual.replay.jsonl");
@@ -78,7 +79,6 @@ public class WindowOnClick : Steps {
             Assertions.AssertThat(File.Exists(actualPath)).IsTrue();
             Assertions.AssertThat(UiTraceability.ValidateFile(actualPath)).IsEqual(expected.Count);
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -94,7 +94,8 @@ public class WindowOnClick : Steps {
     [TestCategory("Stage_15")]
     [TestCase]
     [RequireGodotRuntime]
-    public void it_should_reject_replay_lines_that_violate_the_schema() {
+    public void Given_replay_lines_violating_the_schema_it_should_reject_them() {
+        CleanupArchive();
         try {
             // A well-formed line validates (no exception).
             UiTraceability.ValidateEvent(

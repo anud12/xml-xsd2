@@ -8,6 +8,7 @@ public class AreaNoPresenceTests : Steps
 {
     [TestCategory("Stage_11")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_entity_without_area_it_should_yield_no_presence()
     {
         CleanupArchive();

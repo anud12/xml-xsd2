@@ -8,6 +8,7 @@ public class ContainerEntityListBackgroundAnimFfiTests : Steps {
 
     [TestCategory("Stage_7")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_entity_list_item_with_background_animation_when_reoccurring_effect_adds_entities_the_effects_should_still_execute() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

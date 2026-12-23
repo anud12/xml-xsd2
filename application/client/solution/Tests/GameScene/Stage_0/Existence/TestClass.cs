@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Existence;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task IsNonNull_it_should_pass_for_a_declared_window_and_fail_message_on_null() {
+    public async Task Given_a_declared_window_it_should_be_found_with_a_message_on_null() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -21,7 +22,6 @@ public class TestClass : Steps {
 
             scene.AssertPanelThat("base").IsNonNull();
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -30,10 +30,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task IsNonNull_it_should_fail_for_a_missing_window() {
+    public async Task Given_a_missing_window_it_should_fail_with_a_clear_message() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

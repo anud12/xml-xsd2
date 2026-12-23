@@ -7,11 +7,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Font.SizeChange;
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task FontSize_small_applies_correct_size()
+    public async Task Given_a_small_font_size_it_should_apply_the_correct_size()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js")
@@ -43,11 +44,12 @@ public class TestClass : Steps
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task FontSize_large_applies_correct_size()
+    public async Task Given_a_large_font_size_it_should_apply_the_correct_size()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js")

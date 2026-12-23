@@ -17,10 +17,8 @@ export default (hostApi) => {
           .map(t => t.isContainingExactly(string.of("panel-hero")))
           .orElse(hostApi.runtime.condition.of(false))
       ]}).exactlyOne().ifPresent((entity) => {
-        const cur = Number("" + entity.number_map.get("px").orElse(number.of(0)))
-        hostApi.runtime.log("bump cur=" + cur)
-        entity.number_map.put("px", () => hostApi.runtime.maybe.of(number.of(cur + 15)))
-        hostApi.runtime.log("bump put done")
+        const cur = entity.number_map.get("px").orElse(number.of(0))
+        entity.number_map.put("px", () => hostApi.runtime.maybe.of(cur.sum(number.of(15))))
       })
     }
   })
@@ -106,10 +104,8 @@ export default (hostApi) => {
           .map(t => t.isContainingExactly(string.of("panel-hero")))
           .orElse(hostApi.runtime.condition.of(false))
       ]}).exactlyOne().ifPresent((entity) => {
-        const cur = Number("" + entity.number_map.get("qx").orElse(number.of(0)))
-        hostApi.runtime.log("bump-panel cur=" + cur)
-        entity.number_map.put("qx", () => hostApi.runtime.maybe.of(number.of(cur + 15)))
-        hostApi.runtime.log("bump-panel put done")
+        const cur = entity.number_map.get("qx").orElse(number.of(0))
+        entity.number_map.put("qx", () => hostApi.runtime.maybe.of(cur.sum(number.of(15))))
       })
     }
   })

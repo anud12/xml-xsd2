@@ -7,9 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackViewDynamicChildren;
 [TestSuite]
 public partial class TestClass : Steps
 {
+    [TestCategory("Stage_21")]
     [TestCase, RequireGodotRuntime]
-    public async Task Entity_position_update_preserves_item_id()
+    public async Task Given_an_entity_position_update_it_should_preserve_the_item_id()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/window-bg.png", "window-bg.png")
             .EnsureDllAccessible().ProcessArchive();

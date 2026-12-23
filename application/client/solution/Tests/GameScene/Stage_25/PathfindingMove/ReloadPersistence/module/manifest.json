@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-reload","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-reload",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

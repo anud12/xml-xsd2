@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-set-goal","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-set-goal",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

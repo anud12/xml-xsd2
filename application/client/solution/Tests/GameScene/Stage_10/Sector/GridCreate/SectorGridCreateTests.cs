@@ -6,6 +6,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_10.Sector.GridCreate;
 [TestSuite]
 public class SectorGridCreateTests : Steps
 {
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_a_container_with_a_sector_it_should_place_a_cell_with_openings()
     {

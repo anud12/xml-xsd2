@@ -6,6 +6,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_10.Sector.PortalLinks;
 [TestSuite]
 public class SectorPortalLinksTests : Steps
 {
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_facing_equal_openings_it_should_form_one_full_portal()
     {
@@ -32,6 +33,7 @@ public class SectorPortalLinksTests : Steps
         Assertions.AssertThat(p.B.Length).IsEqual(4);
     }
 
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_one_walled_side_it_should_form_no_portal()
     {
@@ -47,6 +49,7 @@ public class SectorPortalLinksTests : Steps
         Assertions.AssertThat(grid!.Portals.Count).IsEqual(0);
     }
 
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_mismatched_lengths_it_should_center_the_portal()
     {
@@ -70,6 +73,7 @@ public class SectorPortalLinksTests : Steps
         Assertions.AssertThat(p.B.Span).IsEqual(0);
     }
 
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_a_concave_pocket_it_should_form_a_two_cycle()
     {

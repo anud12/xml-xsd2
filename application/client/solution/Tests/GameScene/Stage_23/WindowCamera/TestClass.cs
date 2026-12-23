@@ -37,9 +37,11 @@ public partial class TestClass : Steps
         return camera;
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_declaration_combinations_and_limit_zero_round_trip()
+    public async Task Given_camera_declaration_combinations_they_and_limit_zero_should_round_trip()
     {
+        CleanupArchive();
         var scene = await Setup();
         await AssertPanelThat(scene.Root.FindWindowById("camera-omitted")!).AssertRenderMatches("declaration_omitted.png");
         await AssertPanelThat(scene.Root.FindWindowById("camera-empty")!).AssertRenderMatches("declaration_empty.png");
@@ -57,9 +59,11 @@ public partial class TestClass : Steps
         Assertions.AssertThat(sceneRootCameraActive("camera-pan")).IsTrue();
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_adds_transform_layer_without_changing_one_to_one_layout()
+    public async Task Given_a_camera_it_should_add_a_transform_layer_without_changing_the_one_to_one_layout()
     {
+        CleanupArchive();
         var scene = await Setup();
         var plain = scene.Root.FindWindowById("camera-plain");
         await AssertPanelThat(plain!).AssertRenderMatches("transform_plain.png");
@@ -72,9 +76,11 @@ public partial class TestClass : Steps
         Assertions.AssertThat(camera.CameraPan).IsEqual(Vector2.Zero);
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_window_preserves_one_to_one_child_layout()
+    public async Task Given_a_camera_window_it_should_preserve_the_one_to_one_child_layout()
     {
+        CleanupArchive();
         var scene = await Setup();
         var cam = scene.Root.FindWindowById("camera-layout")!; var plain = scene.Root.FindWindowById("plain-layout")!;
         await AssertPanelThat(cam).AssertRenderMatches("layout_camera.png");
@@ -87,9 +93,11 @@ public partial class TestClass : Steps
         Assertions.AssertThat(cameraRect.Size).IsEqual(plainRect.Size);
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_window_title_drag_still_moves_window()
+    public async Task Given_a_camera_window_its_title_drag_should_still_move_the_window()
     {
+        CleanupArchive();
         var scene = await Setup();
         var window = scene.Root.FindWindowById("camera-title")!; await AssertPanelThat(window).AssertRenderMatches("title_before.png"); var before = window.GlobalPosition;
         var start = before + new Vector2(30, 10); var delta = new Vector2(25, 18); var viewport = runner.Scene().GetViewport();
@@ -102,9 +110,11 @@ public partial class TestClass : Steps
         Assertions.AssertThat(window.CameraPan).IsEqual(Vector2.Zero);
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_window_screen_anchoring_still_positions()
+    public async Task Given_a_camera_window_it_should_still_position_by_screen_anchoring()
     {
+        CleanupArchive();
         var scene = await Setup();
         var camera = scene.Root.FindWindowById("camera-anchor")!; var plain = scene.Root.FindWindowById("plain-anchor")!;
         await AssertPanelThat(camera).AssertRenderMatches("anchor_camera.png");
@@ -112,9 +122,11 @@ public partial class TestClass : Steps
         Assertions.AssertThat(camera.GlobalPosition).IsEqual(plain.GlobalPosition);
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_window_resize_still_works()
+    public async Task Given_a_camera_window_resize_should_still_work()
     {
+        CleanupArchive();
         var scene = await Setup();
         var window = scene.Root.FindWindowById("camera-resize")!; await AssertPanelThat(window).AssertRenderMatches("resize_initial.png"); var before = window.Size; var clip = window.CameraClip!;
         Assertions.AssertThat(window.CameraActive).IsTrue();
@@ -143,9 +155,11 @@ public partial class TestClass : Steps
         }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_grab_pan_follows_pointer_and_stops()
+    public async Task Given_a_grab_pan_it_should_follow_the_pointer_and_stop()
     {
+        CleanupArchive();
         var oldMode = UiCameraOptions.PanMode;
         try
         {
@@ -178,9 +192,11 @@ public partial class TestClass : Steps
         finally { UiCameraOptions.PanMode = oldMode; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_pan_middle_button_pans_over_inner_panel()
+    public async Task Given_a_middle_button_over_an_inner_panel_it_should_pan()
     {
+        CleanupArchive();
         var oldMode = UiCameraOptions.PanMode;
         try
         {
@@ -211,9 +227,11 @@ public partial class TestClass : Steps
         finally { UiCameraOptions.PanMode = oldMode; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_steer_pan_moves_at_constant_rate()
+    public async Task Given_a_steer_pan_it_should_move_at_a_constant_rate()
     {
+        CleanupArchive();
         var oldMode = UiCameraOptions.PanMode; var oldDead = UiCameraOptions.SteerDeadZone; var oldRange = UiCameraOptions.SteerFullRange; var oldSpeed = UiCameraOptions.PanSpeed;
         try
         {
@@ -237,9 +255,11 @@ public partial class TestClass : Steps
         finally { UiCameraOptions.PanMode = oldMode; UiCameraOptions.SteerDeadZone = oldDead; UiCameraOptions.SteerFullRange = oldRange; UiCameraOptions.PanSpeed = oldSpeed; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_steer_pan_dead_zone_still()
+    public async Task Given_a_steer_pan_in_the_dead_zone_it_should_stay_still()
     {
+        CleanupArchive();
         var oldMode = UiCameraOptions.PanMode; var oldDead = UiCameraOptions.SteerDeadZone;
         try
         {
@@ -256,9 +276,11 @@ public partial class TestClass : Steps
         finally { UiCameraOptions.PanMode = oldMode; UiCameraOptions.SteerDeadZone = oldDead; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_steer_pan_stops_on_release()
+    public async Task Given_a_released_steer_pan_it_should_stop()
     {
+        CleanupArchive();
         var oldMode = UiCameraOptions.PanMode; var oldDead = UiCameraOptions.SteerDeadZone;
         try
         {
@@ -279,9 +301,11 @@ public partial class TestClass : Steps
         finally { UiCameraOptions.PanMode = oldMode; UiCameraOptions.SteerDeadZone = oldDead; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_edge_pan_pans_at_window_edge()
+    public async Task Given_a_pointer_at_the_window_edge_it_should_pan()
     {
+        CleanupArchive();
         var oldEnabled = UiCameraOptions.EdgePanEnabled;
         try
         {
@@ -305,9 +329,11 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); UiCameraOptions.EdgePanEnabled = oldEnabled; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_edge_pan_top_band_starts_below_title()
+    public async Task Given_the_top_edge_band_it_should_start_below_the_title()
     {
+        CleanupArchive();
         var oldEnabled = UiCameraOptions.EdgePanEnabled;
         try
         {
@@ -333,9 +359,11 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); UiCameraOptions.EdgePanEnabled = oldEnabled; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_edge_pan_inert_when_pointer_not_near_window_edge()
+    public async Task Given_a_pointer_not_near_the_window_edge_it_should_stay_inert()
     {
+        CleanupArchive();
         var oldEnabled = UiCameraOptions.EdgePanEnabled;
         try
         {
@@ -349,9 +377,11 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); UiCameraOptions.EdgePanEnabled = oldEnabled; }
     }
 
+    [TestCategory("Stage_23")]
     [TestCase, RequireGodotRuntime]
-    public async Task Camera_edge_pan_respects_player_pref()
+    public async Task Given_the_player_pref_it_should_respect_the_edge_pan_setting()
     {
+        CleanupArchive();
         var oldEnabled = UiCameraOptions.EdgePanEnabled;
         try
         {

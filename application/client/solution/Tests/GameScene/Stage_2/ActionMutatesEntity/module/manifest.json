@@ -1,4 +1,6 @@
 {
+  "id": "module",
   "name": "action-mutates-entity",
+  "version": "1.0.0",
   "entry": "index.js"
 }

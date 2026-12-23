@@ -7,11 +7,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Expression.ListReadOnlyExpr
 [TestSuite]
 public partial class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task count_reflects_size_of_entity_list()
+    public async Task Given_the_list_expression_count_it_should_reflect_the_list_size()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -32,11 +33,12 @@ public partial class TestClass : Steps
         assertions.HasContentText("2");
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task count_updates_when_the_list_changes()
+    public async Task Given_the_list_changes_the_count_expression_should_update()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

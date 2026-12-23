@@ -7,11 +7,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_13.HoverWindow;
 [TestSuite]
 public partial class TestClass : Steps
 {
-    [TestCategory("Step_13")]
+    [TestCategory("Stage_13")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Hover_window_is_reconciled_on_enter_and_exit()
+    public async Task Given_hover_enter_and_exit_it_should_reconcile_the_hover_window()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js")

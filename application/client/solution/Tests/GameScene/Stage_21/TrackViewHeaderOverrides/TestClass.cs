@@ -7,9 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackViewHeaderOverrides;
 [TestSuite]
 public partial class TestClass : Steps
 {
+    [TestCategory("Stage_21")]
     [TestCase, RequireGodotRuntime]
-    public async Task Header_overrides_preserve_defaults_and_insets()
+    public async Task Given_header_overrides_they_should_preserve_defaults_and_insets()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/window-bg.png", "window-bg.png")
             .AddFileToArchive("module/member.png", "member.png").EnsureDllAccessible().ProcessArchive();

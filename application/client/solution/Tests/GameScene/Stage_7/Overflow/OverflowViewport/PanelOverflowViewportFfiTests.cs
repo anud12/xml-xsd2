@@ -2,7 +2,7 @@ using GdUnit4;
 using Godot;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.OverflowViewport;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.Overflow.OverflowViewport;
 
 [TestSuite]
 public partial class PanelOverflowViewportFfiTests : Steps {
@@ -11,6 +11,7 @@ public partial class PanelOverflowViewportFfiTests : Steps {
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_overflow_list_when_painted_it_should_clip_the_content_to_the_panel() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -43,6 +44,7 @@ public partial class PanelOverflowViewportFfiTests : Steps {
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_overflow_list_when_dragging_the_scrollbar_it_should_scroll_the_content() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -109,6 +111,7 @@ public partial class PanelOverflowViewportFfiTests : Steps {
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_window_overflow_when_pass_through_entity_list_overflows_it_should_show_a_horizontal_scrollbar() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

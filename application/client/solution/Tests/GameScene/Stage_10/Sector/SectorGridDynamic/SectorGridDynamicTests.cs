@@ -11,7 +11,7 @@ public class SectorGridDynamicTests : Steps
     [TestCategory("Stage_10")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task New_sector_created_by_effect_links_and_updates_view()
+    public async Task Given_a_new_sector_created_by_an_effect_it_should_link_and_update_the_view()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -44,7 +44,6 @@ public class SectorGridDynamicTests : Steps
         Assertions.AssertThat(unlinked).IsNotNull();
         Assertions.AssertThat(unlinked!.Position == new Vector2(40, 37) && unlinked.Size == new Vector2(40, 6)).IsTrue();
         Assertions.AssertThat(scene.GetWindowOrNull("caveview-portal-0")).IsNull();
-        DebugSaveScreenshot("debug_initial.png");
 
         // ---- Fire the action: action -> effect -> setEntity(room-b). ---
         RuntimeInterop.emitAction("build-room");
@@ -90,6 +89,5 @@ public class SectorGridDynamicTests : Steps
         // first run, compared after.
         scene.AssertPanelThat("caveview").ViewportMatches("expected.png");
 
-        DebugSaveScreenshot("debug.png");
     }
 }

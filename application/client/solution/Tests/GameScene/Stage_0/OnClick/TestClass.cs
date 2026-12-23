@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.OnClick;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task AssertRuntimeOutputContains_it_should_see_action_logs_emitted_by_routed_clicks() {
+    public async Task Given_routed_clicks_it_should_see_their_action_logs_in_the_runtime_output() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -34,7 +35,6 @@ public class TestClass : Steps {
             await runner.SimulateFrames(1);
             AssertRuntimeOutputContains("___From module childAction fired line___");
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -43,10 +43,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task AssertRuntimeOutputContains_it_should_fail_for_an_action_that_never_fired() {
+    public async Task Given_an_action_that_never_fired_it_should_be_absent_from_the_runtime_output() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

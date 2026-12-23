@@ -7,8 +7,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackViewPanel;
 [TestSuite]
 public partial class TestClass : Steps
 {
+    [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000), RequireGodotRuntime]
-    public async Task Empty_cell_click_reaches_view()
+    public async Task Given_an_empty_cell_click_it_should_reach_the_view()
     {
         try
         {
@@ -39,8 +40,9 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000), RequireGodotRuntime]
-    public async Task Click_and_hover_use_track_cells()
+    public async Task Given_click_and_hover_they_should_use_the_track_cells()
     {
         try
         {

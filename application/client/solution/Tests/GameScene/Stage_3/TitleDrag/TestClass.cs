@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.TitleDrag;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_titled_window_it_should_render_the_title_strip_and_inset_the_content() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -58,7 +59,6 @@ public partial class TestClass : Steps {
                 .OverrideFailureMessage("flow content must be inset below the title strip")
                 .IsEqual(20f);
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {
@@ -68,10 +68,11 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_titled_window_it_should_move_when_dragging_the_title_bar() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -93,7 +94,6 @@ public partial class TestClass : Steps {
             AssertPanelThat(panel).IsPositionEqual(140, 130);
             AssertPanelThat(panel).ViewportIsSize(200, 120);
 
-            DebugSaveScreenshot("dragged.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {
@@ -103,10 +103,11 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_titled_resizable_window_it_should_keep_the_top_edge_resize_over_the_strip() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -130,7 +131,6 @@ public partial class TestClass : Steps {
             AssertPanelThat(panel).ViewportIsSize(200, 90);
             AssertPanelThat(panel).IsPositionEqual(400, 130);
 
-            DebugSaveScreenshot("resized.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {
@@ -140,10 +140,11 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_multi_frame_title_background_it_advances_over_ticks() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
                 .AddFileToArchive("module/border.png", "border.png")

@@ -10,10 +10,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Expression.ContainerReadOnl
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
-    public void entities_are_typed_as_array_readonly_expression_of_entity()
+    public void Given_the_container_expression_its_entities_should_be_typed_as_array_readonly_expression_of_entity()
     {
+        CleanupArchive();
         // The assertion lives in src/index.js (JSDoc). The lint (`tsc --noEmit`)
         // validates it; a wrong `entities` type makes the lint fail. The lint
         // is scoped to THIS module (generated tsconfig extending the solution's):

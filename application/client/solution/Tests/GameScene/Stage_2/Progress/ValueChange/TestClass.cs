@@ -6,10 +6,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Progress.ValueChange;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_x_the_bar_should_update_when_the_bound_value_changes() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

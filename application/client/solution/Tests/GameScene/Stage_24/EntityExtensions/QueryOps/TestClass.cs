@@ -7,9 +7,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_24.EntityExtensions.QueryOps;
 
 [TestSuite]
 public partial class TestClass : Steps {
+    [TestCategory("Stage_24")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task QueryOps() {
+    public async Task Given_query_ops_they_should_compute_distance_and_length() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")

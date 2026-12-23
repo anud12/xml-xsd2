@@ -8,9 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackView;
 [TestSuite]
 public partial class TestClass : Steps
 {
+    [TestCategory("Stage_21")]
     [TestCase, RequireGodotRuntime]
-    public async Task Track_lengths_and_header_lengths_resolve_geometry()
+    public async Task Given_track_and_header_lengths_they_should_resolve_the_geometry()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/member.png", "member.png").AddFileToArchive("module/window-bg.png", "window-bg.png").EnsureDllAccessible().ProcessArchive();
         var scene = await AttachUiScene();
         await runner.SimulateFrames(5);
@@ -25,9 +27,11 @@ public partial class TestClass : Steps
         AssertPanelThat(scene.Root.FindWindowById("$$trackViewHeader:tracks:left:1")!).IsNonNull().IsPositionEqual(0, 35).ViewportIsSize(10, 25);
     }
 
+    [TestCategory("Stage_21")]
     [TestCase, RequireGodotRuntime]
-    public async Task Header_mutations_round_trip()
+    public async Task Given_header_mutations_they_should_round_trip()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/member.png", "member.png").AddFileToArchive("module/window-bg.png", "window-bg.png").EnsureDllAccessible().ProcessArchive();
         var scene = await AttachUiScene();
         await runner.SimulateFrames(5);

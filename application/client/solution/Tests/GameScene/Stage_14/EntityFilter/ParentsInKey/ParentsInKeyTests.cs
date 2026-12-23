@@ -17,14 +17,14 @@ public class ParentsInKeyTests : Steps
         Assertions.AssertThat(RuntimeInterop.ReadEntityTextValue(key == "unlisted" ? "unlisted" : "candidate", key)).IsEqual("yes");
     }
 
-    [TestCategory("Stage_14"), TestCase] public void Key_match() => AssertCheck("match");
-    [TestCategory("Stage_14"), TestCase] public void Key_no_match() => AssertCheck("noMatch");
-    [TestCategory("Stage_14"), TestCase] public void Unlisted_candidate() => AssertCheck("unlisted");
-    [TestCategory("Stage_14"), TestCase] public void Any_parent() => AssertCheck("any");
-    [TestCategory("Stage_14"), TestCase] public void Deduplication() => AssertCheck("dedup");
-    [TestCategory("Stage_14"), TestCase] public void Ordering() => AssertCheck("ordering");
-    [TestCategory("Stage_14"), TestCase] public void Chained_hasEntity() => AssertCheck("has");
-    [TestCategory("Stage_14"), TestCase] public void Chained_findBy() => AssertCheck("find");
-    [TestCategory("Stage_14"), TestCase] public void Malformed_and_throwing_key_tests() => AssertCheck("malformed");
-    [TestCategory("Stage_14"), TestCase] public void Composition() => AssertCheck("composition");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_a_matching_parent_chain_key_it_should_find_the_entity() => AssertCheck("match");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_a_non_matching_parent_chain_key_it_should_not_find_the_entity() => AssertCheck("noMatch");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_an_unlisted_candidate_entity_it_should_still_match_by_key() => AssertCheck("unlisted");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_an_any_parent_filter_it_should_match_any_chain_position() => AssertCheck("any");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_duplicate_chain_keys_it_should_deduplicate_the_matches() => AssertCheck("dedup");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_a_constrained_chain_order_it_should_match_only_the_ordered_chain() => AssertCheck("ordering");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_a_chained_has_entity_filter_it_should_narrow_the_matches() => AssertCheck("has");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_a_chained_find_by_filter_it_should_narrow_the_matches() => AssertCheck("find");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_malformed_and_throwing_keys_it_should_reject_them_gracefully() => AssertCheck("malformed");
+    [TestCategory("Stage_14"), TestCase, RequireGodotRuntime] public void Given_composed_parent_chain_filters_it_should_combine_the_predicates() => AssertCheck("composition");
 }

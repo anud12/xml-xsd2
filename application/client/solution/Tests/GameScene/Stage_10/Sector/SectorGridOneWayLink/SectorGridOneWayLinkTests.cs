@@ -11,7 +11,7 @@ public class SectorGridOneWayLinkTests : Steps
     [TestCategory("Stage_10")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task One_way_opening_towards_A_does_not_link()
+    public async Task Given_a_one_way_opening_towards_A_it_should_not_link()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -35,7 +35,6 @@ public class SectorGridOneWayLinkTests : Steps
 
         Assertions.AssertThat(scene.GetWindowOrNull("caveview-portal-0")).IsNull();
         Assertions.AssertThat(scene.GetWindowOrNull("caveview-unlinked-0")).IsNull();
-        DebugSaveScreenshot("debug_initial.png");
 
         // ---- Fire the action: action -> effect -> setEntity(room-b). ---
         // room-b appears at (1,0), east of A, with a WEST opening facing A.
@@ -74,6 +73,5 @@ public class SectorGridOneWayLinkTests : Steps
         // first run, compared after.
         scene.AssertPanelThat("caveview").ViewportMatches("expected.png");
 
-        DebugSaveScreenshot("debug.png");
     }
 }

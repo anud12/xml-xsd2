@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.ResizableAspect;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_keep_aspect_resizable_panel_it_should_preserve_ratio_when_growing_bottom_right() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -53,10 +54,11 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_keep_aspect_resizable_panel_it_should_preserve_ratio_when_shrinking_top_left() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

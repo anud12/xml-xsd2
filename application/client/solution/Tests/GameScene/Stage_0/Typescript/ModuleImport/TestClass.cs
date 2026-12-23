@@ -10,10 +10,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Typescript.ModuleImport;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task EmittedModule_it_should_build_the_typescript_module_and_load_it() {
+    public async Task Given_a_typescript_module_it_should_build_and_load_it() {
+        CleanupArchive();
         try {
             var stageDir = BuildModule();
 
@@ -32,7 +33,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("base").IsNonNull();
             scene.AssertPanelThat("offset").IsNonNull();
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

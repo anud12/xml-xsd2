@@ -26,7 +26,8 @@ public class DragDropVisualTests : Steps {
     [TestCategory("Stage_16")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task it_should_show_ghost_and_drop_feedback_and_complete_the_drop() {
+    public async Task Given_a_drag_it_should_show_ghost_and_drop_feedback_and_complete_the_drop() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -219,7 +220,6 @@ public class DragDropVisualTests : Steps {
                 RuntimeInterop.ReadEntityNumberValue("game", "value"))).IsEqual(90.0);
             AssertRuntimeOutputContains("___From module dragdrop visual onDrop fired line___");
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

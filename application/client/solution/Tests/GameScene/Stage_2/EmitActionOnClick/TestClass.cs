@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.EmitActionOnClick;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_emit_action_on_click() {
+        CleanupArchive();
         try {
             // I create a module from the first folder
             AddFileToArchive("module/index.js", "index.js")

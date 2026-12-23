@@ -10,15 +10,17 @@ const entry = (hostApi) => {
   const tick = hostApi.runtime.setEffect({
     name: string.of("tick"),
     reoccurAfterMs: (context) => {
-      const current = Number(
-        context
-          .getEntityBy({
-            filters: [(e) => e.id.isContainingExactly(string.of("obj"))],
-          })
-          .map((el) => el.number_map.get("counter").orElse(number.of(0))),
-      )
-      if (current <= 0) return maybe.none()
-      return maybe.of(number.of(1))
+      const current = context
+        .getEntityBy({
+          filters: [(e) => e.id.isContainingExactly(string.of("obj"))],
+        })
+        .map((el) => el.number_map.get("counter").orElse(number.of(0)))
+        .exactlyOne()
+        .orElse(number.of(0))
+      return current
+        .isLessOrEqualTo(number.of(0))
+        .ifTrue(() => maybe.none())
+        .or(() => maybe.of(number.of(1)))
     },
     apply: (context) => {
       context

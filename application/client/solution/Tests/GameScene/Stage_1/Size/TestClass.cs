@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_1.Size;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_1")]
+    [TestCategory("Stage_1")]
     [TestCase(Timeout = 1_000)]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_load_the_panel_into_the_scene() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

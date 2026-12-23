@@ -5,10 +5,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Progress;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_x_the_panel_should_have_the_declared_geometry() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -33,10 +34,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_y_the_panel_should_have_the_declared_geometry() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -61,10 +63,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_x_the_viewport_should_match_the_reference() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -90,10 +93,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_y_the_viewport_should_match_the_reference() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

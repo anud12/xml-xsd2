@@ -8,8 +8,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_5.ElapsedTimeUnits;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_5")] [TestCase] [RequireGodotRuntime]
+    [TestCategory("Stage_5")] [TestCase] [RequireGodotRuntime]
     public async Task Given_RunIteration_should_increment_elapsed_time() {
+        CleanupArchive();
         // I create a module from the first folder
         AddFileToArchive("module/index.js", "index.js")
             .EnsureDllAccessible()

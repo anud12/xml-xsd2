@@ -1,1 +1,6 @@
-{"name":"entity-extensions","entry":"index.js"}
+{
+  "id": "module",
+  "name": "entity-extensions",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

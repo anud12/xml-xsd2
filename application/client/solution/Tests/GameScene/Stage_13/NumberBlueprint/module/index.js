@@ -2,17 +2,6 @@
 export default (hostApi) => {
   const { string, number, numberBlueprint: nb, entityBlueprint: eg } = hostApi.runtime
 
-  // Read a raw value out of a runtime Maybe (an entity-proxy field).
-  const raw = (maybe) => {
-    let v = null
-    if (maybe && typeof maybe.ifPresent === "function") {
-      maybe.ifPresent((w) => {
-        v = w && w._raw !== undefined ? w._raw : w ? w.value : null
-      })
-    }
-    return v
-  }
-
   // A range blueprint: the closed integer interval [1, 10].
   const r = nb.range(1, 10)
 
@@ -25,15 +14,20 @@ export default (hostApi) => {
       return string.of("1")
     })
   const rv = r.generateValue().orElse(number.of(-1))
-  const rVal = rv && rv.value !== undefined ? Number(rv.value) : -1
-  const inRange = rVal >= 1 && rVal <= 10 ? "1" : "0"
+  const rVal = rv.value
+  const inRange = rv
+    .isGreaterOrEqualTo(number.of(1))
+    .and(rv.isLessOrEqualTo(number.of(10)))
+    .ifTrue(() => "1")
+    .or(() => "0")
 
   // A two-piece union: [1,3] and [5,7]; 4 is a gap between the pieces.
   const two = nb.oneOf(() => [nb.range(1, 3), nb.range(5, 7)])
+  // pieces() is a plain JS array (probe read); no expression surface here.
   const twoPieces = String(two.pieces().length)
-  const gap = two.isGeneratedBy(4).value ? "1" : "0"
-  const inP1 = two.isGeneratedBy(2).value ? "1" : "0"
-  const inP2 = two.isGeneratedBy(6).value ? "1" : "0"
+  const gap = two.isGeneratedBy(4).ifTrue(() => "1").or(() => "0")
+  const inP1 = two.isGeneratedBy(2).ifTrue(() => "1").or(() => "0")
+  const inP2 = two.isGeneratedBy(6).ifTrue(() => "1").or(() => "0")
 
   // A number blueprint plugged into an entity's numberMap field: "code" is
   // generated from the [1,10] range, "kind" is the fixed literal 0.
@@ -41,16 +35,16 @@ export default (hostApi) => {
     { textMap: { tag: string.of("n") }, numberMap: { code: r, kind: number.of(0) } },
   ])
   const sample = gen.generateValue()
-  const code =
-    sample && sample.number_map && typeof sample.number_map.get === "function"
-      ? Number(raw(sample.number_map.get("code")))
-      : -999
-  const kind =
-    sample && sample.number_map && typeof sample.number_map.get === "function"
-      ? Number(raw(sample.number_map.get("kind")))
-      : -999
-  const codeInRange = code >= 1 && code <= 10 ? "1" : "0"
-  const kindZero = kind === 0 ? "1" : "0"
+  const codeW = sample.number_map.get("code").orElse(number.of(-999))
+  const kindW = sample.number_map.get("kind").orElse(number.of(0))
+  const code = codeW.value
+  const kind = kindW.value
+  const codeInRange = codeW
+    .isGreaterOrEqualTo(number.of(1))
+    .and(codeW.isLessOrEqualTo(number.of(10)))
+    .ifTrue(() => "1")
+    .or(() => "0")
+  const kindZero = kindW.isEqualTo(number.of(0)).ifTrue(() => "1").or(() => "0")
   let sampleMember = "0"
   gen.isGeneratedBy(sample).ifTrue(() => {
     sampleMember = "1"

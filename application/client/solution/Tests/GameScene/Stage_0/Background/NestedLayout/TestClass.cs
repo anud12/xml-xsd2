@@ -4,10 +4,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Background.NestedLayout;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_nested_row_column_layout_it_should_position_children_correctly() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -53,7 +54,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("nested")
                 .ViewportMatches("expected-viewport.png");
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

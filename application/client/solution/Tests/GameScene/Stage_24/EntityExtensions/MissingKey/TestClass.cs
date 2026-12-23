@@ -4,9 +4,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_24.EntityExtensions.MissingKe
 
 [TestSuite]
 public partial class TestClass : Steps {
+    [TestCategory("Stage_24")]
     [TestCase]
     [RequireGodotRuntime]
-    public void MissingKey() {
+    public void Given_a_missing_extension_key_it_should_be_rejected() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")

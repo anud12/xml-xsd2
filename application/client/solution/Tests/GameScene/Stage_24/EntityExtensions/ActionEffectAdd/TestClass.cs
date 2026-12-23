@@ -7,9 +7,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_24.EntityExtensions.ActionEff
 
 [TestSuite]
 public partial class TestClass : Steps {
+    [TestCategory("Stage_24")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ActionEffectAdd() {
+    public async Task Given_an_action_side_extension_write_it_should_add_the_extension_values() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")

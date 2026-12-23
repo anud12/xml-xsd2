@@ -8,7 +8,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.ContainerListView;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_7")]
+    [TestCategory("Stage_7")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_container_list_view_it_renders_three_entity_panels() {

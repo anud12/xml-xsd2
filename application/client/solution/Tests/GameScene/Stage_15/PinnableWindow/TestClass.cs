@@ -32,32 +32,40 @@ public partial class TestClass : Steps
         viewport.PushInput(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = MouseButton.Left, Pressed = false });
     }
 
+    [TestCategory("Stage_15")]
     [TestCase, RequireGodotRuntime]
-    public async Task Pin_survives_exit()
+    public async Task Given_a_pinned_window_it_should_survive_hover_exit()
     {
+        CleanupArchive();
         try { var scene = await Setup("pin_survives"); await AssertPanelThat(scene.Root.FindWindowById(Id)!).AssertRenderMatches("pin_survives_hover.png"); var window = scene.Root.FindWindowById(Id); Assertions.AssertThat(window).IsNotNull();
             var position = window!.Position; KeyPress(scene.Root); await runner.SimulateFrames(5); await AssertPanelThat(window).AssertRenderMatches("pin_survives_pinned.png"); await Exit(); await AssertPanelThat(window).AssertRenderMatches("pin_survives_after.png");
             Assertions.AssertThat(scene.Root.FindWindowById(Id) == window).IsTrue(); Assertions.AssertThat(window.Position == position).IsTrue(); }
         finally { ClearSimulatedMouse(); }
     }
+    [TestCategory("Stage_15")]
     [TestCase, RequireGodotRuntime]
-    public async Task Unpin_dismisses_after_exit()
+    public async Task Given_an_unpinned_window_it_should_be_dismissed_after_hover_exit()
     {
+        CleanupArchive();
         try { var scene = await Setup("unpin_exit"); await AssertPanelThat(scene.Root.FindWindowById(Id)!).AssertRenderMatches("unpin_exit_hover.png"); var window = scene.Root.FindWindowById(Id)!; KeyPress(scene.Root); await runner.SimulateFrames(5); await AssertPanelThat(window).AssertRenderMatches("unpin_exit_pinned.png"); await Exit(); await AssertPanelThat(window).AssertRenderMatches("unpin_exit_exited.png"); KeyPress(scene.Root);
             Assertions.AssertThat(scene.Root.FindWindowById(Id) == window).IsTrue(); ClickPin(window);
             await runner.SimulateFrames(5); AssertScreenshot("unpin_exit_after.png"); Assertions.AssertThat(scene.Root.FindWindowById(Id)).IsNull(); }
         finally { ClearSimulatedMouse(); }
     }
+    [TestCategory("Stage_15")]
     [TestCase, RequireGodotRuntime]
-    public async Task Unpin_while_hovering_remains_transient()
+    public async Task Given_an_unpin_while_hovering_it_should_remain_transient()
     {
+        CleanupArchive();
         try { var scene = await Setup("unpin_hover"); await AssertPanelThat(scene.Root.FindWindowById(Id)!).AssertRenderMatches("unpin_hover_hover.png"); var window = scene.Root.FindWindowById(Id)!; KeyPress(scene.Root); await runner.SimulateFrames(5); await AssertPanelThat(window).AssertRenderMatches("unpin_hover_pinned.png"); KeyPress(scene.Root); ClickPin(window); await runner.SimulateFrames(5); await AssertPanelThat(window).AssertRenderMatches("unpin_hover_unpinned.png");
             Assertions.AssertThat(scene.Root.FindWindowById(Id) == window).IsTrue(); await Exit(); AssertScreenshot("unpin_hover_after.png"); Assertions.AssertThat(scene.Root.FindWindowById(Id)).IsNull(); }
         finally { ClearSimulatedMouse(); }
     }
+    [TestCategory("Stage_15")]
     [TestCase, RequireGodotRuntime]
-    public async Task Indicator_tracks_state()
+    public async Task Given_pin_state_changes_the_indicator_should_track_them()
     {
+        CleanupArchive();
         try { var scene = await Setup("indicator"); await AssertPanelThat(scene.Root.FindWindowById(Id)!).AssertRenderMatches("indicator_hover.png"); var window = scene.Root.FindWindowById(Id)!;
             var button = window.GetNode<Button>("__pinIndicator"); var label = button.GetNode<Label>("key");
             Assertions.AssertThat(label.Text == "P").IsTrue();
@@ -79,9 +87,11 @@ public partial class TestClass : Steps
             Assertions.AssertThat(button.MouseFilter == Control.MouseFilterEnum.Ignore).IsTrue(); }
         finally { ClearSimulatedMouse(); }
     }
+    [TestCategory("Stage_15")]
     [TestCase, RequireGodotRuntime]
-    public async Task Mouse_filters_follow_pin_state()
+    public async Task Given_pin_state_the_mouse_filters_should_follow_it()
     {
+        CleanupArchive();
         try
         {
             var scene = await Setup("filters"); await AssertPanelThat(scene.Root.FindWindowById(Id)!).AssertRenderMatches("filters_hover.png");
@@ -104,9 +114,11 @@ public partial class TestClass : Steps
         }
         finally { ClearSimulatedMouse(); }
     }
+    [TestCategory("Stage_15")]
     [TestCase, RequireGodotRuntime]
-    public async Task Drag_position_survives_pin_cycle()
+    public async Task Given_a_pin_cycle_it_should_keep_the_dragged_position()
     {
+        CleanupArchive();
         try { var scene = await Setup("drag_cycle"); await AssertPanelThat(scene.Root.FindWindowById(Id)!).AssertRenderMatches("drag_cycle_hover.png"); var window = scene.Root.FindWindowById(Id)!; KeyPress(scene.Root); await runner.SimulateFrames(5); await AssertPanelThat(window).AssertRenderMatches("drag_cycle_pinned.png");
             var viewport = runner.Scene().GetViewport(); var p = window.GlobalPosition + new Vector2(10, 10); var q = p + new Vector2(30, 20);
             viewport.PushInput(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left });

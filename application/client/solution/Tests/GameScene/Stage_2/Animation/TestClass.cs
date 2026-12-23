@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Animation;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_two_panels_with_different_animation_timing_they_should_render_correct_frames() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

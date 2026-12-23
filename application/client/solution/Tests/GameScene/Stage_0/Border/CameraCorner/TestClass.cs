@@ -77,9 +77,11 @@ public partial class TestClass : Steps
         Strip(new(w.GetCenter().X, w.End.Y - 5), "bottom border");
     }
 
+    [TestCategory("Stage_0")]
     [TestCase, RequireGodotRuntime]
-    public async Task Initial()
+    public async Task Given_a_bordered_camera_window_its_initial_plate_and_frame_readbacks_should_match_the_calibration()
     {
+        CleanupArchive();
         var scene = await Setup();
         var window = scene.Root.FindWindowById("cgc-window")!;
         await AssertPanelThat(window).AssertRenderMatches("corner_initial.png");
@@ -140,8 +142,12 @@ public partial class TestClass : Steps
         }
         finally { ClearSimulatedMouse(); UiCameraOptions.PanMode = oldMode; }
     }
-    [TestCase, RequireGodotRuntime] public async Task TopLeft() => await Corner(-1, -1, "corner_top_left.png");
-    [TestCase, RequireGodotRuntime] public async Task TopRight() => await Corner(1, -1, "corner_top_right.png");
-    [TestCase, RequireGodotRuntime] public async Task BottomLeft() => await Corner(-1, 1, "corner_bottom_left.png");
-    [TestCase, RequireGodotRuntime] public async Task BottomRight() => await Corner(1, 1, "corner_bottom_right.png");
+    [TestCategory("Stage_0")]
+    [TestCase, RequireGodotRuntime] public async Task Given_the_camera_window_its_top_left_corner_should_render_the_expected_gap() { CleanupArchive(); await Corner(-1, -1, "corner_top_left.png"); }
+    [TestCategory("Stage_0")]
+    [TestCase, RequireGodotRuntime] public async Task Given_the_camera_window_its_top_right_corner_should_render_the_expected_gap() { CleanupArchive(); await Corner(1, -1, "corner_top_right.png"); }
+    [TestCategory("Stage_0")]
+    [TestCase, RequireGodotRuntime] public async Task Given_the_camera_window_its_bottom_left_corner_should_render_the_expected_gap() { CleanupArchive(); await Corner(-1, 1, "corner_bottom_left.png"); }
+    [TestCategory("Stage_0")]
+    [TestCase, RequireGodotRuntime] public async Task Given_the_camera_window_its_bottom_right_corner_should_render_the_expected_gap() { CleanupArchive(); await Corner(1, 1, "corner_bottom_right.png"); }
 }

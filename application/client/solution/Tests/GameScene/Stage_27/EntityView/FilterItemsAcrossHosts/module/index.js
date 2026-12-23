@@ -43,8 +43,11 @@ export default (hostApi) => {
       ctx.getMutableEntityBy({ filters: [
         (e) => e.id.isContainingExactly(string.of("unit-1")),
       ] }).forEach((u) => {
-        const cur = Number("" + u.number_map.get("hp").orElse(number.of(0)));
-        u.number_map.put("hp", () => maybe.of(number.of(cur > 0 ? 0 : 2)));
+        const cur = u.number_map.get("hp").orElse(number.of(0));
+        u.number_map.put("hp", () =>
+          cur.isGreaterThan(number.of(0))
+            .ifTrue(() => maybe.of(number.of(0)))
+            .or(() => maybe.of(number.of(2))));
       });
     },
   });

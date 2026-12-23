@@ -16,9 +16,11 @@ public partial class TestClass : Steps
         RuntimeInterop.RunIteration();
     }
 
+    [TestCategory("Stage_20")]
     [TestCase, RequireGodotRuntime]
-    public async Task Stationary_hover_rechecks_changed_data()
+    public async Task Given_changed_entity_data_under_a_stationary_cursor_it_should_recheck_the_hover()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/title-tex.png", "title-tex.png")

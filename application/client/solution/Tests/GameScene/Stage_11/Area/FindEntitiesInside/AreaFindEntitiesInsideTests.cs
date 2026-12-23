@@ -8,6 +8,7 @@ public class AreaFindEntitiesInsideTests : Steps
 {
     [TestCategory("Stage_11")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_room_with_area_it_should_find_entities_inside()
     {
         CleanupArchive();

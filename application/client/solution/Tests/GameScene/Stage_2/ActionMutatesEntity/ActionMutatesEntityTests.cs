@@ -8,6 +8,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.ActionMutatesEntity;
 
 [TestSuite]
 public partial class ActionMutatesEntityTests : Steps {
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_reoccurring_decrement_when_clicking_button_it_should_reset_counter() {
@@ -51,6 +52,7 @@ public partial class ActionMutatesEntityTests : Steps {
         Assertions.AssertThat(afterClick).IsGreater(beforeClick);
     }
 
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_single_click_it_should_increment_entity_score() {

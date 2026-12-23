@@ -6,6 +6,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_10.Sector.AddContainer;
 [TestSuite]
 public class SectorAddContainerTests : Steps
 {
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_two_adjacent_containers_it_should_discover_the_neighbour()
     {

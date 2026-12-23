@@ -7,9 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackViewScroll;
 [TestSuite]
 public partial class TestClass : Steps
 {
+    [TestCategory("Stage_21")]
     [TestCase, RequireGodotRuntime]
-    public async Task Track_view_scrolls_in_both_axes()
+    public async Task Given_a_track_view_it_should_scroll_in_both_axes()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/item.png", "item.png").AddFileToArchive("module/window-bg.png", "window-bg.png")
             .AddFileToArchive("module/scroll_track.png", "scroll_track.png").AddFileToArchive("module/scroll_grabber.png", "scroll_grabber.png")

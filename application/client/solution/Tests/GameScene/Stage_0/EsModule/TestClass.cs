@@ -6,10 +6,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.EsModule;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task MultiFileModule_it_should_bundle_esm_imports_and_load_the_panels() {
+    public async Task Given_a_multi_file_es_module_it_should_bundle_imports_and_load_the_panels() {
+        CleanupArchive();
         try {
             // Hand-written ESM module spanning three files (no TypeScript). index.js
             // pulls ./panels/base and ./panels/offset with relative `import`
@@ -29,7 +30,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("base").IsNonNull();
             scene.AssertPanelThat("offset").IsNonNull();
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

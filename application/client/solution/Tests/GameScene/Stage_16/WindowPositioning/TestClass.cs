@@ -23,9 +23,11 @@ public partial class TestClass : Steps
         viewport.PushInput(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = MouseButton.Left, Pressed = false });
     }
 
+    [TestCategory("Stage_16")]
     [TestCase, RequireGodotRuntime]
-    public async Task Link_follows_target_movement()
+    public async Task Given_a_linked_window_it_should_follow_target_movement()
     {
+        CleanupArchive();
         try {
             var scene = await Setup(); var target = scene.Window("target"); var linked = scene.Window("linked");
             await AssertPanelThat(linked).AssertRenderMatches("move_before.png");
@@ -37,9 +39,11 @@ public partial class TestClass : Steps
         } finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_16")]
     [TestCase, RequireGodotRuntime]
-    public async Task Link_follows_target_resize()
+    public async Task Given_a_linked_window_it_should_follow_target_resize()
     {
+        CleanupArchive();
         try {
             var scene = await Setup(); var target = scene.Window("target"); var linked = scene.Window("linked");
             await AssertPanelThat(linked).AssertRenderMatches("resize_before.png");
@@ -49,9 +53,11 @@ public partial class TestClass : Steps
         } finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_16")]
     [TestCase, RequireGodotRuntime]
-    public async Task Cursor_follows_simulated_mouse()
+    public async Task Given_a_simulated_mouse_the_cursor_should_follow_it()
     {
+        CleanupArchive();
         try {
             var scene = await Setup(); var window = scene.Window("cursor");
             await AssertPanelThat(window).AssertRenderMatches("cursor_before.png");
@@ -64,9 +70,11 @@ public partial class TestClass : Steps
         } finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_16")]
     [TestCase, RequireGodotRuntime]
-    public async Task Drag_overrides_link_across_layout_passes()
+    public async Task Given_a_drag_over_a_link_it_should_override_across_layout_passes()
     {
+        CleanupArchive();
         try {
             var scene = await Setup(); var window = scene.Window("linked");
             await AssertPanelThat(window).AssertRenderMatches("drag_before.png"); var before = window.GlobalPosition;
@@ -81,9 +89,11 @@ public partial class TestClass : Steps
         } finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_16")]
     [TestCase, RequireGodotRuntime]
-    public async Task Missing_target_falls_back_to_parent_origin()
+    public async Task Given_a_missing_link_target_it_should_fall_back_to_the_parent_origin()
     {
+        CleanupArchive();
         try {
             var scene = await Setup(); var parent = scene.Window("parent"); var missing = scene.Window("missing");
             await AssertPanelThat(missing).AssertRenderMatches("missing_before.png");

@@ -4,14 +4,15 @@ using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 using Vector2 = Godot.Vector2;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.SpriteMap;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.SpriteMap.SingleLayer;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_with_spriteMapTIFF_it_should_compose_from_layer_bindings() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

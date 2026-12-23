@@ -7,7 +7,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_8.ActionPlan.BusyReject;
 public partial class TestClass : Steps {
     [TestCategory("Stage_8")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_active_plan_another_action_for_same_actor_is_rejected_not_queued() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()

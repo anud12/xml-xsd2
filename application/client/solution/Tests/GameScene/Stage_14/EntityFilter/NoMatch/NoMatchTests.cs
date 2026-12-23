@@ -8,6 +8,7 @@ public class NoMatchTests : Steps
 {
     [TestCategory("Stage_14")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_a_filter_that_matches_nothing_it_should_mark_nothing_and_log()
     {
         CleanupArchive();

@@ -10,11 +10,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Content.ConstantTextContent
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase(Timeout = 1_000)]
     [RequireGodotRuntime]
     [GodotExceptionMonitor]
     public async Task Given_panel_it_should_have_content_with_full_align() {
+        CleanupArchive();
         // I create a module from the first folder
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")

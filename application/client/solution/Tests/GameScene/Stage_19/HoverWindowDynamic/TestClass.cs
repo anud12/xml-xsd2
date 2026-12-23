@@ -15,9 +15,11 @@ public partial class TestClass : Steps
         viewport.PushInput(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = MouseButton.Left, Pressed = false });
     }
 
+    [TestCategory("Stage_19")]
     [TestCase, RequireGodotRuntime]
-    public async Task Full_paint_after_capability_gain_creates_tooltip_without_motion()
+    public async Task Given_a_capability_gain_under_a_stationary_cursor_it_should_create_the_tooltip_without_motion()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/title-tex.png", "title-tex.png")
@@ -42,9 +44,11 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_19")]
     [TestCase, RequireGodotRuntime]
-    public async Task Added_and_removed_hover_window_updates_without_pointer_motion()
+    public async Task Given_added_and_removed_hover_windows_they_should_update_without_pointer_motion()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json").AddFileToArchive("module/title-tex.png", "title-tex.png")

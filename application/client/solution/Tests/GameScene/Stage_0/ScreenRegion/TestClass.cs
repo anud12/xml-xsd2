@@ -4,10 +4,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.ScreenRegion;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ViewportMatches_it_should_match_panel_and_overlay_against_reference() {
+    public async Task Given_a_panel_and_its_overlay_it_should_match_the_viewport_against_the_reference() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -24,7 +25,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("overlay")
                 .ViewportMatches("expected-region-overlay.png");
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -33,10 +33,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ViewportMatches_it_should_fail_against_a_different_reference() {
+    public async Task Given_a_different_reference_it_should_fail_the_viewport_comparison() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

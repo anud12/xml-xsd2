@@ -6,7 +6,6 @@ export default (hostApi) => {
   // The emit payload carries the unit as a plain id string (the pending /
   // replay pipeline stashes the raw JSON, so a string survives verbatim);
   // normalize proxies to their id if one ever arrives instead.
-  const uid = (u) => (typeof u === "string" ? u : String(u.id && u.id.value !== undefined ? u.id.value : u.id))
 
   // 10x10 cell grid container: the pathfinding group must carry sizeX/sizeY
   // (the runtime's grid_bounds reads them off the goal's group entity) and an
@@ -60,7 +59,7 @@ export default (hostApi) => {
     name: string.of("move-entity"),
     prepare: (ctx, input) => input,
     apply: (ctx, output) => {
-      ctx.getMutableEntityBy(idFilter(uid(output.entityId))).forEach((u) => {
+      ctx.getMutableEntityBy(idFilter(output.entityId)).forEach((u) => {
         const r = u.withEffectExtensions(ctx, [route]).extensions.route
         r.setGoal({ groupId: string.of("map"), x: output.x, y: output.y, speed: number.of(1) })
         r.advance()
@@ -68,9 +67,9 @@ export default (hostApi) => {
     },
     reoccurAfterMs: (ctx, executionCount, input) => {
       let target = input.entityId
-      ctx.getEntityBy(idFilter(uid(input.entityId))).forEach((u) => { target = u })
+      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => { target = u })
       const active = target.withReadOnlyExtensions([route]).extensions.route.active()
-      return active.isPresent().value ? maybe.of(number.of(1)) : maybe.none()
+      return active.isPresent().ifTrue(() => maybe.of(number.of(1))).or(() => maybe.none())
     },
   })
 
@@ -80,8 +79,8 @@ export default (hostApi) => {
   const rtsMove = runtime.setAction({
     name: string.of("rts-move-to-cell"),
     apply: (ctx) => {
-      const target = ctx.args && ctx.args.unit !== undefined ? ctx.args.unit : ctx.actor
-      ctx.emitEffect(move, { entityId: uid(target), x: ctx.args.x, y: ctx.args.y })
+      const targetId = ctx.args.unit ?? ctx.actor.id.value
+      ctx.emitEffect(move, { entityId: targetId, x: ctx.args.x, y: ctx.args.y })
     },
   })
 

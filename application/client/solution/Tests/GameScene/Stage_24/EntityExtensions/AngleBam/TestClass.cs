@@ -7,9 +7,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_24.EntityExtensions.AngleBam;
 
 [TestSuite]
 public partial class TestClass : Steps {
+    [TestCategory("Stage_24")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task AngleBam() {
+    public async Task Given_the_angle_bam_extension_reads_it_should_expose_the_values() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")

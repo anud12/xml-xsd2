@@ -50,3 +50,6 @@ state.db-*
 
 # pi coding agent session data
 .pi/
+
+# local scan/fix helper scripts (not for commit)
+application/client/solution/Tests/GameScene/.*

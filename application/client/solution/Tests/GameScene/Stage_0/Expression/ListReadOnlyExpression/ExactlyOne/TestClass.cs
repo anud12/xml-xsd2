@@ -6,9 +6,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Expression.ListReadOnlyExpr
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
-    public void exactlyOne_is_present_only_when_the_list_holds_exactly_one_value()
+    [RequireGodotRuntime]
+    public void Given_a_list_expression_exactly_one_should_be_present_only_when_the_list_holds_exactly_one_value()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

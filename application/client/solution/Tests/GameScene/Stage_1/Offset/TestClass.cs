@@ -7,7 +7,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_1.Offset;
 
 [TestSuite]
 public partial class Offset : Steps {
-    [TestCategory("Step_1")]
+    [TestCategory("Stage_1")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_apply_offset_in_a_diamond_shape() {

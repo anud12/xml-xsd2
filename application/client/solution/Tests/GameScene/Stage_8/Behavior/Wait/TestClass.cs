@@ -7,7 +7,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_8.Behavior.Wait;
 public partial class TestClass : Steps {
     [TestCategory("Stage_8")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_behavior_with_wait_it_should_run_action_wait_action_in_order() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()

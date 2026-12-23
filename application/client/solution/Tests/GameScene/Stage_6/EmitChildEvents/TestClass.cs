@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_6.EmitChildEvents;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_6")]
+    [TestCategory("Stage_6")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_emit_action_on_clic() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

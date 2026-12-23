@@ -6,10 +6,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Progress.ConstantRange;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_bound_to_a_constant_range_the_bar_should_ignore_entity_data() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

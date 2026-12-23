@@ -8,9 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.Overflow.NativeBarLeak;
 [TestSuite]
 public partial class NativeBarLeakTests : Steps
 {
+    [TestCategory("Stage_7")]
     [TestCase, RequireGodotRuntime]
-    public async Task Built_in_bars_remain_invisible_while_custom_overlays_render()
+    public async Task Given_built_in_bars_they_should_remain_invisible_while_custom_overlays_render()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js").AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/window-bg.png", "window-bg.png")
             .AddFileToArchive("module/scroll_track.png", "scroll_track.png")

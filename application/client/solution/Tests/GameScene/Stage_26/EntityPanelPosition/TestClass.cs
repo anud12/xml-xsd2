@@ -23,9 +23,11 @@ public partial class TestClass : Steps
         viewport.PushInput(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = MouseButton.Left, Pressed = false });
     }
 
+    [TestCategory("Stage_26")]
     [TestCase, RequireGodotRuntime]
-    public async Task Static_expression_position_resolves_and_sticks()
+    public async Task Given_a_static_expression_position_it_should_resolve_and_stick()
     {
+        CleanupArchive();
         var scene = await Setup();
         var window = scene.Window("static");
         await runner.SimulateFrames(10);
@@ -37,9 +39,11 @@ public partial class TestClass : Steps
         AssertWindowScreenshot("static", "window_static_after.png");
     }
 
+    [TestCategory("Stage_26")]
     [TestCase, RequireGodotRuntime]
-    public async Task Entity_position_tracks_entity_number_across_ticks()
+    public async Task Given_a_window_bound_to_an_entity_number_it_should_track_it_across_ticks()
     {
+        CleanupArchive();
         try
         {
             var scene = await Setup();
@@ -63,9 +67,11 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_26")]
     [TestCase, RequireGodotRuntime]
-    public async Task Throwing_expression_falls_back_to_default_geometry()
+    public async Task Given_a_throwing_expression_it_should_fall_back_to_the_default_geometry()
     {
+        CleanupArchive();
         var scene = await Setup();
         var window = scene.Window("throwing");
         await runner.SimulateFrames(10);
@@ -77,9 +83,11 @@ public partial class TestClass : Steps
         AssertScreenshot("view_throw_fallback.png");
     }
 
+    [TestCategory("Stage_26")]
     [TestCase, RequireGodotRuntime]
-    public async Task Drag_override_wins_over_entity_position()
+    public async Task Given_a_drag_override_it_should_win_over_the_entity_position()
     {
+        CleanupArchive();
         try
         {
             var scene = await Setup();
@@ -113,9 +121,11 @@ public partial class TestClass : Steps
         finally { ClearSimulatedMouse(); }
     }
 
+    [TestCategory("Stage_26")]
     [TestCase, RequireGodotRuntime]
-    public async Task Panel_entity_position_tracks_entity_number_across_ticks()
+    public async Task Given_a_division_panel_bound_to_an_entity_number_it_should_track_it_across_ticks()
     {
+        CleanupArchive();
         try
         {
             var scene = await Setup();

@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-stop","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-stop",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

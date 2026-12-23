@@ -7,6 +7,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_16.DragDropBuy;
 public class DragDropBuyTests : Steps {
     [TestCategory("Stage_16")]
     [TestCase]
+    [RequireGodotRuntime]
     public async Task Given_land_for_sale_when_dropped_on_inventory_it_should_buy() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

@@ -11,7 +11,7 @@ public class SectorGridBoxCornerTests : Steps
     [TestCategory("Stage_10")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Box_at_1_1_links_to_L_on_1_0_and_0_1()
+    public async Task Given_a_box_at_1_1_it_should_link_to_L_on_1_0_and_0_1()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -84,6 +84,5 @@ public class SectorGridBoxCornerTests : Steps
         // first run, compared after.
         scene.AssertPanelThat("caveview").ViewportMatches("expected.png");
 
-        DebugSaveScreenshot("debug.png");
     }
 }

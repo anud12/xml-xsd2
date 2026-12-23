@@ -6,15 +6,16 @@ using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 using Vector2 = Godot.Vector2;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Content.ConstantTextContent.CenterRight;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Content.ConstantTextContent.CenterLeft;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase(Timeout = 1_000)]
     [RequireGodotRuntime]
     [GodotExceptionMonitor]
     public async Task Given_panel_it_should_have_content_with_full_align() {
+        CleanupArchive();
         // I create a module from the first folder
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
@@ -26,9 +27,9 @@ public class TestClass : Steps {
 
         var scene = await AttachUiScene();
 
-        scene.AssertPanelThat("center-right")
+        scene.AssertPanelThat("center-left")
             .IsNonNull()
-            .HasContentText("center-right");
+            .HasContentText("center-left");
         AssertScreenshot("expected.png");
     }
 }

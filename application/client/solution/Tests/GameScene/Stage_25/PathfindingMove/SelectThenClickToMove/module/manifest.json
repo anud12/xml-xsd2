@@ -1,1 +1,6 @@
-{"name":"pathfinding-select-then-click-move","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-select-then-click-move",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

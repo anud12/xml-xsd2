@@ -5,7 +5,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_4.ConcurrentEffects;
 
 [TestSuite]
 public class ConcurrentEffectsTests : Steps {
+    [TestCategory("Stage_4")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_two_reoccurring_effects_modifying_same_entity_value_it_should_serialize_writes() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -25,7 +27,9 @@ public class ConcurrentEffectsTests : Steps {
             .IsEqual("55");
     }
 
+    [TestCategory("Stage_4")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_reoccurring_effect_and_action_effect_modifying_same_value_it_should_serialize_writes() {
         CleanupArchive();
         AddFileToArchive("module_action/index.js", "index.js")

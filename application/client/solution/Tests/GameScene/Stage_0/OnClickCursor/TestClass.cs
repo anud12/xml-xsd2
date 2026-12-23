@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.OnClickCursor;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_grid_panel_it_should_emit_action_with_cursor_cell_on_click() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
@@ -41,7 +42,7 @@ public class TestClass : Steps {
 
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Drop_cell_uses_live_group_size_instead_of_panel_tracks() {
+    public async Task Given_a_drop_cell_it_should_use_the_live_group_size_instead_of_panel_tracks() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")

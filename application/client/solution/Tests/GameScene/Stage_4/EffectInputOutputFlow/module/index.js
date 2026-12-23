@@ -13,6 +13,9 @@ export default (hostApi) => {
     // `input` is the payload delivered by emitEvent; the value returned
     // here is delivered to `apply` as `output`.
     prepare: (context, input) => {
+      // The emit payload arrives as a plain JS number (the test runtime
+      // shim's number.of is an identity), so no expression surface exists
+      // for this arithmetic; keep the plain computation.
       return input.base + 10
     },
     apply: (context, output) => {

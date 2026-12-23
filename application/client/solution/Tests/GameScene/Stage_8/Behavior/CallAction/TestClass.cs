@@ -7,7 +7,9 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_8.Behavior.CallAction;
 public partial class TestClass : Steps {
     [TestCategory("Stage_8")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_behavior_module_it_should_call_action_when_triggered() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()

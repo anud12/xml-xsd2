@@ -8,6 +8,7 @@ public class ByIdMatchTests : Steps
 {
     [TestCategory("Stage_14")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_multiple_entities_it_should_select_the_matched_id_not_the_first()
     {
         CleanupArchive();

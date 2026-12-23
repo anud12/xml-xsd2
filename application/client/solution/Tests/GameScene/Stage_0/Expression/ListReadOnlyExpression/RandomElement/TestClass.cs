@@ -6,9 +6,10 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Expression.ListReadOnlyExpr
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
-    public void randomElement_is_a_valid_member_and_driven_by_the_seed()
+    [RequireGodotRuntime]
+    public void Given_a_seeded_list_expression_random_element_should_be_valid_and_deterministic()
     {
         const uint seedA = 0x1234ABCD;
         try {

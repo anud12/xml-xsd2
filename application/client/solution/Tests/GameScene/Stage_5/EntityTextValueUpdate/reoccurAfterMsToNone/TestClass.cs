@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_5.EntityTextValueUpdate.reocc
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_5")]
+    [TestCategory("Stage_5")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_emit_action_on_clic() {
+        CleanupArchive();
         // I create a module from the first folder
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")

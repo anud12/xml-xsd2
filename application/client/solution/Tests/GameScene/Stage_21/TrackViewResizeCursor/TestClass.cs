@@ -7,9 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.TrackViewResizeCursor;
 [TestSuite]
 public partial class TestClass : Steps
 {
+    [TestCategory("Stage_21")]
     [TestCase, RequireGodotRuntime]
-    public async Task Header_cursor_reflects_resize_capability()
+    public async Task Given_a_resize_capability_the_header_cursor_should_reflect_it()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/window-bg.png", "window-bg.png")

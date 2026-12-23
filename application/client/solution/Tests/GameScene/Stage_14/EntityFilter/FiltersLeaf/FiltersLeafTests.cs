@@ -8,6 +8,7 @@ public class FiltersLeafTests : Steps
 {
     [TestCategory("Stage_14")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_a_filters_leaf_it_should_match_entities_satisfying_every_lambda()
     {
         CleanupArchive();

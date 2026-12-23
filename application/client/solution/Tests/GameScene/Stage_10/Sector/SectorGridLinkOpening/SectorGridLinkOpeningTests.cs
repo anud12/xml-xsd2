@@ -11,7 +11,7 @@ public class SectorGridLinkOpeningTests : Steps
     [TestCategory("Stage_10")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Link_opening_stretches_a_portal_line_between_two_sectors()
+    public async Task Given_a_link_opening_it_should_stretch_a_portal_line_between_two_sectors()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -45,7 +45,6 @@ public class SectorGridLinkOpeningTests : Steps
         Assertions.AssertThat(u1).IsNotNull();
         Assertions.AssertThat(u1!.Position == new Vector2(77, 0) && u1.Size == new Vector2(6, 40)).IsTrue();
         Assertions.AssertThat(scene.GetWindowOrNull("caveview-portal-0")).IsNull();
-        DebugSaveScreenshot("debug_initial.png");
 
         // ---- Fire the action: action -> effect -> linkOpening(A.east, B.west). ---
         RuntimeInterop.emitAction("link-ab");
@@ -87,6 +86,5 @@ public class SectorGridLinkOpeningTests : Steps
         // compared after.
         scene.AssertPanelThat("caveview").ViewportMatches("expected.png");
 
-        DebugSaveScreenshot("debug.png");
     }
 }

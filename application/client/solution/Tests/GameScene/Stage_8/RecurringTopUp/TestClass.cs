@@ -7,6 +7,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_8.RecurringTopUp;
 public partial class TestClass : Steps {
     [TestCategory("Stage_8")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_an_empty_container_when_a_recurring_tick_runs_it_tops_the_container_up_without_exceeding_the_cap() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

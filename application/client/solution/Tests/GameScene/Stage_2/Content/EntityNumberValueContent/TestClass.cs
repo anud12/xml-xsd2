@@ -10,11 +10,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Content.EntityNumberValueCo
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase(Timeout = 1_000)]
     [RequireGodotRuntime]
     [GodotExceptionMonitor]
     public async Task Given_panel_it_should_have_content_from_entity_number_value() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -27,6 +28,5 @@ public class TestClass : Steps {
         scene.AssertPanelThat("number-panel")
             .IsNonNull()
             .HasContentText("42");
-        DebugSaveScreenshot("expected.png");
     }
 }

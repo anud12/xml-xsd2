@@ -73,7 +73,7 @@ export default (hostApi) => {
           vertical: false,
         },
         (entity) => {
-          const tex = entity.id.endsWith("-a") ? red : entity.id.endsWith("-b") ? green : blue
+          const tex = entity.id.endsWith("-a") ? red : entity.id.endsWith("-b") ? green : blue // entityList renders with RAW ids under the test shim; no expression surface here
           return [
             hostApi.ui.window(entity.id + "-h", {
               panel: {
@@ -122,7 +122,7 @@ export default (hostApi) => {
           vertical: false,
         },
         (entity) => {
-          const tex = entity.id.endsWith("-a") ? red : entity.id.endsWith("-b") ? green : blue
+          const tex = entity.id.endsWith("-a") ? red : entity.id.endsWith("-b") ? green : blue // entityList renders with RAW ids under the test shim; no expression surface here
           return [
             hostApi.ui.window(entity.id + "-w", {
               panel: {
@@ -167,7 +167,7 @@ export default (hostApi) => {
           list: "members",
         },
         (entity) => {
-          const tex = entity.id.endsWith("-a") ? red : entity.id.endsWith("-b") ? green : blue
+          const tex = entity.id.endsWith("-a") ? red : entity.id.endsWith("-b") ? green : blue // entityList renders with RAW ids under the test shim; no expression surface here
           return [
             hostApi.ui.window(entity.id + "-v", {
               panel: {

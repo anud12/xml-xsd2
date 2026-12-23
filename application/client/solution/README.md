@@ -48,3 +48,11 @@ dotnet test  "New Game Project.csproj" --settings .runsettings -v minimal --nolo
 
 Tests run **windowed** (`.runsettings` sets `Parameters = --verbose`, no
 `--headless`) because the UI tests need a real viewport.
+
+Test-tree conventions (stage layout, `Given_…_it_should_…` naming, module JS rules:
+public-API-only via `hostApi`, Maybe/Condition combinators instead of `if`/ternaries,
+expression variants for string/number math, **no debug screenshots** — visual checks use
+committed reference images via `AssertScreenshot`/`ViewportMatches`) are documented in
+`Tests/GameScene/testIndex.md`; the public-API audit and its resolution log live in
+`Tests/GameScene/module_api_audit.md`, repo-structure notes in
+`Tests/GameScene/consistency_report.md`.

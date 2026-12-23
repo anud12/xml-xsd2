@@ -8,6 +8,7 @@ public class ContainerDynamicEntityListFfiTests : Steps {
 
     [TestCategory("Stage_7")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_empty_container_when_entities_added_via_effect_the_entityList_panel_should_dynamically_show_them() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

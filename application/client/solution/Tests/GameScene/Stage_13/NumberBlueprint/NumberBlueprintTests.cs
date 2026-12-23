@@ -8,6 +8,7 @@ public class NumberBlueprintTests : Steps
 {
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_range_it_should_generate_a_value_in_interval()
     {
         Load();
@@ -22,6 +23,7 @@ public class NumberBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_union_of_ranges_it_should_keep_disjoint_pieces()
     {
         Load();
@@ -35,6 +37,7 @@ public class NumberBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_number_blueprint_in_entity_number_map_it_should_instantiate_and_match()
     {
         Load();

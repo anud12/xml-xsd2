@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.ContentText;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task HasContentText_it_should_match_text_nodes_and_resolved_field_values() {
+    public async Task Given_text_nodes_and_resolved_field_values_it_should_match_their_content_text() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
@@ -27,7 +28,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("number-host")
                 .HasContentText("42");
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -36,10 +36,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task HasContentText_it_should_fail_when_text_is_wrong() {
+    public async Task Given_wrong_content_text_it_should_fail_the_assertion() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")

@@ -3,6 +3,65 @@
 Stages represent progressive feature gates. Each stage builds on the previous one.
 Tests within a stage verify a specific subsystem or interaction.
 
+## Conventions (test + module authoring)
+
+See `consistency_report.md` (repo-structure conventions) and `module_api_audit.md`
+(the full public-API/expression-purity audit and its resolution log).
+
+**Tests (C#)**
+
+- One `Stage_<n>/…` folder per capability; namespace mirrors the folder path.
+- File/class: `TestClass.cs` / descriptive `XxxTests.cs` (both accepted; keep existing).
+- Test methods: `Given_<precondition>_it_should_<outcome>` snake_case.
+- Every test: `[TestCategory("Stage_<n>")]`, `[TestCase]`, `[RequireGodotRuntime]`
+  whenever the Godot runtime is touched, and `CleanupArchive()` as the first statement.
+- Module lifecycle: `CleanupArchive()` → `AddFileToArchive(...).EnsureDllAccessible().ProcessArchive()` → `AttachUiScene()`.
+- `module/manifest.json` schema: `{ id, name, version, entry }`.
+- **No debug screenshots.** `DebugSaveScreenshot(...)` was removed from all test classes
+  (2024 cleanup): it overwrote tracked artifacts on every run, causing PNG churn in
+  commits. Visual verification uses the comparison flow only — `AssertScreenshot(name.png)`
+  / `AssertRenderMatches(name.png)` / `ViewportMatches(name.png)` with committed reference
+  images (auto-generated on first run when missing). Do not re-add ad-hoc screenshot dumps;
+  if a test needs a visual reference, add a proper assertion with a committed reference.
+- Helper/scratch scripts in this folder (dotfiles: `.scan_*.py`, `.fix_*.py`, …) are local
+  tooling and gitignored (`Tests/GameScene/.*`) — never commit them.
+- **Guideline: document when a task is finished.** When a change is completed, record its
+  notable outcomes — new conventions, fixed bugs, harness constraints, reverted decisions —
+  in the appropriate doc before/with the commit: repo structure & authoring conventions here
+  (`testIndex.md`), module-API/expression findings in `module_api_audit.md`, dead-tree &
+  naming decisions in `consistency_report.md`. Keep these three files current so the next
+  task starts from documented knowledge, not re-investigation.
+
+**Modules (JS)** — every test module must:
+
+1. **Use only the public API through `hostApi`** (`hostApi.ui` / `hostApi.world` /
+   `hostApi.runtime`). No `globalThis`/`window`/ambient access (the two Stage_0
+   scoped-lint probes are the only intentional exception).
+2. **No `if` statements or ternaries** in module logic — conditionals are Maybe /
+   Condition expression combinators:
+   - `cond.ifTrue(() => a).or(() => b)` instead of `cond ? a : b` / `if (cond) …`;
+   - `maybe.map(…).flatMap(…)` / `maybe.ifPresent(…)` instead of unwrap-and-branch.
+3. **String/number operations use expression variants**, not raw JS operators on
+   runtime values: `number.of(x).sum/subtract/multiply/…`, comparison methods
+   (`isGreaterThan`, `isEqualTo`, …) + `.and()`, `string.concat/join/prefix/suffix`,
+   `toStringExpression()`. Constant folding at *declaration* time (grid positions,
+   loop-built fixtures) is allowed — `number.of()` takes raw numbers by API design.
+4. **Effects read their emitted payload as the second `apply` argument.** `apply(ctx, output)`
+   receives the *prepared* output, so an effect that needs the emit payload must declare
+   `prepare: (ctx, input) => input` (pass-through). Never read `globalThis.__actionArgs`
+   — that bridge is legacy; actions forward payloads via `ctx.emitEffect(effect, …)` and
+   read their own arguments from `ctx.args`.
+
+**Test-harness constraint (important)** — GdUnit tests install modules through the
+`sim_entry` shim where `runtime.number.of`/`runtime.string.of` are **identity functions**
+and `condition.of` is a bare `{value, ifTrue, ifFalse}` (no `.or`/`.and`). Rich expression
+wrappers only exist on runtime-derived surfaces (entity proxies, lists, blueprints, `sum()`
+results). Therefore never call expression methods on the result of `number.of(...)` /
+`string.of(...)` inside tests — obtain expressions from entity/list/blueprint surfaces.
+Production (`ui_host_api.rs` shims) installs the rich wrappers, so the same modules run
+against the full API there. The few sites that must operate on plain JS state (module-local
+counters, raw render ids) are reverted-with-comment in `module_api_audit.md`.
+
 ## Ffi (low-level interface tests)
 
 Direct FFI boundary tests that verify the runtime-to-host contract without full scene rendering.
@@ -56,7 +115,6 @@ Baseline panel rendering with no interactivity or data binding.
 | `Expression/ListReadOnlyExpression/RandomElement` | `randomElement()` on a list expression |
 | `Expression/NumberReadOnlyExpression/Random` | Random number expression |
 | `Expression/NumberReadOnlyExpression/ToStringExpression` | Number-to-string expression conversion |
-| `ExpressionInto` | Expression-to-value resolution in panel properties |
 | `Font` | Font rendering (base) |
 | `Font/ColorChange` | Font color rendering |
 | `Font/SizeChange` | Font size rendering |
@@ -89,7 +147,6 @@ User interaction (click, hover) and entity-bound content rendering.
 | `Animation/Loop` | Looping animation playback |
 | `Children` | Dynamic child panel enumeration |
 | `Content/ConstantTextContent` | Constant text with alignment (9 positions: top/center/bottom × left/center/right) |
-| `Content/ContainerViewContent` | Container view as panel content |
 | `Content/EntityNumberValueContent` | Entity number map value displayed as text |
 | `Content/EntityTextValueContent` | Entity text map value displayed as text |
 | `EmitActionOnClick` | Click triggers action emission |
@@ -195,15 +252,21 @@ Container/panel movement across the screen and between sectors.
 
 Multi-sector world: grid layout, portals, links, and sector views.
 
+All tests live under `Sector/<Feature>`.
+
 | Folder | Scope |
 |--------|-------|
-| `AddContainer` | Add container to a sector |
-| `GridCreate` | Sector grid creation |
-| `MultiFootprint` | Containers spanning multiple grid cells |
-| `PortalLinks` | Portal link validation (basic, mismatch, two-cycle, walled) |
-| `SectorGrid/*` | Grid geometry: box corner, cell gap, cell size, diagonal link, dynamic, grid create, link opening, one-way link, unlinked, visual |
-| `SectorGrid*` (legacy) | Earlier single-file sector grid tests |
-| `SectorView/*` | Sector viewport: openings, containers, L-shape, mixed size, portal overlap, symmetry |
+| `Sector/AddContainer` | Add container to a sector |
+| `Sector/GridCreate` | Sector grid creation |
+| `Sector/MultiFootprint` | Containers spanning multiple grid cells |
+| `Sector/PortalLinks` | Portal link validation (basic, mismatch, two-cycle, walled) |
+| `Sector/SectorGridBoxCorner` | Grid geometry: box corner rendering |
+| `Sector/SectorGridDiagonalLink` | Diagonal link geometry |
+| `Sector/SectorGridDynamic` | Dynamic grid contents |
+| `Sector/SectorGridLinkOpening` | Link openings in grid walls |
+| `Sector/SectorGridOneWayLink` | One-way link behaviour |
+| `Sector/SectorGridUnlinked` | Unlinked grid cells |
+| `Sector/SectorGridVisual` | Grid visual rendering |
 
 ## Stage_11 — Area system
 
@@ -323,6 +386,10 @@ overlapping views.
 | `TrackViewHeaderOverrides` | Header overrides preserve defaults and insets |
 | `TrackViewResizeCursor` | Header cursor reflects resize capability |
 | `TrackViewScroll` | Track view scrolls in both axes |
+| `LayeredViewBlocker` | Stop-blocking layer between covering and lower view; routing never passes a plain stop blocker |
+| `LayeredViewPassthrough` | Passive covering lets clicks/hover route to the lower view and its items respond |
+
+> Note: there is no `Stage_22` — the number was skipped historically; stages are feature gates, not a contiguous sequence.
 
 ## Stage_23 — Window camera
 

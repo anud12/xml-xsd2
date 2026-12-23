@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-entity-position-moved","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-entity-position-moved",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

@@ -8,11 +8,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Expression.NumberReadOnlyEx
 [TestSuite]
 public partial class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Random_returns_value_within_range()
+    public async Task Given_a_random_number_expression_it_should_return_a_value_within_range()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -31,11 +32,12 @@ public partial class TestClass : Steps
         assertions.HasContentText("5");
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Random_supports_chaining_after_sum()
+    public async Task Given_a_sum_expression_random_should_support_chaining_after_sum()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

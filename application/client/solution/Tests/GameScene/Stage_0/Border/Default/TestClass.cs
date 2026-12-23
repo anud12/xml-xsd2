@@ -4,10 +4,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Border.Default;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_border_without_width_it_should_default_to_one_pixel() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -19,7 +20,6 @@ public class TestClass : Steps {
 
             scene.AssertPanelThat("default").HasBorder(1);
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

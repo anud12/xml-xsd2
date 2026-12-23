@@ -6,6 +6,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_10.Sector.MultiFootprint;
 [TestSuite]
 public class SectorMultiFootprintTests : Steps
 {
+    [TestCategory("Stage_10")]
     [TestCase]
     public void Given_an_l_footprint_it_should_expose_only_boundary_edges()
     {

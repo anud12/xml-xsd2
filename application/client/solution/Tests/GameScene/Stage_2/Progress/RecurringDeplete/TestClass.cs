@@ -7,11 +7,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Progress.RecurringDeplete;
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_bound_to_entity_the_bar_should_deplete_as_a_recurring_effect_decrements_the_value()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js")

@@ -16,15 +16,17 @@ export default ({ ui, runtime }) => {
   })
   const effect = runtime.setEffect({
     name: string.of("record-drop"),
-    apply: (context) => {
-      const args = globalThis.__actionArgs
+    // The record action emits the cursor payload as the effect input;
+    // prepare passes it through and apply receives it as `output`.
+    prepare: (context, input) => input,
+    apply: (context, output) => {
       context
         .getMutableEntityBy({
           filters: [(e) => e.id.isContainingExactly(string.of("drop-result"))],
         })
         .forEach((entity) => {
           for (const key of ["droppedOnCell", "cellCol", "cellRow"])
-            entity.number_map.put(key, () => maybe.of(number.of(args[key])))
+            entity.number_map.put(key, () => maybe.of(number.of(output[key])))
           entity.number_map.put("count", (current) => current.map((v) => v.sum(number.of(1))))
         })
     },
@@ -43,7 +45,7 @@ export default ({ ui, runtime }) => {
     description: "Track cell drop",
     onDrop: (ctx) =>
       ctx.emitAction(action, {
-        droppedOnCell: ctx.cursor.hasCell ? 1 : 0,
+        droppedOnCell: ctx.cursor.hasCell,
         cellCol: ctx.cursor.getCellX(),
         cellRow: ctx.cursor.getCellY(),
       }),

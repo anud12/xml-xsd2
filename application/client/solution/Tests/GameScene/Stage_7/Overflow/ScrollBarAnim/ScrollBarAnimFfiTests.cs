@@ -3,7 +3,7 @@ using Godot;
 using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.ScrollBarAnim;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.Overflow.ScrollBarAnim;
 
 [TestSuite]
 public partial class ScrollBarAnimFfiTests : Steps {
@@ -12,6 +12,7 @@ public partial class ScrollBarAnimFfiTests : Steps {
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_scrollbar_animation_when_time_advances_the_scrollbar_texture_should_change_frame() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

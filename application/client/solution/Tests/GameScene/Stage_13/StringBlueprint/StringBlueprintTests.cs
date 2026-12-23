@@ -8,6 +8,7 @@ public class StringBlueprintTests : Steps
 {
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_name_generator_it_should_generate_every_product_member()
     {
         CleanupArchive();
@@ -25,6 +26,7 @@ public class StringBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_name_generator_it_should_only_match_the_full_string()
     {
         CleanupArchive();
@@ -43,6 +45,7 @@ public class StringBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_language_it_should_report_generate_value_presence()
     {
         CleanupArchive();
@@ -60,6 +63,7 @@ public class StringBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_generate_value_it_should_yield_a_valid_language_member()
     {
         CleanupArchive();
@@ -80,6 +84,7 @@ public class StringBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_seed_the_generated_values_are_reproducible()
     {
         // With a fixed seed the LXM stream is reproducible, so the random picks

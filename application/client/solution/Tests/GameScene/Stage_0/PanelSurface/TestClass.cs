@@ -4,10 +4,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.PanelSurface;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_without_surface_or_layout_it_should_render_as_bare_group() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
@@ -25,7 +26,6 @@ public class TestClass : Steps {
                     p => p.HasContentText("a"),
                     p => p.HasContentText("b"));
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)

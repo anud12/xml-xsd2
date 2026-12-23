@@ -8,6 +8,7 @@ public class EntityBlueprintTests : Steps
 {
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_language_it_should_report_generate_value_presence()
     {
         Load();
@@ -22,6 +23,7 @@ public class EntityBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_language_it_should_only_match_full_field_members()
     {
         Load();
@@ -38,6 +40,7 @@ public class EntityBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_generate_value_it_should_instantiate_a_registered_entity()
     {
         Load();
@@ -64,6 +67,7 @@ public class EntityBlueprintTests : Steps
 
     [TestCategory("Stage_13")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_seed_the_generated_entities_are_reproducible()
     {
         // With a fixed seed the LXM stream is reproducible, so the generated

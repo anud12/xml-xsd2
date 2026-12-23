@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.AddChild;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_window_handle_it_should_render_children_added_before_and_after_the_first_paint() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
@@ -33,7 +34,6 @@ public class TestClass : Steps {
                 .OverrideFailureMessage("late child must not exist before the click")
                 .IsNull();
 
-            DebugSaveScreenshot("before.png");
 
             // Click the button: the module's onClick appends a child to the
             // window handle at runtime. The next tick's snapshot carries it
@@ -45,7 +45,6 @@ public class TestClass : Steps {
             AssertPanelThat(win)
                 .HasChildPanelNamed("late", child => child.HasContentText("late"));
 
-            DebugSaveScreenshot("after.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

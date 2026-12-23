@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_4.EffectInputOutputFlow;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_4")]
+    [TestCategory("Stage_4")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_emit_payload_it_should_flow_prepare_input_to_apply_output() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

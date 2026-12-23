@@ -10,6 +10,7 @@ public class AreaVisualStampedOutlineTests : Steps
 {
     [TestCategory("Stage_11")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_container_view_the_item_options_should_carry_the_stamped_area_outline()
     {
         CleanupArchive();

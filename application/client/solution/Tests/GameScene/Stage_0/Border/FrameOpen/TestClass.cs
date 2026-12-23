@@ -6,10 +6,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Border.FrameOpen;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_open_frame_border_it_should_not_cover_panel_content() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/frame.png", "frame.png")

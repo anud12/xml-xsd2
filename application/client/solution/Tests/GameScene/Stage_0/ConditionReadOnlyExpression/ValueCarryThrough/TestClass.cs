@@ -3,16 +3,17 @@ using Godot;
 using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Condition.ValueCarryThrough;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.ConditionReadOnlyExpression.ValueCarryThrough;
 
 [TestSuite]
 public partial class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ConditionIfTrue_carries_value_and_decrements()
+    public async Task Given_an_if_true_condition_it_should_carry_the_value_and_decrement()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -32,11 +33,12 @@ public partial class TestClass : Steps
         assertions.HasContentText("4");
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task ConditionOr_carries_value_and_keeps_zero()
+    public async Task Given_an_or_condition_that_fails_it_should_carry_the_value_and_keep_zero()
     {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

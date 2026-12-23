@@ -11,7 +11,7 @@ public class SectorGridUnlinkedTests : Steps
     [TestCategory("Stage_10")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Single_sector_renders_its_unlinked_openings()
+    public async Task Given_a_single_sector_it_should_render_its_unlinked_openings()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -75,6 +75,5 @@ public class SectorGridUnlinkedTests : Steps
         // edges (no portals). Generated on first run, compared after.
         scene.AssertPanelThat("caveview").ViewportMatches("expected.png");
 
-        DebugSaveScreenshot("debug.png");
     }
 }

@@ -1,4 +1,6 @@
 {
+  "id": "module-simple",
   "name": "click-mutates-entity",
+  "version": "1.0.0",
   "entry": "index.js"
 }

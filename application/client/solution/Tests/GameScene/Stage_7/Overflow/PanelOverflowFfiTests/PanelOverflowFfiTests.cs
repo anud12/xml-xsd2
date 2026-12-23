@@ -1,7 +1,7 @@
 using GdUnit4;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.Overflow;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.Overflow.PanelOverflowFfiTests;
 
 [TestSuite]
 public partial class PanelOverflowFfiTests : Steps {

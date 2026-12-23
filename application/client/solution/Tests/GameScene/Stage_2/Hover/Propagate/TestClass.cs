@@ -14,7 +14,7 @@ public partial class TestClass : Steps {
 
     static bool SamePixels(byte[] a, byte[] b) => a.AsSpan().SequenceEqual(b.AsSpan());
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_parent_with_child_it_should_bubble_hover_action_to_parent() {
@@ -63,7 +63,7 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_child_stops_propagation_it_should_not_bubble_hover_action_to_parent() {
@@ -109,7 +109,7 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_parent_with_child_it_should_bubble_hover_background_to_parent() {
@@ -172,7 +172,7 @@ public partial class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_child_stops_propagation_it_should_not_bubble_hover_background_to_parent() {

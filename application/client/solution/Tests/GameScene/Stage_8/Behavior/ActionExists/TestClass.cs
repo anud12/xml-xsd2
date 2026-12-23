@@ -8,6 +8,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_8")]
     [TestCase]
     public void Given_behavior_referencing_unregistered_action_it_should_fail_at_load() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()

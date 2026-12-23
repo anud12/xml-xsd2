@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-multi-unit","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-multi-unit",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

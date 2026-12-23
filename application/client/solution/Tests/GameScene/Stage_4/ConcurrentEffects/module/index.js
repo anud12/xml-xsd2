@@ -12,6 +12,8 @@ export default (hostApi) => {
   const effectA = hostApi.runtime.setEffect({
     name: string.of("effect-a"),
     reoccurAfterMs: () => {
+      // Module-local JS counter: no expression surface exists for plain
+      // JS state under the test runtime shim, so the guard stays imperative.
       if (aCount >= 5) return maybe.none()
       return maybe.of(number.of(1))
     },
@@ -32,6 +34,8 @@ export default (hostApi) => {
   const effectB = hostApi.runtime.setEffect({
     name: string.of("effect-b"),
     reoccurAfterMs: () => {
+      // Module-local JS counter: no expression surface exists for plain
+      // JS state under the test runtime shim, so the guard stays imperative.
       if (bCount >= 5) return maybe.none()
       return maybe.of(number.of(1))
     },

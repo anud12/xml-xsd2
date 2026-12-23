@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Positioning;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task IsPositionEqual_it_should_match_explicit_xy_and_anchor_positions() {
+    public async Task Given_explicit_xy_and_anchor_positions_it_should_match_the_panel_position() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -35,7 +36,6 @@ public class TestClass : Steps {
             scene.AssertPanelThat("tr")
                 .IsPositionEqual(1000, 0);
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -44,10 +44,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task IsPositionEqual_it_should_fail_when_position_is_wrong() {
+    public async Task Given_a_wrong_panel_position_it_should_fail_the_assertion() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

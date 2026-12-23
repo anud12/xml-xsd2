@@ -8,6 +8,7 @@ public class MalformedTests : Steps
 {
     [TestCategory("Stage_14")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_malformed_filters_it_should_mark_nothing_and_log()
     {
         CleanupArchive();

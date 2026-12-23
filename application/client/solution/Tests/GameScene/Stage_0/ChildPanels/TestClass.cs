@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.ChildPanels;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task HasChildPanelNamed_it_should_find_nested_windows_and_invoke_child_assertions() {
+    public async Task Given_nested_child_windows_it_should_find_them_by_name_and_invoke_child_assertions() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -26,7 +27,6 @@ public class TestClass : Steps {
                 .HasChildPanelNamed("child_2", child =>
                     child.IsPositionEqual(30, 30));
 
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -35,10 +35,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task HasChildPanelNamed_it_should_fail_for_a_missing_child_and_wrong_child_position() {
+    public async Task Given_a_missing_child_or_a_wrong_child_position_it_should_fail_the_assertion() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

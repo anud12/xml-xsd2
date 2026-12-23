@@ -7,7 +7,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_1.Anchor;
 
 [TestSuite]
 public partial class Anchor : Steps {
-    [TestCategory("Step_1")]
+    [TestCategory("Stage_1")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_apply_anchors() {

@@ -8,6 +8,7 @@ public class EmptyArraysTests : Steps
 {
     [TestCategory("Stage_14")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_empty_filter_arrays_it_should_match_everything()
     {
         CleanupArchive();

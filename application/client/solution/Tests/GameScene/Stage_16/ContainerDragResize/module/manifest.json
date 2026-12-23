@@ -1,3 +1,6 @@
 {
-  "entrypoint": "index.js"
+  "id": "module",
+  "name": "module",
+  "version": "1.0.0",
+  "entry": "index.js"
 }

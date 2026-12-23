@@ -6,10 +6,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Border.Placement;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_border_placement_it_should_grow_outside_and_preserve_content() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/frame.png", "frame.png")
@@ -39,10 +40,11 @@ public partial class TestClass : Steps {
         Assertions.AssertThat(insideCenter).IsNotEqual(gray);
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_inside_border_and_title_it_should_inset_title_and_content() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/frame.png", "frame.png")
@@ -59,10 +61,11 @@ public partial class TestClass : Steps {
         await AssertPanelThat(window).AssertRenderMatches("inside_title.png");
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_border_placement_it_should_inset_the_content_viewport() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/frame.png", "frame.png")

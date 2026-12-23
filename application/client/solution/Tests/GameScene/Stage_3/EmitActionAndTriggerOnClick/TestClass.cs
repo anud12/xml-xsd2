@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.EmitActionAndTriggerOnClick
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_emit_action_on_click_and_trigger_effect() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .AddFileToArchive("module/texture.png", "texture.png")

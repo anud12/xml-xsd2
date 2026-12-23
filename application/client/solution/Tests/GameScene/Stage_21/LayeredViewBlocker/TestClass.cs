@@ -170,7 +170,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task blocker_stacks_between_covering_and_lower_view_and_keeps_stop_filter() {
+    public async Task Given_a_stop_blocker_between_covering_and_lower_views_it_should_keep_the_stop_filter() {
         try {
             var scene = await SetupAsync("module");
             var blocker = scene.Root.FindWindowById("layer-blocker")!;
@@ -189,7 +189,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task click_under_passive_covering_routes_to_frontmost_blocker_never_past_it() {
+    public async Task Given_a_click_under_passive_covering_it_should_route_to_the_frontmost_blocker_never_past_it() {
         try {
             var scene = await SetupAsync("module");
             var probe = ProbePoint(scene);
@@ -229,7 +229,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task passive_covering_does_not_route_past_a_plain_stop_blocker() {
+    public async Task Given_a_plain_stop_blocker_passive_covering_should_not_route_past_it() {
         try {
             var scene = await SetupAsync("module-plain");
             var blocker = scene.Root.FindWindowById("layer-blocker")!;

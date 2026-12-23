@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-detour","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-detour",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

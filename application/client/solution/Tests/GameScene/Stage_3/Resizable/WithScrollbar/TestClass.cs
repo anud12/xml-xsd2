@@ -13,10 +13,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.Resizable.WithScrollbar;
 /// when its corner is dragged even with the scroll bar in the hit zone.
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_resizable_panel_with_scrollbar_it_should_still_grow_when_dragging_the_corner() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -88,7 +89,6 @@ public partial class TestClass : Steps {
             // happened on a panel whose edge carries a scroll bar.
             AssertPanelThat(panel).ViewportMatches("resized.png");
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

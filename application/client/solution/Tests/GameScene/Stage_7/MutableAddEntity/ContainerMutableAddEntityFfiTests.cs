@@ -7,6 +7,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.MutableAddEntity;
 public class ContainerMutableAddEntityFfiTests : Steps {
     [TestCategory("Stage_7")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_empty_container_when_addEntity_via_getMutableContainersBy_it_should_contain_entity() {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

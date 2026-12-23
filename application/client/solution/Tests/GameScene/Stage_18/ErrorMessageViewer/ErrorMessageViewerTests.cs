@@ -2,7 +2,7 @@ using Godot;
 using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage18;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_18.ErrorMessageViewer;
 
 [TestSuite]
 [TestCategory("Stage_18")]
@@ -19,7 +19,7 @@ public class ErrorMessageViewerTests : Steps
 
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
-    public async Task Viewer_shows_guard_denial_message()
+    public async Task Given_a_guard_denial_the_viewer_should_show_its_message()
     {
         LoadModule();
         var host = LoadSceneForTest("res://Tests/GameScene/Stage_18/ErrorMessageViewer/ViewerHost.tscn");
@@ -39,7 +39,7 @@ public class ErrorMessageViewerTests : Steps
 
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
-    public async Task Viewer_stacks_denials_and_fades_each_independently()
+    public async Task Given_stacked_denials_the_viewer_should_fade_each_independently()
     {
         LoadModule();
         var host = LoadSceneForTest("res://Tests/GameScene/Stage_18/ErrorMessageViewer/ViewerHost.tscn");
@@ -89,7 +89,7 @@ public class ErrorMessageViewerTests : Steps
 
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
-    public async Task Viewer_stacks_appended_messages_with_denial_and_fades_independently()
+    public async Task Given_appended_messages_with_a_denial_the_viewer_should_stack_and_fade_them_independently()
     {
         LoadModule();
         var host = LoadSceneForTest("res://Tests/GameScene/Stage_18/ErrorMessageViewer/ViewerHost.tscn");
@@ -123,7 +123,7 @@ public class ErrorMessageViewerTests : Steps
     }
 
     [TestCase]
-    public void Appended_messages_are_drained_in_order()
+    public void Given_appended_messages_they_should_drain_in_order()
     {
         LoadModule();
         RuntimeInterop.emitActionFor("append", "append-data-actor");
@@ -136,7 +136,7 @@ public class ErrorMessageViewerTests : Steps
     }
 
     [TestCase]
-    public void Effect_apply_message_is_drained_after_tick()
+    public void Given_an_effect_apply_message_it_should_drain_after_the_tick()
     {
         LoadModule();
         RuntimeInterop.emitAction("emit-message-effect");

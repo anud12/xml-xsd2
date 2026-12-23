@@ -94,7 +94,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task Single_host_with_verified_stacking_overlap_and_passive_probe() {
+    public async Task Given_the_layered_views_overlap_the_stacking_and_passive_probe_should_be_verified() {
         try {
             var scene = await SetupAsync();
 
@@ -213,7 +213,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task covering_over_trackview_click_reaches_lower_view_and_upper_item_responds() {
+    public async Task Given_a_covering_over_a_track_view_a_click_should_reach_the_lower_view_and_the_upper_item_should_respond() {
         try {
             var scene = await SetupAsync();
             var cell = scene.Root.FindWindowById("member-cell")!;
@@ -263,7 +263,7 @@ public partial class TestClass : Steps {
     [TestCategory("Stage_21")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task covering_over_trackview_hover_reaches_lower_view() {
+    public async Task Given_a_covering_over_a_track_view_hover_should_reach_the_lower_view() {
         try {
             var scene = await SetupAsync();
             var probe = ProbePoint(scene, out _, out _);

@@ -8,6 +8,7 @@ public class AndOrNotTests : Steps
 {
     [TestCategory("Stage_14")]
     [TestCase]
+    [RequireGodotRuntime]
     public void Given_nested_and_or_not_it_should_match_only_a_and_b()
     {
         CleanupArchive();

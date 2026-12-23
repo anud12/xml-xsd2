@@ -14,7 +14,7 @@ public partial class SlotSelectionTests : Steps
     [TestCategory("Stage_18")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task Selecting_an_entity_changes_its_animation_and_supplies_action_arguments()
+    public async Task Given_a_selected_entity_it_should_change_its_animation_and_supply_action_arguments()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")

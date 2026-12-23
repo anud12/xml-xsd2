@@ -7,11 +7,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Font.ColorChange;
 [TestSuite]
 public class TestClass : Steps
 {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task FontColor_green_applies_correct_color()
+    public async Task Given_a_green_font_color_it_should_apply_the_correct_color()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js")
@@ -43,11 +44,12 @@ public class TestClass : Steps
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task FontColor_blue_applies_correct_color()
+    public async Task Given_a_blue_font_color_it_should_apply_the_correct_color()
     {
+        CleanupArchive();
         try
         {
             AddFileToArchive("module/index.js", "index.js")

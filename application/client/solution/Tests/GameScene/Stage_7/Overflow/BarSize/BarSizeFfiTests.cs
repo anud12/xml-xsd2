@@ -2,7 +2,7 @@ using GdUnit4;
 using Godot;
 using NewGameProject.Tests.XUnit;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.BarSize;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_7.Overflow.BarSize;
 
 [TestSuite]
 public partial class BarSizeFfiTests : Steps {
@@ -11,6 +11,7 @@ public partial class BarSizeFfiTests : Steps {
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_scroll_window_with_bar_size_the_horizontal_scrollbar_should_use_that_thickness() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

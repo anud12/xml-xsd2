@@ -30,7 +30,8 @@ public class ContainerDragTests : Steps {
     [TestCategory("Stage_16")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task it_should_move_a_container_entity_by_dragging_its_child_window_to_another_container() {
+    public async Task Given_a_child_window_dragged_to_another_container_it_should_move_the_container_entity() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -220,7 +221,6 @@ public class ContainerDragTests : Steps {
                 .IsTrue();
             AssertRuntimeOutputContains("___container drag move item-1 -> container_2___");
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

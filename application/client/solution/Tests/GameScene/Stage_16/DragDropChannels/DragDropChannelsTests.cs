@@ -37,7 +37,8 @@ public class DragDropChannelsTests : Steps {
     [TestCategory("Stage_16")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task it_should_isolate_independent_drag_channels() {
+    public async Task Given_independent_drag_channels_it_should_isolate_them() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -190,7 +191,6 @@ public class DragDropChannelsTests : Steps {
                 .IsTrue();
             AssertRuntimeOutputContains("___channel-b onDrop item-b___");
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

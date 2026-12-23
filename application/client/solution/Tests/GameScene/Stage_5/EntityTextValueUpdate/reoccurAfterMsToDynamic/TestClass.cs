@@ -4,14 +4,15 @@ using NewGameProject.Runtime;
 using NewGameProject.Tests.XUnit;
 using Vector2 = Godot.Vector2;
 
-namespace GdUnit4.Examples.Basics.Setup.Test.Stage_5.EntityTextValueUpdate.isReoccuranceApplicableSetDynamically;
+namespace GdUnit4.Examples.Basics.Setup.Test.Stage_5.EntityTextValueUpdate.reoccurAfterMsToDynamic;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_5")]
+    [TestCategory("Stage_5")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_emit_action_on_clic() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

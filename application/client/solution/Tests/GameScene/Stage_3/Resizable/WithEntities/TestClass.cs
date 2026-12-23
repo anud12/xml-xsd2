@@ -15,10 +15,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_3.Resizable.WithEntities;
 /// child entities in place.
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_3")]
+    [TestCategory("Stage_3")]
     [TestCase(Timeout = 10_000)]
     [RequireGodotRuntime]
     public async Task Given_resizable_panel_with_child_entities_it_should_still_grow_when_dragging_the_corner() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -83,7 +84,6 @@ public partial class TestClass : Steps {
             // the resize is visually in effect on a panel carrying entities.
             AssertPanelThat(panel).ViewportMatches("resized.png");
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

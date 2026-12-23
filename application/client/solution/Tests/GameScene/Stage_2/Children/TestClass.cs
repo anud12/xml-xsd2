@@ -7,11 +7,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Children;
 
 [TestSuite]
 public class Children : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase(Timeout = 1_000)]
     [RequireGodotRuntime]
     [GodotExceptionMonitor]
     public async Task Given_panel_it_should_apply_children() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

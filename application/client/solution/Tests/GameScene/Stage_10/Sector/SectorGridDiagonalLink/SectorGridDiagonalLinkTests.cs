@@ -11,7 +11,7 @@ public class SectorGridDiagonalLinkTests : Steps
     [TestCategory("Stage_10")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task Diagonal_link_routes_a_manhattan_corridor_through_the_gaps()
+    public async Task Given_a_diagonal_link_it_should_route_a_manhattan_corridor_through_the_gaps()
     {
         CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
@@ -44,7 +44,6 @@ public class SectorGridDiagonalLinkTests : Steps
         Assertions.AssertThat(u1).IsNotNull();
         Assertions.AssertThat(u1!.Position == new Vector2(77, 80) && u1.Size == new Vector2(6, 40)).IsTrue();
         Assertions.AssertThat(scene.GetWindowOrNull("caveview-portal-0")).IsNull();
-        DebugSaveScreenshot("debug_initial.png");
 
         // ---- Fire the action: action -> effect -> linkOpening(A.east, B.west). ----
         RuntimeInterop.emitAction("link-ab");
@@ -96,6 +95,5 @@ public class SectorGridDiagonalLinkTests : Steps
         // first run, compared after.
         scene.AssertPanelThat("caveview").ViewportMatches("expected.png");
 
-        DebugSaveScreenshot("debug.png");
     }
 }

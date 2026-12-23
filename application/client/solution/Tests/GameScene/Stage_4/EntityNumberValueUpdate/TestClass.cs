@@ -8,10 +8,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_4.EntityNumberValueUpdate;
 
 [TestSuite]
 public partial class TestClass : Steps {
-    [TestCategory("Step_4")]
+    [TestCategory("Stage_4")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_panel_it_should_update_number_value_when_entity_changes() {
+        CleanupArchive();
         AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/fonts/Ubuntu-Regular.ttf", "fonts/Ubuntu-Regular.ttf")
             .AddFileToArchive("module/manifest.json", "manifest.json")

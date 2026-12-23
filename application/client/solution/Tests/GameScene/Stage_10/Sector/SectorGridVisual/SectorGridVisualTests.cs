@@ -25,7 +25,6 @@ public class SectorGridVisualTests : Steps
         // The computed grid: 4 footprint cells (3 for the L, 1 for the box)
         // and exactly one portal between the L's (1,0) arm and the box.
         var grid = SectorInterop.GetSectorGridById("cave");
-        DebugSaveScreenshot("debug.png");
         Assertions.AssertThat(grid).IsNotNull();
         Assertions.AssertThat(grid!.Cells.Count).IsEqual(4);
         Assertions.AssertThat(grid.Portals.Count).IsEqual(1);

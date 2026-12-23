@@ -40,7 +40,8 @@ public class ContainerDragResizeTests : Steps {
     [TestCategory("Stage_16")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]
-    public async Task it_should_still_drop_an_entity_onto_a_resized_container_window() {
+    public async Task Given_a_resized_container_window_it_should_still_drop_an_entity_onto_it() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -246,7 +247,6 @@ public class ContainerDragResizeTests : Steps {
                 .IsTrue();
             AssertRuntimeOutputContains("___container drag move item-1 -> container_2___");
 
-            DebugSaveScreenshot("result.png");
             ClearSimulatedMouse();
         }
         catch (Exception e) {

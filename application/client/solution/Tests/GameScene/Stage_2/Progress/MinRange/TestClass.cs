@@ -5,10 +5,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_2.Progress.MinRange;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_2")]
+    [TestCategory("Stage_2")]
     [TestCase]
     [RequireGodotRuntime]
     public async Task Given_progress_bound_within_min_max_band_the_viewport_should_match_the_reference() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")

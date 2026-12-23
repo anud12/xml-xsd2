@@ -1,1 +1,6 @@
-{"name":"pathfinding-move-retarget","entry":"index.js"}
+{
+  "id": "module",
+  "name": "pathfinding-move-retarget",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

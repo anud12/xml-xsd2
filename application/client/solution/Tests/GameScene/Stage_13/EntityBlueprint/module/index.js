@@ -5,11 +5,9 @@ export default (hostApi) => {
   // Read a raw value out of a runtime Maybe (an entity-proxy field).
   const raw = (maybe) => {
     let v = null
-    if (maybe && typeof maybe.ifPresent === "function") {
-      maybe.ifPresent((w) => {
-        v = w && w._raw !== undefined ? w._raw : w ? w.value : null
-      })
-    }
+    maybe.ifPresent((w) => {
+      v = w.value
+    })
     return v
   }
 
@@ -31,7 +29,11 @@ export default (hostApi) => {
   })
 
   // generateValue() instantiates an entity and returns a read-only expression.
-  const present = gen.generateValue() ? "1" : "0"
+  let present = "0"
+  hostApi.runtime.condition.of(gen.generateValue() !== undefined).ifTrue(() => {
+    present = "1"
+    return string.of("1")
+  })
   let emptyAbsent = "0"
   try {
     eg.oneOf(() => []).generateValue()
@@ -41,16 +43,9 @@ export default (hostApi) => {
 
   // A concrete sample: instantiated as a new entity, returned as a proxy.
   const sample = gen.generateValue()
-  const sampleId = String(sample.id)
-  const name =
-    sample && sample.string_map && typeof sample.string_map.get === "function"
-      ? raw(sample.string_map.get("name")) || "none"
-      : "none"
-  const hpVal =
-    sample && sample.number_map && typeof sample.number_map.get === "function"
-      ? raw(sample.number_map.get("hp"))
-      : null
-  const hp = hpVal === null ? -1 : Number(hpVal)
+  const sampleId = sample.id.value
+  const name = raw(sample.string_map.get("name")) ?? "none"
+  const hp = raw(sample.number_map.get("hp"))
 
   // The generated entity (read back through its proxy) is a language member.
   let sampleIsMember = "0"
@@ -79,7 +74,7 @@ export default (hostApi) => {
       emptyAbsent: string.of(emptyAbsent),
       sampleIsMember: string.of(sampleIsMember),
       sampleId: string.of(sampleId),
-      genName: string.of(String(name)),
+      genName: string.of(name),
       alpha10: string.of(memberProbe("alpha", 10)),
       beta10: string.of(memberProbe("beta", 10)),
       static10: string.of(memberProbe("static", 10)),

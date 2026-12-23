@@ -7,10 +7,11 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_0.Background;
 
 [TestSuite]
 public class TestClass : Steps {
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task BackgroundMatches_it_should_compare_rendered_background_pixels_against_reference() {
+    public async Task Given_a_panel_with_a_rendered_background_it_should_match_its_pixels_against_the_reference() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -24,7 +25,6 @@ public class TestClass : Steps {
             // background is still compared against the reference and passes.
             scene.AssertPanelThat("panel").BackgroundMatches("expected-background.png");
             scene.AssertPanelThat("overlay").BackgroundMatches("expected-background.png");
-            DebugSaveScreenshot("result.png");
         }
         catch (Exception e) {
             Assertions.AssertThat(true)
@@ -33,10 +33,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task BackgroundMatches_it_should_fail_against_a_different_reference() {
+    public async Task Given_a_reference_rendered_from_a_different_panel_it_should_fail_the_pixel_comparison() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
@@ -66,10 +67,11 @@ public class TestClass : Steps {
         }
     }
 
-    [TestCategory("Step_0")]
+    [TestCategory("Stage_0")]
     [TestCase]
     [RequireGodotRuntime]
-    public async Task BackgroundMatches_it_should_fail_for_a_window_without_background() {
+    public async Task Given_a_window_without_a_background_it_should_fail_the_pixel_comparison() {
+        CleanupArchive();
         try {
             AddFileToArchive("module/index.js", "index.js")
                 .AddFileToArchive("module/manifest.json", "manifest.json")
