@@ -145,12 +145,11 @@ export default ({ ui, runtime }) => {
       // UPPER layer: the members covering — a plain window holding the
       // explicit cell grid. The explicit panel x/y makes the engine place it
       // as the LAST direct child of the host, painted over both the blocker
-      // and the trackView box. containerView:true flags it as a container
-      // view (MouseFilter Pass), keeping it a passive covering for the router.
+      // and the trackView box. It carries no onClick, so the engine keeps it
+      // a passive covering for the router.
       ui.window(
         "members",
         {
-          containerView: true,
           panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
         memberCells,

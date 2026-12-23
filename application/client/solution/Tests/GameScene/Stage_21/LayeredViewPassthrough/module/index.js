@@ -6,8 +6,8 @@
 // trackView.
 //
 // The "members" covering is a plain ui.window (not a view): its children are
-// an explicit 4x3 grid of 30px cell windows at authored coordinates. The
-// covering window and each empty cell carry containerView:true, which the
+// an explicit 4x3 grid of 30px cell windows at authored coordinates. Each
+// empty cell carries containerView:true, which the
 // engine flags as a container view (MouseFilter Pass at construction) — the
 // passivity a covering grid needs so presses fall through to the layers below.
 //
@@ -197,13 +197,11 @@ export default ({ ui, runtime }) => {
       // UPPER layer: the members covering — a plain window holding the
       // explicit cell grid. The explicit panel x/y makes the engine place it
       // as a LATER direct child of the host, i.e. painted OVER the trackView
-      // box (the checkpoint-1 host-a arrangement). containerView:true flags
-      // it as a container view (MouseFilter Pass), keeping it a passive
-      // covering for the click router.
+      // box (the checkpoint-1 host-a arrangement). It carries no onClick, so
+      // the engine keeps it a passive covering for the click router.
       ui.window(
         "members",
         {
-          containerView: true,
           panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
         memberCells,
