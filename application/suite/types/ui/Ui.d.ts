@@ -225,14 +225,11 @@ export type UiHoverOptions = {
  */
 export type UiWindowOptions = UiPanelOptions & {
   /**
-   * The container group this window belongs to — a plain group-id string or an
-   * entity handle. Declaring it flags the window as a container view (MouseFilter
-   * Pass at construction) and enables click->cursor cell resolution against the
-   * group's sizeX/sizeY — the mechanism a covering grid uses so presses fall
-   * through to the layers beneath. Position is NOT stamped from the group (only
-   * the view factories do that), so an explicitly-placed window is unaffected.
+   * Flags this window as a container view: the engine sets MouseFilter to Pass
+   * at construction, so clicks fall through to the layers beneath. A covering
+   * grid marks its empty cells with this so presses reach the view below.
    */
-  group?: string | EntityReadOnlyExpression;
+  containerView?: boolean;
   /**
    * Window title: drawn as a title strip across the top of the window with
    * the text centered, and makes the window draggable by the strip

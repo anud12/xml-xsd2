@@ -1662,17 +1662,16 @@ function (root) {
             // Strict border validation is window-only; other UI nodes remain permissive.
             validateWindowBorder(panel, id);
             var camera = (options && options.camera && typeof options.camera === 'object' && !Array.isArray(options.camera)) ? options.camera : undefined;
-            // options.group names the container grid this window represents (an
-            // entity id or handle). The C# click path resolves the cursor's
-            // cell from the group's sizeX/sizeY (TryResolveGroupCell), so a
-            // host window that embeds an entityView and wants empty-cell click
-            // coordinates declares it here. Kept top-level (outside panel).
-            var group = (options && options.group != null) ? resolveId(options.group) : undefined;
+            // containerView flags this window as a container view: the engine
+            // sets MouseFilter to Pass at construction, so clicks fall through
+            // to the layers beneath. A covering grid marks its empty cells with
+            // it so presses reach the view below. Kept top-level (outside panel).
+            var containerView = (options && options.containerView === true) ? true : undefined;
             capturePanelPositionAxes(panel, id);
             return parentHandle(register({
                 id: id,
                 kind: 'window',
-                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(group !== undefined ? { group: group } : {}), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
+                options: { panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(panel))), ...(containerView ? { containerView: true } : {}), ...(camera ? { camera: JSON.parse(JSON.stringify(camera)) } : {}) },
                 children: childIds(children)
             }));
         },

@@ -7,8 +7,8 @@
 //
 // The "members" covering is a plain ui.window (not a view): its children are
 // an explicit 4x3 grid of 30px cell windows at authored coordinates. The
-// covering window and each empty cell carry group:"grid", which the engine
-// flags as a container view (MouseFilter Pass at construction) — the
+// covering window and each empty cell carry containerView:true, which the
+// engine flags as a container view (MouseFilter Pass at construction) — the
 // passivity a covering grid needs so presses fall through to the layers below.
 //
 // Engine reparenting caveat (observed in checkpoint 1, see the h71 report):
@@ -98,20 +98,9 @@ export default ({ ui, runtime }) => {
     apply: () => runtime.log("___LAYER_LOWER_HOVER_EXIT___"),
   })
 
-  // Entities. The member sits in cell (2,0) and the trackView item
-  // in col 0/row 1, so the probe cell (grid col 1/row 1, track col 1/row 1)
+  // Entities. The member cell is (2,0) and the trackView item sits in
+  // col 0/row 1, so the probe cell (grid col 1/row 1, track col 1/row 1)
   // stays EMPTY (passive) on both layers.
-  const member = runtime.setEntity({
-    id: string.of("member"),
-    numberMap: { x: 2, y: 0 },
-    stringMap: { xKey: "x", yKey: "y" },
-  })
-  runtime.setEntity({
-    id: string.of("grid"),
-    entityListMap: { members: [member] },
-    numberMap: { sizeX: 4, sizeY: 3 },
-    stringMap: { outOfBoundsX: "clamp", outOfBoundsY: "clamp" },
-  })
   runtime.setEntity({
     id: string.of("track-member"),
     numberMap: { col: 0, row: 1 },
@@ -143,10 +132,10 @@ export default ({ ui, runtime }) => {
 
   // The member grid is drawn as explicit cell windows at exact coordinates.
   // Cell (2,0) holds the member; every other cell is a passive empty tile.
-  // Each cell carries group:"grid" so the engine flags it as a container view
-  // (MouseFilter Pass at construction) — the passivity a covering grid needs
-  // so presses fall through to the layers below. The member's grid cell is
-  // (2,0), matching the member entity declared above.
+  // Each cell carries containerView:true so the engine flags it as a
+  // container view (MouseFilter Pass at construction) — the passivity a
+  // covering grid needs so presses fall through to the layers below. The
+  // member's cell is (2,0).
   const CELL = 30
   const memberCells = []
   for (let row = 0; row < 3; row++) {
@@ -175,7 +164,7 @@ export default ({ ui, runtime }) => {
       } else {
         memberCells.push(
           ui.window("$$gridEmpty:" + col + ":" + row, {
-            group: "grid",
+            containerView: true,
             panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
           }, []),
         )
@@ -208,13 +197,13 @@ export default ({ ui, runtime }) => {
       // UPPER layer: the members covering — a plain window holding the
       // explicit cell grid. The explicit panel x/y makes the engine place it
       // as a LATER direct child of the host, i.e. painted OVER the trackView
-      // box (the checkpoint-1 host-a arrangement). group:"grid" flags it as a
-      // container view (MouseFilter Pass), keeping it a passive covering for
-      // the click router.
+      // box (the checkpoint-1 host-a arrangement). containerView:true flags
+      // it as a container view (MouseFilter Pass), keeping it a passive
+      // covering for the click router.
       ui.window(
         "members",
         {
-          group: "grid",
+          containerView: true,
           panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
         },
         memberCells,
