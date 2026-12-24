@@ -53,8 +53,8 @@ pub fn simulate_action(
     Ok((sim.created, convert_store_values(&sim.store)))
 }
 
-/// Park any move/teleport the action recorded (via `ctx.moveTo`/`teleportTo`)
-/// as a `crate::state` active plan so the per-tick walker can advance it. The
+/// Park any teleport the action recorded (via `ctx.teleportTo`) as a `crate::state`
+/// active plan so the per-tick walker can advance it. The
 /// actor is the moved entity id; a teleport is an immediate position write.
 fn persist_planned_moves(action_name: &str, sim: &Sr) {
     if sim.planned_moves.is_empty() {

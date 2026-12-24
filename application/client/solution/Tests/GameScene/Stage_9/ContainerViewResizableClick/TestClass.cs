@@ -11,7 +11,7 @@ public class TestClass : Steps {
     [TestCategory("Stage_9")]
     [TestCase(Timeout = 15_000)]
     [RequireGodotRuntime]
-    public async Task Given_resized_container_view_it_should_move_node_to_clicked_cell() {
+    public async Task Given_resized_container_view_it_should_teleport_node_to_clicked_cell() {
         try {
             CleanupArchive();
             AddFileToArchive("module/index.js", "index.js")
@@ -45,14 +45,9 @@ public class TestClass : Steps {
             // (Resolving against the live 500x300 size would give (4,2).)
             ClickLocal(plane, new Vector2(240, 120));
             await runner.SimulateFrames(2);
-            Assertions.AssertThat(RuntimeInterop.IsActorBusy("node-1")).IsTrue();
 
-            // Run the speed-1 move to completion and confirm the destination.
-            for (int i = 0; i < 12; i++) {
-                RuntimeInterop.RunIteration(1);
-                await runner.SimulateFrames(2);
-                if (!RuntimeInterop.IsActorBusy("node-1")) break;
-            }
+            // A teleport is an immediate position write: the node lands on the
+            // clicked cell without any per-tick walk.
             Assertions.AssertThat(EntityInterop.GetEntityById("node-1")!.X)
                 .OverrideFailureMessage("node should land on the clicked cell's column (6)")
                 .IsEqual(6.0);

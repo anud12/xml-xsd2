@@ -7,10 +7,6 @@ Container/panel movement across the screen and between sectors.
 | Folder | Scope |
 |--------|-------|
 | `ContainerTeleport` | Instant container position change |
-| `ContainerViewClickMoveTo` | Click on container view triggers move |
-| `ContainerViewResizableClick` | Click on resizable container view |
+| `ContainerViewResizableClick` | Click on resizable container view teleports to clicked cell |
 | `Interrupt` | Movement interrupt (cancel in-progress move) |
-| `MoveTo` | Animated container move to target position |
-| `PanelClickMoveTo` | Panel click triggers entity move |
 | `PanelClickTeleport` | Panel click triggers entity teleport |
-| `RenderMovement` | Visual rendering of in-progress movement |

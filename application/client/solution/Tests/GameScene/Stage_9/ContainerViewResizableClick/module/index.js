@@ -20,16 +20,16 @@ export default (hostApi) => {
     stringMap: { outOfBoundsX: "clamp", outOfBoundsY: "clamp" },
   })
 
-  // The click handler forwards the cursor cell as the move destination.
+  // The click handler forwards the cursor cell as the teleport destination.
   hostApi.runtime.setAction({
-    name: string.of("move-to-cursor"),
+    name: string.of("teleport-to-cursor"),
     apply: (ctx) => {
-      ctx.moveTo({
+      ctx.teleportTo({
         groupId: string.of("grid-1"),
         entityId: string.of("node-1"),
         x: ctx.args.x,
         y: ctx.args.y,
-        speed: 1,
+        clamp: true,
       })
     },
   })
@@ -68,7 +68,7 @@ export default (hostApi) => {
             width: 400,
             height: 200,
             onClick: (ctx) => {
-              ctx.emitAction("move-to-cursor", {
+              ctx.emitAction("teleport-to-cursor", {
                 x: ctx.cursor.getX(),
                 y: ctx.cursor.getY(),
               })

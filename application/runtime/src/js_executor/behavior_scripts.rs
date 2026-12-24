@@ -85,8 +85,8 @@ pub fn process_behavior_machine(total: i64) -> Result<()> {
 }
 
 /// Dispatch a registered action in the PERSISTENT sim context (the module is
-/// already installed there), collecting any move/teleport plans it parks and
-/// persisting them to `crate::state` so the per-tick walker can advance them.
+/// already installed there), collecting any teleport plan it parks and
+/// persisting it to `crate::state` so the per-tick walker can advance it.
 /// Unlike the fresh-context `simulate_action`, this does not re-evaluate the
 /// module entry (which would re-declare the same UI node ids and throw), and
 /// the entity-store writes it makes are synced back to the shared state the
@@ -96,7 +96,7 @@ pub fn dispatch_action_in_sim(action_name: &str) -> Result<()> {
 }
 
 /// Dispatch a registered action in the persistent sim context, binding the
-/// resulting plan (moves, teleports, wait/emit step sequences) to `actor` so
+/// resulting plan (teleports, wait/emit step sequences) to `actor` so
 /// the per-actor busy/interruptible state keys on it.
 pub fn dispatch_action_in_sim_for(action_name: &str, actor: &str) -> Result<()> {
     let Some(ctx) = sim_ctx::ctx() else { return Ok(()); };
@@ -161,15 +161,6 @@ pub fn dispatch_action_in_sim_for(action_name: &str, actor: &str) -> Result<()> 
                args: globalThis.__decodeEntityReferences(globalThis.__actionArgs || {{}}),\
                actor: globalThis.__entityProxy({actor_json}),\
                getEntityBy: function(f){{ return globalThis.__evalEntityFilter(f, false); }},\
-              moveTo: function(spec){{\
-                var s = spec || {{}};\
-                var c = globalThis.__entityId(s.groupId);\
-                var e = globalThis.__entityId(s.entityId);\
-                var sp = s.speed;\
-                if (typeof sp === 'object' && sp !== null) sp = sp.value;\
-                globalThis.__plannedMoves.push({{ groupId: c, entityId: e,\
-                  x: Number(s.x), y: Number(s.y), speed: Number(sp) || 0 }});\
-              }},\
               teleportTo: function(spec){{\
                 var s = spec || {{}};\
                 var c = globalThis.__entityId(s.groupId);\

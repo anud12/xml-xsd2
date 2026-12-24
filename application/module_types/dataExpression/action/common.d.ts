@@ -38,14 +38,6 @@ export type ActionContext = {
     y: any;
     clamp?: boolean;
   }) => void;
-  /** Begin a per-tick movement plan toward a target cell (advances by speed per tick). */
-  moveTo: (target: {
-    groupId: EntityReadOnlyExpression;
-    entityId: EntityReadOnlyExpression;
-    x: any;
-    y: any;
-    speed: any;
-  }) => void;
   /** Trigger another registered action (an {@link ActionReadOnlyExpression} reference). */
   action?: (action: ActionReadOnlyExpression) => any;
 };
