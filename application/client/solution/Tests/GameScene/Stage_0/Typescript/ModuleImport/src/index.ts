@@ -4,7 +4,7 @@
  * real module. The compiled JavaScript for every file lands next to each
  * other in the `module/` folder, ready to be loaded by the runtime.
  */
-import type { ModuleEntrypoint } from "module_types/ModuleEntrypoint";
+import type { ModuleEntrypoint } from "module_types/HostApi";
 import { buildBasePanel } from "./panels/base";
 import { buildOffsetPanel } from "./panels/offset";
 

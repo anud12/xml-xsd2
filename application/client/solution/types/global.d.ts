@@ -1,4 +1,4 @@
-import type { ModuleEntrypoint as _ModuleEntrypoint } from "module_types/ModuleEntrypoint";
+import type { ModuleEntrypoint as _ModuleEntrypoint } from "module_types/HostApi";
 
 declare global {
   // expose a global type alias named `ModuleEntrypoint`
