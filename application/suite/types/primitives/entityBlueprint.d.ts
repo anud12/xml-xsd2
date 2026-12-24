@@ -33,6 +33,11 @@ export type EntityTemplate = {
  */
 export type EntityBlueprintApi = {
   /**
+   * Intent: **generation-time** — the list-maker lambda runs on every
+   * generateValue()/isGeneratedBy() (not during the module's one-shot
+   * declaration pass), so the template set (and any generated field values)
+   * can be produced dynamically.
+   *
    * Language = union of the templates' (or sub-blueprints') languages. Takes a
    * list-maker lambda returning a non-empty tuple, evaluated at
    * generateValue()/isGeneratedBy() time so the template set (and any generated

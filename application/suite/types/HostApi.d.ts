@@ -21,6 +21,14 @@ import {BehaviorReadOnlyExpression} from "./dataExpression/behavior";
 import {ExtensionsApi} from "./dataExpression/entityExtensions";
 
 /**
+ * Module-facing runtime surface.
+ *
+ * Lifecycle (see {@link ModuleEntrypoint}): the entry runs ONCE — every
+ * `hostApi.runtime.*` call here records a declaration into the runtime's IR.
+ * The lambdas handed to these APIs carry their own per-lambda intent (one-shot
+ * declaration / commit-time body / per-tick query / event callback / lazy
+ * composition), documented on each type.
+ *
  * World/sector namespace: `world.sectorGrid(id)` declares a named grid.
  * Sectors attach to a grid via an entity's optional `sector` field.
  */
@@ -64,7 +72,12 @@ export type HostApi = {
       b: { sector: EntityReadOnlyExpression, cell: [number, number], side: SectorSide },
     ) => void;
 
-    /** Sets (creates or updates) a named behavior (priority/utility policy) for entities to attach. */
+    /**
+     * Sets (creates or updates) a named behavior (priority/utility policy) for entities to attach.
+     * Lambda intents: `condition` / `score` are **per-invalidation queries**;
+     * `do` is a **one-shot declaration** baked into the behavior IR at
+     * registration (see behavior.d.ts).
+     */
     setBehavior: (arguments: {
       name: StringReadOnlyExpression;
       priority?: Array<{

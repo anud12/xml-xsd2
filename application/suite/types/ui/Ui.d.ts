@@ -211,6 +211,7 @@ export type UiHoverOptions = {
   thickness?: number;
   emitAction?: ActionReadOnlyExpression;
   stopPropagation?: boolean;
+  /** Intent: **event callback** — invoked by the runtime while the cursor hovers the node; not part of the declaration pass. Return null for no hover window. */
   window?: (ctx: UiHoverContext) => WindowDeclaration | null;
 };
 
@@ -306,6 +307,7 @@ export type UiPanelOptions = {
       };
     };
     onHover?: UiHoverOptions;
+    /** Intent: **event callback** — declared here once, invoked by the runtime on every click. */
     onClick?: (ctx: UiClickContext) => void;
     layout?: UiLayout;
     /**
@@ -392,6 +394,9 @@ export type UiProgressOptions = UiPanelOptions & {
      */
     steps?: number;
     /**
+     * Intent: **per-tick query** — re-invoked every tick against the bound
+     * entity to capture the field selection (its `.orElse` default) and value.
+     *
      * Lower bound of the value's range (default 0 when omitted). A lambda that
      * selects a field from the bound entity's number map (re-read every tick):
      * `(entity) => entity.number_map.get(key).orElse(...)`. The `.orElse` default
@@ -401,6 +406,9 @@ export type UiProgressOptions = UiPanelOptions & {
      */
     min?: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
     /**
+     * Intent: **per-tick query** — re-invoked every tick against the bound
+     * entity to capture the field selection (its `.orElse` default) and value.
+     *
      * Upper bound of the value's range. A lambda that selects a field from the
      * bound entity's number map (re-read every tick):
      * `(entity) => entity.number_map.get(key).orElse(...)`. The `.orElse` default
@@ -412,6 +420,9 @@ export type UiProgressOptions = UiPanelOptions & {
     /** Entity to bind. Required. */
     entity: EntityReadOnlyExpression;
     /**
+     * Intent: **per-tick query** — re-invoked every tick against the bound
+     * entity to capture the field selection (its `.orElse` default) and value.
+     *
      * Selects the entity's number field to read. A lambda that uses the
      * EntityReadOnlyExpression api to pick the field from the number map and returns a
      * `NumberReadOnlyExpression`, e.g.
@@ -441,7 +452,9 @@ export type UiAreaOutlineViewOptions = UiPanelOptions & {
 };
 
 export type UiTrackDefValue = number | { length?: number; name?: string };
+/** Intent: **per-tick query** — re-evaluated every tick against each entity placed on the view. */
 export type UiTrackAxisFunction = (entity: EntityReadOnlyExpression) => Record<number, UiTrackDefValue>;
+/** Intent: **per-tick queries** — x/y/spanX/spanY are re-evaluated every tick against the placed entity (the engine re-lays-out the view each tick). */
 export type UiTrackViewPosition = {
   x: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
   y: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
@@ -460,17 +473,17 @@ export type UiTrackViewOptions = {
     columns?: UiTrackAxisFunction;
     rows?: UiTrackAxisFunction;
     defaultTrackLength?: number;
-    /** Per-empty-cell texture, re-evaluated each tick. column/row are signed track keys. Return null to leave the cell blank. */
+    /** Intent: **per-tick query**. Per-empty-cell texture, re-evaluated each tick. column/row are signed track keys. Return null to leave the cell blank. */
     emptyCell?: (ctx: { column: number; row: number }) => UiTexture | null;
     /** Header cross extent: height on top/bottom, width on left/right; main extent is the track length. */
     /** Required when an axis is declared. */
     headerLength: number;
     /** Default texture; required when an axis is declared. */
     headerBackground: UiTexture | string;
-    /** Context name and length are static declaration defaults, not entity-bound values.
+    /** Intent: **per-tick query**. Context name and length are static declaration defaults, not entity-bound values.
      * Labels resolve in order: user nameOverride, override label, track name, index. */
     overrideColumnHeaders?: (ctx: { column: number; name: string; length: number }) => { label?: string; background?: UiTexture | string } | null;
-    /** Context name and length are static declaration defaults, not entity-bound values.
+    /** Intent: **per-tick query**. Context name and length are static declaration defaults, not entity-bound values.
      * Labels resolve in order: user nameOverride, override label, track name, index. */
     overrideRowHeaders?: (ctx: { row: number; name: string; length: number }) => { label?: string; background?: UiTexture | string } | null;
   };
@@ -582,7 +595,11 @@ export interface UiScreenComponent {
   (options: UiScreenOptions, window: UiNodeExpression | UiNodeId): UiParentExpression;
 }
 
-/** A flow list: one child per entity in the container (render returns an array of node ids or handles). Must be nested under a window. */
+/**
+ * A flow list: one child per entity in the container (render returns an array of node ids or handles). Must be nested under a window.
+ *
+ * Intent: **per-tick render** — the item callback is invoked for each matching entity at every re-resolution (each tick), not during the declaration pass.
+ */
 export interface UiEntityListComponent
   extends UiParentComponent<UiEntityListOptions, (item: { id: string; index: number; entity: EntityReadOnlyExpression }) => UiChildren> {}
 
@@ -592,6 +609,9 @@ export interface UiEntityListComponent
  * returned handle is the view window itself. The render receives the entity
  * proxy and MUST return a list of node ids (the item windows) per entity;
  * every item is stamped with `options.entity`.
+ *
+ * Intent: **per-tick render** — `render` is invoked per entity at every
+ * re-resolution (each tick).
  */
 export interface UiAreaOutlineViewComponent {
   (name: string, args: UiAreaOutlineViewOptions, render: (entity: EntityReadOnlyExpression, index: number) => UiChildRef[]): UiParentExpression;
@@ -608,15 +628,19 @@ export type UiEntityViewOptions = {
  * marker a host stores in its children. The render receives the entity proxy
  * and MUST return a list of node ids (windows) per entity; every item is
  * stamped with `options.entity`.
+ *
+ * Intent: **per-tick render** — `render` is invoked per matching entity at
+ * every re-resolution (each tick).
  */
 export interface UiEntityViewComponent {
   (name: string, args: UiEntityViewOptions, render: (entity: EntityReadOnlyExpression, index: number) => UiChildRef[]): UiNodeExpression;
 }
 
+/** Intent: **per-tick expansion** — the children callback re-expands the view's items every tick (expansion is destructive; the engine re-materializes items each tick). */
 export interface UiTrackViewComponent
   extends UiParentComponent<UiTrackViewOptions, (ctx: UiTrackContextApi) => UiChildRef[], UiParentExpression> {}
 
-/** A top-down view of a sector grid (a window): one cell per footprint square (rendered by `render`) + one engine-drawn headless arrow per portal, all positioned by the engine each tick. */
+/** A top-down view of a sector grid (a window): one cell per footprint square (rendered by `render`) + one engine-drawn headless arrow per portal, all positioned by the engine each tick. Intent: **per-tick render** — the item callback is invoked per cell at every re-resolution. */
 export interface UiSectorGridComponent
   extends UiParentComponent<UiSectorGridOptions, (item: UiSectorGridItem) => UiChildRef> {}
 

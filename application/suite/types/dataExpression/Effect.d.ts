@@ -36,6 +36,9 @@ export type SetEffectFunction = <Input, Output>(argument: SetEventArgs<Input, Ou
 
 export type EventPrepareContext = {
   /**
+   * Intent: **commit-time action** — callable from a commit-time body only,
+   * never from the module's one-shot declaration pass.
+   *
    * Emit a named event synchronously within the current `prepare` wave.
    *
    * The emitted event enters the same synchronous prepare wave and follows the
@@ -115,19 +118,29 @@ export type EventApplyContext = {
 export type SetEventArgs<Input, Output> = {
   name: StringReadOnlyExpression;
   description?: string;
+  /**
+   * Intent: **commit-time body** — `setEffect` itself runs once during the
+   * module's declaration pass, but this lambda is re-invoked by the runtime
+   * at every commit the effect fires, with the payload stashed by the
+   * emitting `emitEvent`.
+   */
   prepare?: (context: EventPrepareContext, input: Input /* structure declared in `this.input` */) => Output; /* returns structure declared in `this.output` */
+  /**
+   * Intent: **commit-time body** — runs immediately after `prepare` in the
+   * same commit wave; the world access it declares is applied at commit.
+   */
   apply?: (context: EventApplyContext, output: Output /* passed from result of `this.prepare` */) => void;
 
   // Optional repeat hooks for effects that reoccur
   /**
-   * Called during `apply` to declare a delay until the next invocation.
+   * Intent: **commit-time body**. Called during `apply` to declare a delay until the next invocation.
    * Return a MaybeReadOnlyExpression<NumberReadOnlyExpression> evaluated at commit time. If the Maybe is empty (or the function is not provided), no scheduling will occur.
    * When present, the runtime computes nextScheduledTime = currentCommitTime + evaluatedDelay (values <= 0 schedule for next tick).
    */
   reoccurAfterMs?: (context: EventPrepareContext, executionCount: number, input: Input /* structure declared in `this.input` */, output: Output /* passed from result of `this.prepare` */) => MaybeReadOnlyExpression<NumberReadOnlyExpression>;
 
   /**
-   * Called when a scheduled delay elapses to determine whether the effect should re-run.
+   * Intent: **commit-time body**. Called when a scheduled delay elapses to determine whether the effect should re-run.
    * Returns a ConditionReadOnlyExpression evaluated in a fresh ExecutionContext. If true, the runtime re-enqueues the effect using the preserved input and increments executionCount.
    */
   isReoccuranceApplicable?: (context: EventPrepareContext, executionCount: number, input: Input /* structure declared in `this.input` */, output: Output /* passed from result of `this.prepare` */) => ConditionReadOnlyExpression<Expression>;

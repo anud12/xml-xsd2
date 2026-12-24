@@ -29,7 +29,12 @@ export type MaybeReadOnlyExpression<T extends Expression> = PrimitiveReadOnlyExp
   isPresent: () => ConditionReadOnlyExpression<T>,
   isEmpty: () => ConditionReadOnlyExpression<T>,
 
-  /** Transformations */
+  /**
+   * Transformations. Intent: **lazy composition** — mapper/predicate run
+   * inside the enclosing body (commit-time body or per-tick query),
+   * receiving the carried value's expression node; they compose the graph
+   * the runtime evaluates and are not re-invoked by the runtime itself.
+   */
   map: <U extends Expression>(mapper: (v: T) => U) => MaybeReadOnlyExpression<U>,
   flatMap: <U extends Expression>(mapper: (v: T) => MaybeReadOnlyExpression<U>) => MaybeReadOnlyExpression<U>,
   filter: (predicate: (v: T) => ConditionReadOnlyExpression<T>) => MaybeReadOnlyExpression<T>,

@@ -26,10 +26,10 @@ export type ArrayReadOnlyExpression<T extends Expression> = PrimitiveReadOnlyExp
   /** The element count as a NumberReadOnlyExpression. Reflects the current size of the array. */
   count: () => NumberReadOnlyExpression;
 
-  /** Iterate elements and invoke cb(elementValue, index?) for side-effects. Returns void. */
+  /** Intent: **evaluation-time iteration** — cb runs at evaluation time (inside a commit-time body) with element values, for side-effects. Returns void. */
   forEach: (cb: (element: T, index?: number) => void) => void;
 
-  /** Lazily transform each element. Callback receives the element expression (not the evaluated value) and returns an expression or literal. Returns a new ArrayReadOnlyExpression. */
+  /** Intent: **lazy composition** — cb runs while the enclosing lambda builds its expression graph, receiving the element expression node (not the evaluated value). Returns a new ArrayReadOnlyExpression. */
   map: (cb: (elementExpr: T, index?: number) => any) => ArrayReadOnlyExpression<T>;
 
   /** Existential membership test returning a ConditionReadOnlyExpression. */

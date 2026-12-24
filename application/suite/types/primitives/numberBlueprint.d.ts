@@ -19,6 +19,11 @@ export type NumberBlueprintListMaker = () => Array<number | NumberReadOnlyExpres
  */
 export type NumberBlueprintApi = {
   /**
+   * Intent: **generation-time** — the list-maker lambda runs on every
+   * generateValue()/isGeneratedBy() (not during the module's one-shot
+   * declaration pass), so the set (and any generated values) can be produced
+   * dynamically.
+   *
    * Language = union of the elements' integer sets. Takes a list-maker lambda
    * `() => Array<number | NumberReadOnlyExpression | subBlueprint>`, evaluated at
    * generateValue()/isGeneratedBy() time so the set (and any generated values)

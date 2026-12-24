@@ -17,6 +17,11 @@ export type StringElementListMaker = () => [StringReadOnlyExpression | StringBlu
  */
 export type StringBlueprintApi = {
   /**
+   * Intent: **generation-time** — the list-maker lambda runs on every
+   * generateValue()/isGeneratedBy() (not during the module's one-shot
+   * declaration pass), so the element set (and any generated values) can be
+   * produced dynamically.
+   *
    * Language = union of the elements' languages. Takes a list-maker lambda
    * returning a non-empty tuple, evaluated at generateValue()/isGeneratedBy() time so
    * the element set (and any generated values) can be produced dynamically.

@@ -8,6 +8,13 @@ import {PrimitiveReadOnlyExpression} from "./primitiveExpression";
  * took the opposite path). Both branches receive the asserted value and must
  * return the same type R. `.or()` returns the result of the taken branch.
  */
+/**
+ * Intent of the branch callbacks here (`or`'s `cb`, `ifTrue`'s `cb`,
+ * `ifFalse`'s `cb`): **evaluation-time branch** — the callback runs
+ * synchronously wherever the condition is evaluated (inside a commit-time
+ * body or a per-tick query), receiving the carried value's expression node.
+ * Branch callbacks are not re-invoked by the runtime itself.
+ */
 export type ConditionBranch<T extends Expression, R extends Expression> = {
   /** Fallback branch: invoked when the condition did NOT take the primary path. Returns the branch result. */
   or: (cb: (value: T) => R) => R;
@@ -25,9 +32,9 @@ export type ConditionReadOnlyExpression<T extends Expression> = PrimitiveReadOnl
   /** Logical inversion. */
   negate: () => ConditionReadOnlyExpression<T>;
 
-  /** Invoke cb(value) when the condition is true. Returns a branch; call .or() for the false path. */
+  /** Intent: **evaluation-time branch**. Invoke cb(value) when the condition is true. Returns a branch; call .or() for the false path. */
   ifTrue:  <R extends Expression>(cb: (value: T) => R) => ConditionBranch<T, R>;
-  /** Invoke cb(value) when the condition is false. Returns a branch; call .or() for the true path. */
+  /** Intent: **evaluation-time branch**. Invoke cb(value) when the condition is false. Returns a branch; call .or() for the true path. */
   ifFalse: <R extends Expression>(cb: (value: T) => R) => ConditionBranch<T, R>;
   /** Marker for HostApi surfaces */
 } & {

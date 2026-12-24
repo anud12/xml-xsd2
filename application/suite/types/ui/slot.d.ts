@@ -30,6 +30,10 @@ export type SetUiSlot = <
 >(name: string, declaration: {
   initial: State;
   setters: {
+    /** Intent: **event-driven patch** — a setter lambda is a pure function of
+     * the current slot state; the runtime computes the returned patch only
+     * when the setter is emitted (via `emitUiSetter`), never during the
+     * declaration pass. */
     [Key in keyof Setters]: (current: ReadOnlyState<NoInfer<State>>, ...args: Setters[Key]) => StatePatch<NoInfer<State>>;
   };
 }) => UiSlot<State, Setters>;

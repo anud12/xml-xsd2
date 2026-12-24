@@ -122,6 +122,9 @@ export type DragAndDropChannelArgs<P = DraggablePayload> = {
     * drop landed on). Resolved by the host for each target: for each droppable
     * that accepts this type the callback is stashed behind a `__jsHandler` marker
     * and fired through the drop FFI.
+    *
+    * Intent: **event callback** — the lambda itself is declared once with the
+    * drag type, but the runtime invokes it on every drop of this type.
    */
   onDrop: (ctx: UiDropContext<P>) => void;
   /**
@@ -255,9 +258,9 @@ export type DraggableOptions<P = DraggablePayload> = {
    * Useful on touch so a tap still triggers onClick.
    */
   requireHold?: boolean | number;
-  /** Fired when the drag begins. */
+  /** Intent: **event callback**. Fired when the drag begins. */
   onDragStart?: (ctx: UiDragContext<P>) => void;
-  /** Fired when the drag ends (dropped or cancelled). */
+  /** Intent: **event callback**. Fired when the drag ends (dropped or cancelled). */
   onDragEnd?: (ctx: UiDragEndContext<P>) => void;
    /** Action emitted on cancel (dropped on nothing). Optional. */
    onCancel?: ActionReadOnlyExpression;

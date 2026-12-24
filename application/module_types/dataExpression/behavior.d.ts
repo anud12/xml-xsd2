@@ -33,6 +33,10 @@ export type BehaviorStep =
  *
  * It can only declare steps (actions and waits) — all world access
  * (queries, state, rng) is deliberately out of reach.
+ *
+ * Intent: **one-shot declaration** — `action`/`wait` record steps while the
+ * rule's `do` runs at registration time; the recorded script is what the
+ * executor replays across ticks.
  */
 export type DoContext = {
   /** Declare a step that executes the action (an {@link ActionReadOnlyExpression} reference). */
@@ -48,11 +52,17 @@ export type UtilityRule = {
   /** Human-readable name for the debug trace; required. */
   label: string;
   /**
-   * Score, evaluated against the entity only (read-only).
-   * Re-evaluated only when an entity key the score reads is written.
+   * Intent: **per-invalidation query** — invoked against the entity only
+   * (read-only, side-effect free); the runtime re-evaluates the returned
+   * expression only when an entity key the score reads is written.
    */
   score: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
-  /** Builds the execution script for this rule. */
+  /**
+   * Intent: **one-shot declaration** — the runtime invokes `do` exactly once,
+   * when the behavior is registered during the module's declaration pass, and
+   * bakes the returned steps into the behavior's IR; the built-in executor
+   * then replays those steps across ticks. `do` is never re-invoked.
+   */
   do: (ctx: DoContext) => BehaviorStep[];
 };
 
@@ -64,7 +74,9 @@ export type UtilityRule = {
 export type PriorityRule = {
   /** Human-readable name for the debug trace; required. */
   label: string;
-  /** Enable gate, evaluated against the entity only (read-only). */
+  /** Enable gate. Intent: **per-invalidation query** — invoked against the
+   * entity only (read-only) when the behavior is consulted, not during the
+   * declaration pass. */
   condition: (entity: EntityReadOnlyExpression) => ConditionReadOnlyExpression<Expression>;
   /** The fuzzy decision made within this branch. */
   utility: UtilityRule[];

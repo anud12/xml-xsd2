@@ -78,7 +78,9 @@ export type EntityReadOnlyExpression = Expression & {
    * per candidate; a reverse index may be added later without API change.
    *
    * `keyTest` receives the list key as a StringReadOnlyExpression (isContainingExactly,
-   * isContaining, ...) and must yield a condition; it is evaluated per (owner, key).
+   * isContaining, ...) and must yield a condition. Intent: **per-evaluation query** —
+   * the runtime invokes it per (owner, key) while resolving the relation, not during
+   * the declaration pass.
    * Owners are deduped by id (an owner qualifying via two different keys appears once)
    * and ordered by id ascending. A keyTest that throws or yields a malformed condition
    * is caught and treated as falsy for that key. No qualifying owner yields an empty

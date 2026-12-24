@@ -44,10 +44,10 @@ export type ListReadOnlyExpression<T extends Expression> = PrimitiveReadOnlyExpr
   /** The element count as a NumberReadOnlyExpression. Reflects the current size of the list, so it updates whenever the underlying collection changes. */
   count: () => NumberReadOnlyExpression;
 
-  /** Iterate elements and invoke cb(elementValue:any, index?:number) for side-effects. Callback invoked at evaluation time. Returns void. */
+  /** Intent: **evaluation-time iteration** — cb runs at evaluation time (inside a commit-time body) with element values, for side-effects. Returns void. */
   forEach: (cb: (element: T, index?: number) => void) => void;
 
-  /** Lazily transform each element. The callback receives the element expression (not the evaluated value) and returns an expression or literal. Always returns a new `ListReadOnlyExpression<U>` of the mapped elements. */
+  /** Intent: **lazy composition** — cb runs while the enclosing lambda builds its expression graph, receiving the element expression node (not the evaluated value). Always returns a new `ListReadOnlyExpression<U>` of the mapped elements. */
   map: <U extends Expression>(cb: (elementExpr: T, index?: number) => U) => ListReadOnlyExpression<U>;
 
   /** Existential membership test returning a ConditionReadOnlyExpression */

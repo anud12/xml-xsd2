@@ -5,6 +5,11 @@ import { EntityReadOnlyExpression } from "./dataExpression/Entity";
 /**
  * Per-entity predicate for {@link FilterPredicates}.
  *
+ * Intent: **per-tick query** — the runtime invokes this against every
+ * candidate entity at each filter evaluation (each tick, and once per effect
+ * query), never as part of the module's one-shot declaration pass. Must be
+ * side-effect free; it yields the condition node the filter evaluates.
+ *
  * Invoked with the entity's {@link EntityReadOnlyExpression} query surface and must
  * yield a {@link ConditionReadOnlyExpression}. Absent map keys never match: extract
  * the condition through the MaybeExpression and fall back to a falsy
