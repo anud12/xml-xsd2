@@ -16,6 +16,9 @@ public class StringBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        // Run one commit so the probe effect (commit-time blueprint probes)
+        // has applied its results to the probe entity.
+        RuntimeInterop.RunIteration();
 
         // <first> x <last> is an ordered product: every combination is a member.
         Assertions.AssertThat(RuntimeInterop.GetEntityTextMapValue("sg", "alSmith")).IsEqual("1");
@@ -34,6 +37,9 @@ public class StringBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        // Run one commit so the probe effect (commit-time blueprint probes)
+        // has applied its results to the probe entity.
+        RuntimeInterop.RunIteration();
 
         // isGeneratedBy is full-match membership, not a substring/prefix test,
         // it is case-sensitive, and it rejects out-of-vocabulary strings.
@@ -53,6 +59,9 @@ public class StringBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        // Run one commit so the probe effect (commit-time blueprint probes)
+        // has applied its results to the probe entity.
+        RuntimeInterop.RunIteration();
 
         // Non-empty language: generateValue is present. Empty language: absent.
         // And a generated grammar is a member of its own language.
@@ -71,6 +80,9 @@ public class StringBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        // Run one commit so the probe effect (commit-time blueprint probes)
+        // has applied its results to the probe entity.
+        RuntimeInterop.RunIteration();
 
         // generateValue() now picks a RANDOM member (seeded LXM). The exact
         // string is not fixed, but each result must be a valid member of its
@@ -96,6 +108,7 @@ public class StringBlueprintTests : Steps
                 .AddFileToArchive("module/manifest.json", "manifest.json")
                 .EnsureDllAccessible()
                 .ProcessArchive();
+            RuntimeInterop.RunIteration();
             string firstRun = RuntimeInterop.GetEntityTextMapValue("sg", "genName");
 
             CleanupArchive();
@@ -104,6 +117,7 @@ public class StringBlueprintTests : Steps
                 .AddFileToArchive("module/manifest.json", "manifest.json")
                 .EnsureDllAccessible()
                 .ProcessArchive();
+            RuntimeInterop.RunIteration();
             string secondRun = RuntimeInterop.GetEntityTextMapValue("sg", "genName");
 
             Assertions.AssertThat(firstRun).IsEqual(secondRun);

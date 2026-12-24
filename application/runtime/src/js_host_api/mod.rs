@@ -78,22 +78,10 @@ pub fn install_host_api(ctx: &Context) -> Result<()> {
 /// random entry point draws from this single stream, so the seed governs all
 /// module randomness and the sequence is reproducible.
 pub fn lxm_prng_script() -> &'static str {
-    r#"(function(){
-  var s = (typeof globalThis.__lxmSeed === 'number') ? (globalThis.__lxmSeed >>> 0) : 0x7FFFFFFF;
-  globalThis.__lxmNext = function() {
-    s = (Math.imul(s, 1664525) + 1013904223) & 0xFFFFFFFF;
-    var x = s;
-    x ^= x << 13; x &= 0xFFFFFFFF;
-    x ^= x >>> 17;
-    x ^= x << 5; x &= 0xFFFFFFFF;
-    x ^= x >>> 16;
-    x = Math.imul(x, 0x85ebca6b);
-    x ^= x >>> 13;
-    x = Math.imul(x, 0xc2b2ae35);
-    x ^= x >>> 16;
-    return (x >>> 0) / 4294967296;
-  };
-})();"#
+    // Shared with the Node blueprint tests (test/*.test.js): they seed the
+    // same declared `globalThis.__lxmSeed` seam and require the same file
+    // (via its UMD `reseed` helper) instead of clobbering `__lxmNext`.
+    include_str!("lxm_prng.js")
 }
 
 pub fn extract_declarations(

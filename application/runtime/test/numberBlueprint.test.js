@@ -8,19 +8,12 @@ const assert = require('node:assert');
 const nbFactory = require('../src/js_host_api/numberBlueprint.js');
 const nb = nbFactory.create();
 
-// The blueprint draws concrete integers from the host's seeded LXM stream
-// (globalThis.__lxmNext), which the embedded runtime injects. In plain Node it
-// is not present, so install a deterministic xorshift32 stream to make
-// generateValue() reproducible and testable.
-let _lxmState = 0x87654321 >>> 0;
-globalThis.__lxmNext = () => {
-  let x = _lxmState;
-  x ^= (x << 13) >>> 0;
-  x ^= x >>> 17;
-  x ^= (x << 5) >>> 0;
-  _lxmState = x >>> 0;
-  return _lxmState / 4294967296;
-};
+// Determinism seam: the blueprint draws concrete integers from the host's
+// seeded LXM stream. Seed the declared seam (globalThis.__lxmSeed) and
+// install the shared PRNG — the same lxm_prng.js the embedded runtime
+// evaluates — via its reseed helper, instead of hand-rolling a private
+// __lxmNext replacement.
+require('../src/js_host_api/lxm_prng.js').reseed(0x87654321 >>> 0);
 
 let passed = 0;
 let failed = 0;

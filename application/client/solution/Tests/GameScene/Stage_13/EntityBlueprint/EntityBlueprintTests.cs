@@ -88,6 +88,9 @@ public class EntityBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        // Run one commit so the probe effect (commit-time blueprint probes)
+        // has applied its results to the probe entity.
+        RuntimeInterop.RunIteration();
     }
 
     string RunWithSeed(uint seed)
@@ -98,6 +101,7 @@ public class EntityBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        RuntimeInterop.RunIteration();
         string name = RuntimeInterop.GetEntityTextMapValue("probe", "genName");
         double hp = double.Parse(RuntimeInterop.ReadEntityNumberValue("probe", "genHp"));
         return name + "/" + hp;

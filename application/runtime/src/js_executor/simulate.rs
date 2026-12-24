@@ -85,21 +85,48 @@ fn persist_planned_moves(action_name: &str, sim: &Sr) {
 
 #[cfg(test)]
 mod ui_message_tests {
+    /// UI messages must travel from a module action's declared hostApi.ui
+    /// surface into the process-wide queue exactly once: a re-drain of the
+    /// same fresh context must not duplicate them, and a malformed
+    /// (non-string) emit must never enter the queue.
     #[test]
-    fn fresh_context_drain_and_offline_action_deliver_messages() {
+    fn module_actions_deliver_ui_messages_exactly_once() {
         // clear_state and other stateful fixtures share this process-wide queue.
         let _guard = crate::state::test_lock();
         let queue = crate::state::action_messages();
         queue.lock().unwrap().clear();
+
+        // Fresh context: install a module whose 'fresh' action emits through
+        // the declared hostApi.ui surface (one malformed non-string emit
+        // included), drive the action through the sim template — the same
+        // drive simulate_action uses — then drain the queue twice.
+        let mut files = std::collections::HashMap::new();
+        files.insert("index.js".to_string(), "export default (hostApi) => { hostApi.runtime.setAction({ name: hostApi.runtime.string.of('fresh'), apply: () => { hostApi.ui.appendErrorMessage('first'); hostApi.ui.appendErrorMessage(42); hostApi.ui.appendErrorMessage('second'); } }); };".to_string());
         let (_rt, ctx) = super::prepare_runtime_and_ctx().unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        let source = super::select_entry_source(&files);
+        let _ = super::eval_entry_in_ctx(&ctx, &source);
+        let script = super::super::sim_template::sim_template_js()
+            .replace("ACTION_PLACEHOLDER",
+                &serde_json::to_string("fresh").unwrap())
+            .replace("STORE_PLACEHOLDER",
+                &super::super::sim_store::build_initial_store_json(&[]).unwrap());
         ctx.with(|c| {
+            // Registration-time drain (nothing queued yet for this module).
             super::super::sim_ctx::drain_ui_messages(&c);
-            c.eval::<(), _>("globalThis.__pendingUiMessages=['first', 42, null, 'second']").unwrap();
+            let _ = c.eval::<String, _>(script.as_str());
             super::super::sim_ctx::drain_ui_messages(&c);
+            // The second drain must be a no-op: the queue was taken.
             super::super::sim_ctx::drain_ui_messages(&c);
         });
-        assert_eq!(*queue.lock().unwrap(), vec![serde_json::json!({"message":"first"}), serde_json::json!({"message":"second"})]);
+        assert_eq!(*queue.lock().unwrap(), vec![
+            serde_json::json!({"message": "first"}),
+            serde_json::json!({"message": "second"})],
+            "the action's ui messages must reach the queue exactly once, minus the malformed emit");
         queue.lock().unwrap().clear();
+
+        // The offline action delivers its message the same way, through
+        // simulate_action's full pipeline.
         let mut files = std::collections::HashMap::new();
         files.insert("index.js".to_string(), "export default (hostApi) => { hostApi.runtime.setAction({ name: hostApi.runtime.string.of('offline'), apply: ctx => { hostApi.ui.appendErrorMessage('offline-message'); } }); };".to_string());
         super::simulate_action(&files, "offline", &[]).unwrap();

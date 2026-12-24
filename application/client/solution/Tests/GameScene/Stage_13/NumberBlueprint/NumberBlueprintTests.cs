@@ -57,5 +57,8 @@ public class NumberBlueprintTests : Steps
             .AddFileToArchive("module/manifest.json", "manifest.json")
             .EnsureDllAccessible()
             .ProcessArchive();
+        // Run one commit so the probe effect (commit-time blueprint probes)
+        // has applied its results to the probe entity.
+        RuntimeInterop.RunIteration();
     }
 }

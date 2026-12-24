@@ -140,6 +140,11 @@ mod tests {
         super::super::sim_ctx::reset();
     }
 
+    /// The declared emit path end to end: the module entry emits `tick` —
+    /// process_module's extraction fills the pending queue from that emit —
+    /// one interval fires it once, and the schedule re-fires it. Everything
+    /// is observed through the entity's counter, never by staging the
+    /// pending queue or the scheduling table by hand.
     #[test]
     fn reoccurring_effect_schedules_and_refires() {
         let _g = lock_test();
@@ -177,19 +182,17 @@ export default (hostApi) => {
         crate::module::process_module(&files, &mut Vec::new());
         super::super::sim_ctx::install(&files).unwrap();
 
-        // In the real flow, process_module extracts __pendingEffects from JS
-        // into Rust state. We set it directly here to match.
-        crate::state::set_pending_effects(vec!["tick".to_string()]);
-        assert!(!crate::state::pending_effects().lock().unwrap().is_empty());
+        // The entry's emitEvent must have queued the effect through the
+        // extraction pipeline (process_module), not by hand.
+        assert!(!crate::state::pending_effects().lock().unwrap().is_empty(),
+            "the entry's emitEvent must reach the pending queue via extraction");
 
         crate::state::add_elapsed_time_units(10);
         let elapsed = crate::state::get_elapsed_time_units();
 
         process_pending_effects(&HashMap::new(), elapsed).unwrap();
 
-        assert!(!crate::state::scheduled_effects().lock().unwrap().is_empty(),
-            "expected scheduled effect after pending processing");
-
+        // First application: the entity counter proves the pending fire.
         let count1 = crate::state::entity_map().lock().unwrap()
             .get("game").and_then(|m| m.number_map.get("count")).copied().unwrap_or(-1.0);
         assert_eq!(count1, 1.0);
@@ -206,76 +209,97 @@ export default (hostApi) => {
         super::super::sim_ctx::reset();
     }
 
-    /// The schedule entry must cache the effect's emit input payload and
-    /// replay it (with the row's execution count and prepare's output) into
-    /// reoccurAfterMs on re-fires.
+    /// The cached emit payload must be replayed into reoccurAfterMs on
+    /// re-fires — observed through the entity: the first (pending) fire sees
+    /// executionCount 0 and the emitted payload, and the scheduled re-fire
+    /// sees the row's incremented execution count and the SAME payload.
+    /// The test neither stages `__effectInputs` nor reads the schedule rows.
     #[test]
-    fn schedule_entry_caches_emit_input_and_replays_it_on_refire() {
+    fn refire_replays_emit_input_with_incremented_execution_count() {
         let _g = lock_test();
         crate::state::clear_state();
         super::super::sim_ctx::reset();
 
+        fn game_numbers() -> HashMap<String, f64> {
+            crate::state::entity_map().lock().unwrap()
+                .get("game").map(|e| e.number_map.clone())
+                .unwrap_or_default()
+        }
+
         let module = r#"
 export default (hostApi) => {
   const { number, maybe, string } = hostApi.runtime;
-  hostApi.runtime.setEffect({
-    name: string.of("trace"),
-    prepare: (ctx, input) => ({ tag: "prepared" }),
-    apply: (ctx, output) => {},
-    reoccurAfterMs: (ctx, n, input, output) => {
-      globalThis.hookJson = JSON.stringify({
-        n: n, input: input, output: output,
-      });
-      return hostApi.runtime.maybe.of(number.of(10));
+  hostApi.runtime.setEntity({
+    id: string.of("game"),
+    numberMap: {
+      preparedInputX: number.of(-1),
+      hookCount: number.of(-1),
+      hookInputX: number.of(-1),
     },
   });
+  const trace = hostApi.runtime.setEffect({
+    name: string.of("trace"),
+    prepare: (ctx, input) => ({
+      tag: "prepared",
+      inputX: (input && typeof input.x === "number") ? input.x : -1,
+      commit: null,
+    }),
+    apply: (ctx, output) => {
+      ctx.getMutableEntityBy({
+        filters: [(e) => e.id.isContainingExactly(string.of("game"))],
+      }).map((g) => {
+        g.number_map.put("preparedInputX",
+          () => maybe.of(number.of(output.inputX)));
+        output.commit = () => {
+          g.number_map.put("hookCount",
+            () => maybe.of(number.of(output.hookCount)));
+          g.number_map.put("hookInputX",
+            () => maybe.of(number.of(output.hookInputX)));
+        };
+      });
+    },
+    reoccurAfterMs: (ctx, n, input, output) => {
+      output.hookCount = n;
+      output.hookInputX =
+        (input && typeof input.x === "number") ? input.x : -1;
+      if (typeof output.commit === "function") output.commit();
+      return maybe.of(number.of(10));
+    },
+  });
+  hostApi.runtime.emitEvent(trace, { entityId: "u9", x: 3 });
 };
 "#;
         let mut files = HashMap::new();
         files.insert("index.js".to_string(), module.to_string());
         files.insert("manifest.json".to_string(), r#"{"entry":"index.js"}"#.to_string());
 
+        // Emit through the declared pipeline: the entry's emitEvent carries
+        // the payload, process_module extracts the effect into the pending
+        // queue, and the runtime caches the payload in the schedule entry.
         crate::module::process_module(&files, &mut Vec::new());
         super::super::sim_ctx::install(&files).unwrap();
-
-        // Queue the effect by name (like the action paths do) and stash its
-        // emit input payload the way the emit path does.
-        let payload = serde_json::json!({"entityId": "u1", "x": 3});
-        crate::state::set_pending_effects(vec!["trace".to_string()]);
-        super::super::sim_ctx::stash_effect_input("trace", payload.clone());
 
         crate::state::add_elapsed_time_units(10);
         let elapsed = crate::state::get_elapsed_time_units();
         process_pending_effects(&HashMap::new(), elapsed).unwrap();
 
-        // The schedule entry carries the emit payload, not an empty object.
-        let effects = crate::state::scheduled_effects().lock().unwrap().clone();
-        assert_eq!(effects.len(), 1);
-        assert_eq!(effects[0].payload, payload,
-            "schedule entry must cache the emit input payload");
+        // First fire: executionCount 0, the emitted payload.
+        let nums = game_numbers();
+        assert_eq!(nums["preparedInputX"], 3.0,
+            "the schedule entry must cache the emit input payload");
+        assert_eq!(nums["hookCount"], 0.0);
+        assert_eq!(nums["hookInputX"], 3.0);
 
-        // First fire: executionCount 0, cached payload, prepared output.
-        let hook: serde_json::Value = super::super::sim_ctx::sim_with(
-            super::super::sim_ctx::ctx().unwrap(),
-            |c| c.eval::<String, _>("globalThis.hookJson").unwrap().parse::<serde_json::Value>().unwrap(),
-        );
-        assert_eq!(hook["n"], 0);
-        assert_eq!(hook["input"], payload);
-        assert_eq!(hook["output"], serde_json::json!({"tag": "prepared"}));
-
-        // Re-fire from the schedule: the cached payload is replayed into
-        // __effectInputs and the row's execution count (1 after the first due
-        // increment) reaches the hook.
+        // Re-fire from the schedule: the cached payload is replayed and the
+        // row's execution count (1 after the first due increment) reaches
+        // the hook — through the entity, not a globalThis accumulator.
         crate::state::add_elapsed_time_units(10);
         let elapsed2 = crate::state::get_elapsed_time_units();
         super::super::scheduled_effects::process_scheduled_effects(&HashMap::new(), elapsed2).unwrap();
 
-        let hook2: serde_json::Value = super::super::sim_ctx::sim_with(
-            super::super::sim_ctx::ctx().unwrap(),
-            |c| c.eval::<String, _>("globalThis.hookJson").unwrap().parse::<serde_json::Value>().unwrap(),
-        );
-        assert_eq!(hook2["n"], 1, "executionCount from the ScheduledEffect row");
-        assert_eq!(hook2["input"], payload, "re-fire must replay the cached input");
+        let nums = game_numbers();
+        assert_eq!(nums["hookCount"], 1.0, "executionCount from the ScheduledEffect row");
+        assert_eq!(nums["hookInputX"], 3.0, "re-fire must replay the cached input");
 
         super::super::sim_ctx::reset();
     }

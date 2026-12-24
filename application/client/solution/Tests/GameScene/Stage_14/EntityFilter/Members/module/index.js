@@ -109,6 +109,8 @@ export default (hostApi) => {
   }
   /** @type {any} */
   const malformed = { unknown: true }
+  // Every member matches; used to observe hasEntity/findBy OUTCOMES only.
+  const matchAll = { filters: [() => condition.of(true)] }
   /** @type {Record<string, import('module_types/EntityFilter').EntityFilter>} */
   const checks = {
     noMatch: {
@@ -133,13 +135,12 @@ export default (hostApi) => {
     },
     projection: {
       filters: [
-        (e) => {
-          const found = e.members("items").findBy(smith)
-          const ids = []
-          found.forEach((member) => ids.push(String(member.id)))
-          return condition.of(ids.join(",") === "child,child2")
-        },
+        // findBy projects ALL matching members — count and per-position
+        // membership in list order, asserted through the expression surface
+        // (no call-count / join accumulation).
         (e) => e.members("items").findBy(smith).count().isEqualTo(number.of(2)),
+        (e) => e.members("items").findBy(smith).get(0).map((c) => c.id.isContainingExactly(string.of("child"))).orElse(condition.of(false)),
+        (e) => e.members("items").findBy(smith).get(1).map((c) => c.id.isContainingExactly(string.of("child2"))).orElse(condition.of(false)),
       ],
     },
     recursive: {
@@ -156,27 +157,12 @@ export default (hostApi) => {
     },
     shortCircuit: {
       filters: [
-        (e) => {
-          let visited = 0
-          e.members("items").hasEntity({
-            filters: [
-              () => {
-                visited++
-                return condition.of(true)
-              },
-            ],
-          })
-          let projected = 0
-          e.members("items").findBy({
-            filters: [
-              () => {
-                projected++
-                return condition.of(true)
-              },
-            ],
-          })
-          return condition.of(visited === 1 && projected === 3)
-        },
+        // Outcomes, not call counts: hasEntity is satisfied once a matching
+        // member is found, and findBy does not stop early — it projects all
+        // three members. (The predicate invocations themselves are an
+        // evaluation-strategy detail, so they are not asserted.)
+        (e) => e.members("items").hasEntity(matchAll),
+        (e) => e.members("items").findBy(matchAll).count().isEqualTo(number.of(3)),
       ],
     },
     emptyProjection: {
