@@ -52,6 +52,12 @@ var hostApi={
       },
       condition:{
         of:function(v){
+          // Delegate to the full host condition (host_api_script_condition)
+          // so the module-facing runtime matches the .d.ts surface: and/or,
+          // negate, and ifTrue(...).or(...) chaining. The minimal object
+          // below is only a fallback for contexts without the installed host.
+          var host=globalThis.host;
+          if(host&&host.condition&&typeof host.condition.of==='function') return host.condition.of(v);
           return{
             value:v,
             ifTrue:function(cb){
