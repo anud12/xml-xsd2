@@ -15,6 +15,10 @@ const sg = sgFactory.create();
 // __lxmNext replacement.
 require('../src/js_host_api/lxm_prng.js').reseed(0x12345678 >>> 0);
 
+// Read a ConditionExpression through the ifTrue/ifFalse branch protocol
+// (the raw boolean is not a property of the condition object).
+const bool = (c) => c.ifTrue(() => true).or(() => false);
+
 let passed = 0;
 let failed = 0;
 function test(name, fn) {
@@ -36,12 +40,12 @@ function test(name, fn) {
 
 test('oneOf builds a union language; isGeneratedBy is full-match membership', () => {
   const g = sg.oneOf(() => ['Al', 'Bo', 'Cy']);
-  assert.strictEqual(g.isGeneratedBy('Al').value, true);
-  assert.strictEqual(g.isGeneratedBy('Bo').value, true);
-  assert.strictEqual(g.isGeneratedBy('Cy').value, true);
-  assert.strictEqual(g.isGeneratedBy('A').value, false); // substring, not a member
-  assert.strictEqual(g.isGeneratedBy('Boo').value, false);
-  assert.strictEqual(g.isGeneratedBy('al').value, false); // case-sensitive
+  assert.strictEqual(bool(g.isGeneratedBy('Al')), true);
+  assert.strictEqual(bool(g.isGeneratedBy('Bo')), true);
+  assert.strictEqual(bool(g.isGeneratedBy('Cy')), true);
+  assert.strictEqual(bool(g.isGeneratedBy('A')), false); // substring, not a member
+  assert.strictEqual(bool(g.isGeneratedBy('Boo')), false);
+  assert.strictEqual(bool(g.isGeneratedBy('al')), false); // case-sensitive
 });
 
 test('oneOf dedupes repeated elements', () => {
@@ -59,8 +63,8 @@ test('oneOf can union a literal with a generator grammar', () => {
 test('concat of literal strings yields their concatenation', () => {
   const g = sg.concat(['foo', 'bar']);
   assert.deepStrictEqual(g.language(), ['foobar']);
-  assert.strictEqual(g.isGeneratedBy('foobar').value, true);
-  assert.strictEqual(g.isGeneratedBy('foo').value, false);
+  assert.strictEqual(bool(g.isGeneratedBy('foobar')), true);
+  assert.strictEqual(bool(g.isGeneratedBy('foo')), false);
 });
 
 test('concat of generator grammars composes the full product (name example)', () => {
@@ -71,13 +75,13 @@ test('concat of generator grammars composes the full product (name example)', ()
     ' ',
     last.generateValue(),
   ]);
-  assert.strictEqual(name.isGeneratedBy('Al Smith').value, true);
-  assert.strictEqual(name.isGeneratedBy('Al Jones').value, true);
-  assert.strictEqual(name.isGeneratedBy('Bo Smith').value, true);
-  assert.strictEqual(name.isGeneratedBy('Bo Jones').value, true);
-  assert.strictEqual(name.isGeneratedBy('Smith').value, false); // substring only
-  assert.strictEqual(name.isGeneratedBy('Bo Jon').value, false);
-  assert.strictEqual(name.isGeneratedBy('Zed Jones').value, false); // not in vocab
+  assert.strictEqual(bool(name.isGeneratedBy('Al Smith')), true);
+  assert.strictEqual(bool(name.isGeneratedBy('Al Jones')), true);
+  assert.strictEqual(bool(name.isGeneratedBy('Bo Smith')), true);
+  assert.strictEqual(bool(name.isGeneratedBy('Bo Jones')), true);
+  assert.strictEqual(bool(name.isGeneratedBy('Smith')), false); // substring only
+  assert.strictEqual(bool(name.isGeneratedBy('Bo Jon')), false);
+  assert.strictEqual(bool(name.isGeneratedBy('Zed Jones')), false); // not in vocab
 });
 
 test('deeply nested generators compose transitively', () => {
@@ -88,10 +92,10 @@ test('deeply nested generators compose transitively', () => {
     sg.oneOf(() => ['1', '2']).generateValue(),
   ]);
   const c = sg.concat([b.generateValue(), '!']);
-  assert.strictEqual(c.isGeneratedBy('x-1!').value, true);
-  assert.strictEqual(c.isGeneratedBy('y-2!').value, true);
-  assert.strictEqual(c.isGeneratedBy('x-1').value, false); // full-match
-  assert.strictEqual(c.isGeneratedBy('z-1!').value, false);
+  assert.strictEqual(bool(c.isGeneratedBy('x-1!')), true);
+  assert.strictEqual(bool(c.isGeneratedBy('y-2!')), true);
+  assert.strictEqual(bool(c.isGeneratedBy('x-1')), false); // full-match
+  assert.strictEqual(bool(c.isGeneratedBy('z-1!')), false);
 });
 
 // --- generateValue returns an expression ------------------------------------
@@ -101,7 +105,7 @@ test('generateValue returns a grammar carrying the language', () => {
   const grammar = g.generateValue();
   assert.deepStrictEqual(grammar.__lang, ['Al', 'Bo', 'Cy']);
   assert.ok(g.language().includes(String(grammar)));
-  assert.strictEqual(grammar.isContaining('Al').value, true);
+  assert.strictEqual(bool(grammar.isContaining('Al')), true);
 });
 
 test('oneOf rejects an empty dynamically produced array', () => {
@@ -125,15 +129,15 @@ test('an empty concatenation produces an empty string expression', () => {
 test('isGeneratedBy returns a ConditionExpression with and/or/negate/ifTrue/ifFalse', () => {
   const g = sg.oneOf(() => ['Al']);
   const c = g.isGeneratedBy('Al');
-  assert.strictEqual(c.value, true);
+  assert.strictEqual(bool(c), true);
   let hit = 0;
   c.ifTrue(() => hit++);
   assert.strictEqual(hit, 1);
-  assert.strictEqual(c.negate().value, false);
+  assert.strictEqual(bool(c.negate()), false);
   const other = sg.oneOf(() => ['Al']).isGeneratedBy('Al');
-  assert.strictEqual(c.and(other).value, true);
-  assert.strictEqual(c.and(g.isGeneratedBy('Nope')).value, false);
-  assert.strictEqual(c.or(g.isGeneratedBy('Nope')).value, true);
+  assert.strictEqual(bool(c.and(other)), true);
+  assert.strictEqual(bool(c.and(g.isGeneratedBy('Nope'))), false);
+  assert.strictEqual(bool(c.or(g.isGeneratedBy('Nope'))), true);
   let miss = 0;
   g.isGeneratedBy('Nope').ifFalse(() => miss++);
   assert.strictEqual(miss, 1);
@@ -141,8 +145,8 @@ test('isGeneratedBy returns a ConditionExpression with and/or/negate/ifTrue/ifFa
 
 test('isGeneratedBy accepts a string-expression object (with .value)', () => {
   const g = sg.oneOf(() => ['Al']);
-  assert.strictEqual(g.isGeneratedBy({ value: 'Al' }).value, true);
-  assert.strictEqual(g.isGeneratedBy({ value: 'Nope' }).value, false);
+  assert.strictEqual(bool(g.isGeneratedBy({ value: 'Al' })), true);
+  assert.strictEqual(bool(g.isGeneratedBy({ value: 'Nope' })), false);
 });
 
 // --- summary -----------------------------------------------------------------

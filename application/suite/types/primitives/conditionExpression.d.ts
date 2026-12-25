@@ -23,6 +23,10 @@ export type ConditionBranch<T extends Expression, R extends Expression> = {
 /**
  * A lazy boolean condition that carries the asserted value of type T.
  * Use `ifTrue`/`ifFalse` to branch on the condition while accessing the value.
+ *
+ * The asserted boolean is deliberately NOT a property of the condition:
+ * read it through the branches (`c.ifTrue(() => a).or(() => b)`); the
+ * runtime's `__condToBool` follows the same ifTrue/ifFalse protocol.
  */
 export type ConditionReadOnlyExpression<T extends Expression> = PrimitiveReadOnlyExpression & {
   /** Short-circuiting combinators. Immutable. */
@@ -36,9 +40,6 @@ export type ConditionReadOnlyExpression<T extends Expression> = PrimitiveReadOnl
   ifTrue:  <R extends Expression>(cb: (value: T) => R) => ConditionBranch<T, R>;
   /** Intent: **evaluation-time branch**. Invoke cb(value) when the condition is false. Returns a branch; call .or() for the true path. */
   ifFalse: <R extends Expression>(cb: (value: T) => R) => ConditionBranch<T, R>;
-  /** Marker for HostApi surfaces */
-} & {
-
 };
 
 export type ConditionReadOnlyExpressionApi = {

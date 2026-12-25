@@ -304,9 +304,33 @@ globalThis.__uiInputType = function (input) {
     b = !!b;
     var host = globalThis.host;
     if (host && host.condition && typeof host.condition.of === 'function') return host.condition.of(b);
-    var read = function (o) { return o && typeof o === 'object' && typeof o.value === 'boolean' ? o.value : !!o; };
+    var read = function (o) {
+      // One contract everywhere (canonical reader: __condToBool): a plain
+      // boolean passes through; an object is read ONLY through its
+      // ifTrue/ifFalse branch surface; anything else reads as false, never
+      // by truthiness.
+      if (typeof o === 'boolean') return o;
+      // __condToBool (the host-api entity filter's reader) is the canonical
+      // shared protocol reader; prefer it when installed, fall back to the
+      // local reader below for standalone contexts.
+      if (typeof globalThis.__condToBool === 'function' && o && typeof o === 'object' && typeof o.ifTrue === 'function') {
+        return globalThis.__condToBool(o) === true;
+      }
+      if (o && typeof o === 'object' && typeof o.ifTrue === 'function') {
+        var out;
+        try { o.ifTrue(function () { out = true; }); } catch (e) { }
+        if (out === undefined && typeof o.ifFalse === 'function') {
+          try { o.ifFalse(function () { out = false; }); } catch (e) { }
+        }
+        return out === true;
+      }
+      // Strict condition protocol (same contract as __condToBool): a bare
+      // object without the ifTrue/ifFalse branch surface reads as false,
+      // never by truthiness.
+      return false;
+    };
     return {
-      value: b,
+      __isCondition: true,
       and: function (o) { return cond(b && read(o)); },
       or: function (o) { return cond(b || read(o)); },
       negate: function () { return cond(!b); },
@@ -320,7 +344,11 @@ globalThis.__uiInputType = function (input) {
       var mc = cond(m);
       var conj = function (b) { return cond(m && b); };
       var view = {
-        value: m,
+        // Protocol-only condition shape (the mouse-button/keyboard state view):
+        // no `value` key — the boolean is reachable only through the
+        // ifTrue/ifFalse branches — and marked __isCondition like every other
+        // condition, so ui/host.js's stateLeafType classifies it as 'condition'.
+        __isCondition: true,
         and: function (o) { return mc.and(o); },
         or: function (o) { return mc.or(o); },
         negate: function () { return mc.negate(); },
@@ -377,6 +405,15 @@ globalThis.__uiInputEvaluate = function (s, combination) {
   // guards return), or any plain truthy/falsy value; and/or/not take
   // combination objects only. (The shared __evalFilterArg demands the strict
   // condition protocol, which the bare-surface guards do not satisfy.)
+  // (__condToBool is the canonical shared condition reader; this reader also
+  // accepts Maybe-wrapped booleans and the bare narrowing-guard surface.)
+  // Deliberate exception to the strict condition-reader contract (boolean or
+  // ifTrue/ifFalse branch surface only, anything else false): the UI-input
+  // predicate results are NOT all conditions — a filters-leaf predicate may
+  // yield a condition expression, the narrowing-guard surface, a raw boolean,
+  // a Maybe-wrapped boolean, or any plain truthy/falsy value (including the
+  // no-factory {} sentinel from __uiInputValue, deliberately truthy), so
+  // this reader keeps the general truthiness semantics for those inputs.
   var truthy = function (r) {
     if (r === undefined || r === null || r === false) return false;
     if (r === true) return true;
@@ -600,5 +637,45 @@ pub fn reset() {
             SIM_HOST = None;
             drop(Box::from_raw(old as *const SimHost as *mut SimHost));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::UI_PREWIRE;
+
+    /// The input-view condition reader (the local `read` inside `cond()`,
+    /// reached through the view's `and`/`or`) shares one contract with
+    /// `__condToBool`: a plain boolean passes through; an object is read
+    /// ONLY through its ifTrue/ifFalse branch surface; anything else —
+    /// bare objects, numbers, null — reads as false, never by truthiness.
+    #[test]
+    fn ui_input_cond_reader_passes_plain_booleans() {
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        let out = ctx.with(|c| {
+            c.eval::<(), _>(UI_PREWIRE).unwrap();
+            c.eval::<String, _>(r#"
+              (function () {
+                var input = { type: 'InputEventMouseButton', pressed: true, doubleClick: false, canceled: false };
+                var view = globalThis.__uiInputType(input).isMouseButton();
+                function readOf(o) {
+                  var out;
+                  view.and(o).ifTrue(function () { out = 'T'; }).or(function () { out = 'F'; });
+                  return out;
+                }
+                return JSON.stringify([
+                  readOf(true),
+                  readOf(false),
+                  readOf({}),
+                  readOf(null),
+                  readOf(1)
+                ]);
+              })()
+            "#).unwrap()
+        });
+        // m = (kind === input.type) = true, so `and(o)` reduces to read(o):
+        // booleans pass through; a bare object / null / number read false.
+        assert_eq!(out, r#"["T","F","F","F","F"]"#);
     }
 }

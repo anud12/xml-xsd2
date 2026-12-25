@@ -76,7 +76,7 @@ var hostApi={
   },
   runtime:{
     string:{of:function(s){return s;}},
-    number:(function(){function numOf(o){return Number(typeof o==='object'&&o!==null?(o._raw!==undefined?o._raw:o.value):o);}function wrap(x){x=Number(x);return{_raw:x,value:x,of:function(y){return wrap(numOf(y));},sum:function(o){return wrap(x+numOf(o));},subtract:function(o){return wrap(x-numOf(o));},multiply:function(o){return wrap(x*numOf(o));},divide:function(o){return wrap(x/numOf(o));},modulo:function(o){return wrap(x%numOf(o));},toString:function(){return String(x);},toJSON:function(){return x;},isGreaterThan:function(o){return globalThis.hostApi.runtime.condition.of(x>numOf(o));},isLessThan:function(o){return globalThis.hostApi.runtime.condition.of(x<numOf(o));},isGreaterOrEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x>=numOf(o));},isLessOrEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x<=numOf(o));},isEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x===numOf(o));},isNotEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x!==numOf(o));},toStringExpression:function(){return globalThis.hostApi.runtime.string.of(String(x));}};}return{of:function(n){return n;},random:function(f,t){var a=Math.floor(numOf(f));var b=Math.floor(numOf(t));return wrap(a+Math.floor(globalThis.__lxmNext()*(b-a+1)));}};})(),
+    number:(function(){function numOf(o){return Number(typeof o==='object'&&o!==null?(o._raw!==undefined?o._raw:o.value):o);}function wrap(x){x=Number(x);return{_raw:x,value:x,of:function(y){return wrap(numOf(y));},sum:function(o){return wrap(x+numOf(o));},subtract:function(o){return wrap(x-numOf(o));},multiply:function(o){return wrap(x*numOf(o));},divide:function(o){return wrap(x/numOf(o));},modulo:function(o){return wrap(x%numOf(o));},toString:function(){return String(x);},toJSON:function(){return x;},isGreaterThan:function(o){return globalThis.hostApi.runtime.condition.of(x>numOf(o));},isLessThan:function(o){return globalThis.hostApi.runtime.condition.of(x<numOf(o));},isGreaterOrEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x>=numOf(o));},isLessOrEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x<=numOf(o));},isEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x===numOf(o));},isNotEqualTo:function(o){return globalThis.hostApi.runtime.condition.of(x!==numOf(o));},toStringExpression:function(){return globalThis.hostApi.runtime.string.of(String(x));}};}return{of:function(n){return n;},random:function(f,t,accept){return globalThis.__lxmRejectDraw(Math.floor(numOf(f)),Math.floor(numOf(t)),accept,wrap,function(v){return globalThis.hostApi.runtime.condition.of(v);});}};})(),
     temporal:{ofTicks:function(n){return{type:'ticks',ticks:n};},
       ofFrames:function(n){return{type:'frames',frames:n};},
       ofSeconds:function(n){return{type:'seconds',seconds:n};}},
@@ -136,7 +136,7 @@ var hostApi={
           var host=globalThis.host;
           if(host&&host.condition&&typeof host.condition.of==='function') return host.condition.of(v);
           return{
-            value:v,
+            __isCondition:true,
             ifTrue:function(cb){
               if(v&&typeof cb==='function')cb();
             },
@@ -216,4 +216,106 @@ if(typeof __mod==='function'){__mod(hostApi);}
         }
     }
     Ok(transformed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::eval_entry_in_ctx;
+    use crate::js_host_api::install_host_api;
+
+    /// A fresh sim context with the host API installed, seeded through the
+    /// declared `globalThis.__lxmSeed` seam (read at LXM install time) — the
+    /// same mechanism the persistent sim install (sim_ctx::install) uses
+    /// before eval_entry_in_ctx runs the module entry.
+    fn seeded_ctx(seed: u32) -> rquickjs::Context {
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(format!("globalThis.__lxmSeed = {seed};"))).unwrap();
+        install_host_api(&ctx).unwrap();
+        ctx
+    }
+
+    fn logs_of(ctx: &rquickjs::Context) -> Vec<String> {
+        let raw = ctx.with(|c| c.eval::<String, _>(
+            "JSON.stringify(globalThis.__logs || [])")).unwrap();
+        serde_json::from_str(&raw).unwrap_or_default()
+    }
+
+    /// The FIRST log line starting with `prefix` must equal `golden`
+    /// exactly — so a future second matching line (e.g. an extra draw)
+    /// cannot mask a regression the way `any(|l| l == golden)` could.
+    fn assert_first_log(logs: &[String], prefix: &str, golden: &str) {
+        let first = logs.iter().find(|l| l.starts_with(prefix));
+        assert_eq!(first.map(String::as_str), Some(golden), "{:?}", logs);
+    }
+
+    /// The simulation entry seam: a module entry draws number.random(0, 20,
+    /// banned-rejection) and logs the first accepted value. The predicate
+    /// works through the wrapped candidate surface (isNotEqualTo), so it
+    /// behaves identically whether the context's number.of wraps or is the
+    /// identity (in this entry context number.of is the identity, so the
+    /// golden matches the extract.rs / Stage_28 pins exactly).
+    const MODULE: &str = r#"
+      export default function (api) {
+        var banned = [3, 7, 11];
+        var notBanned = function (c) {
+          return banned.reduce(function (acc, b) {
+            return acc.and(c.isNotEqualTo(api.runtime.number.of(b)));
+          }, api.runtime.condition.of(true));
+        };
+        var m = api.runtime.number.random(api.runtime.number.of(0), api.runtime.number.of(20), notBanned);
+        api.runtime.log("SIM:" + m.orElse(null).value);
+      }
+    "#;
+
+    #[test]
+    fn sim_entry_number_random_rejection_first_draw_seed_12345() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let ctx = seeded_ctx(0x12345);
+        eval_entry_in_ctx(&ctx, MODULE).unwrap();
+        // Golden: seed 0x12345, first acceptance over [0,20] avoiding
+        // {3,7,11} is 19 — the same stream the extract.rs and Stage_28
+        // goldens pin (every rejected trial consumes exactly one LXM draw).
+        // The sim entry delegates to the shared __lxmRejectDraw sampler, so
+        // the seam only differs in the hostApi wrapper, not the semantics.
+        let logs = logs_of(&ctx);
+        assert_first_log(&logs, "SIM:", "SIM:19");
+    }
+
+    #[test]
+    fn sim_entry_number_random_rejection_first_draw_seed_54321() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let ctx = seeded_ctx(0x54321);
+        eval_entry_in_ctx(&ctx, MODULE).unwrap();
+        // Golden: seed 0x54321, same predicate, different stream.
+        let logs = logs_of(&ctx);
+        assert_first_log(&logs, "SIM:", "SIM:17");
+    }
+
+    #[test]
+    fn sim_invoke_number_random_rejection_first_draw() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        // sim_invoke carries a second (delegating) copy of the number.random
+        // wrapper; pin the same golden at that seam too (the invoke context
+        // installs the hostApi without a module entry, so drive it directly).
+        let ctx = seeded_ctx(0x12345);
+        let invoke_js = crate::js_executor::sim_invoke::get_invoke_js().to_string();
+        ctx.with(|c| c.eval::<(), _>(invoke_js)).unwrap();
+        ctx.with(|c| c.eval::<(), _>(r#" {
+          var api = globalThis.hostApi;
+          var banned = [3, 7, 11];
+          var notBanned = function (c) {
+            return banned.reduce(function (acc, b) {
+              return acc.and(c.isNotEqualTo(api.runtime.number.of(b)));
+            }, api.runtime.condition.of(true));
+          };
+          var m = api.runtime.number.random(api.runtime.number.of(0), api.runtime.number.of(20), notBanned);
+          api.runtime.log("INVOKE:" + m.orElse(null).value);
+        } "#)).unwrap();
+        let logs = logs_of(&ctx);
+        assert_first_log(&logs, "INVOKE:", "INVOKE:19");
+    }
 }

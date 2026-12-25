@@ -1,0 +1,6 @@
+{
+  "id": "number-random-exclude",
+  "version": "1.0.0",
+  "name": "Number Random Exclude",
+  "entry": "index.js"
+}

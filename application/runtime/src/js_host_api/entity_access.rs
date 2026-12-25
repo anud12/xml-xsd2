@@ -434,7 +434,7 @@ mod tests {
               state: {
                 x: (e, n) => posEvents.push(['x', n.value]),
                 y: (e, n) => posEvents.push(['y', n.value]),
-                goal: (e, g) => goalEvents.push(g.isPresent().value
+                goal: (e, g) => goalEvents.push(globalThis.__condToBool(g.isPresent())
                   ? [g.orElse(null).x.value, g.orElse(null).y.value, g.orElse(null).groupId.value, g.orElse(null).speed.value]
                   : 'empty')
               }
@@ -465,9 +465,9 @@ mod tests {
         ctx.with(|ctx| ctx.eval::<(), _>(r#" {
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
             if (r.get().x.value !== 0 || r.get().y.value !== 0) throw Error('initial get');
-            if (r.goal().isPresent().value !== false) throw Error('goal absent');
-            if (r.active().isPresent().value !== false) throw Error('active absent');
-            if (r.arrived().value !== false) throw Error('not arrived');
+            if (globalThis.__condToBool(r.goal().isPresent()) !== false) throw Error('goal absent');
+            if (globalThis.__condToBool(r.active().isPresent()) !== false) throw Error('active absent');
+            if (globalThis.__condToBool(r.arrived()) !== false) throw Error('not arrived');
             // The action view keeps the read ops but NO pathfinding mutation ops.
             let a = mut.withActionExtensions({}, [bp]).extensions.route;
             if (typeof a.get !== 'function' || typeof a.goal !== 'function' ||
@@ -492,7 +492,7 @@ mod tests {
             // get()/goal()/active() now reflect the stored intent.
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
             if (r.get().x.value !== 3) throw Error('goal get');
-            if (r.goal().isPresent().value !== true) throw Error('goal present');
+            if (globalThis.__condToBool(r.goal().isPresent()) !== true) throw Error('goal present');
         }
         "#)).unwrap();
         // Three advances at speed 1 walk (0,0) -> (3,0): exact landings on
@@ -513,9 +513,9 @@ mod tests {
             if (goalEvents.length !== 2 || goalEvents[1] !== 'empty') throw Error('arrival empty fire');
             if (posEvents.length !== 6) throw Error('pos fires ' + JSON.stringify(posEvents));
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (r.active().isPresent().value !== false) throw Error('active after arrival');
-            if (r.arrived().value !== true) throw Error('arrived after arrival');
-            if (r.goal().isPresent().value !== true) throw Error('goal retained after arrival');
+            if (globalThis.__condToBool(r.active().isPresent()) !== false) throw Error('active after arrival');
+            if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived after arrival');
+            if (globalThis.__condToBool(r.goal().isPresent()) !== true) throw Error('goal retained after arrival');
             // Further advances are no-ops (goal gone from the walker's view).
             view.advance();
             if (__readEntity('unit').numberMap.x !== 3 || goalEvents.length !== 2) throw Error('post-arrival noop');
@@ -545,7 +545,7 @@ mod tests {
             view.advance();
             if (__readEntity('unit').numberMap.x !== 5) throw Error('dash3 landing');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (r.arrived().value !== true) throw Error('arrived');
+            if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
         "#)).unwrap();
         assert_eq!(unit_pos(&ctx), (5.0, 0.0));
     }
@@ -572,7 +572,7 @@ mod tests {
             view.advance([[1, 1]]);
             if (__readEntity('unit').numberMap.x !== 2 || __readEntity('unit').numberMap.y !== 1) throw Error('final');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (r.arrived().value !== true) throw Error('arrived');
+            if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
             // Blocked-cell validation rejects non-finite entries.
             try { view.advance([{x: 1.5, y: 'a'}]); throw Error('missing validation'); }
             catch (e) { if (e.message !== 'runtime.extensions: pathfinding blocked cells must be finite numbers') throw e; }
@@ -605,9 +605,9 @@ mod tests {
             if (goalEvents.length !== 2 || goalEvents[1] !== 'empty') throw Error('unreachable empty fire');
             if (posEvents.length !== 0) throw Error('moved');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (r.goal().isPresent().value !== false) throw Error('goal cleared');
-            if (r.active().isPresent().value !== false) throw Error('not active');
-            if (r.arrived().value !== false) throw Error('not arrived');
+            if (globalThis.__condToBool(r.goal().isPresent()) !== false) throw Error('goal cleared');
+            if (globalThis.__condToBool(r.active().isPresent()) !== false) throw Error('not active');
+            if (globalThis.__condToBool(r.arrived()) !== false) throw Error('not arrived');
             if (__readEntity('unit').numberMap.x !== 0) throw Error('moved x');
             "#,
             blocked_placeholder = wall_json))
@@ -636,7 +636,7 @@ mod tests {
             if (goalEvents.length !== 2 || goalEvents[1] !== 'empty') throw Error('stop fire');
             if (posEvents.length !== 0) throw Error('pos fires');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (r.goal().isPresent().value !== false) throw Error('goal cleared');
+            if (globalThis.__condToBool(r.goal().isPresent()) !== false) throw Error('goal cleared');
         "#)).unwrap();
         assert_eq!(unit_pos(&ctx), (0.0, 0.0));
     }
@@ -672,7 +672,7 @@ mod tests {
             view.advance();
             if (__readEntity('unit').numberMap.y !== 2) throw Error('repath2');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (r.arrived().value !== true) throw Error('arrived');
+            if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
         "#)).unwrap();
         assert_eq!(unit_pos(&ctx), (1.0, 2.0));
     }

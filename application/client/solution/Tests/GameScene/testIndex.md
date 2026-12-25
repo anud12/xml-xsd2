@@ -350,6 +350,7 @@ Guarded actions: denial messages, stacking, and drain semantics.
 |--------|-------|
 | Stage_18/SlotSelection | Godot clicks select an entity through a typed UI setter, change its displayed animation, and pass the entity reference and count to an action. |
 | Stage_18/SlotTypes | TypeScript checks that slot leaf types carry through reads, setter patches, and emitSetter payloads. |
+| Stage_18/SlotConditionSerialization | Serialization-only: a CONDITION in a slot renders "true"/"false" through the ifTrue/ifFalse branch protocol in the `ui.field` value-binding path — never "undefined". The live state-leaf proxy path (a raw leaf embedded in a node option) is pinned by the Rust ui test `condition_slot_leaves_serialize_through_the_branch_protocol` (the binary slab drops unknown panel keys). |
 | `ErrorMessageViewer` | Runtime/action error messages surface in the viewer: viewer shows the guard denial message; denials stack with appended messages and fade each independently; appended messages drain in order; the effect `apply` message drains after the tick |
 
 ## Stage_19 — Dynamic hover windows
@@ -447,3 +448,75 @@ clones (`@site`-suffixed ids); items disappear when the filter stops matching.
 | Folder | Scope |
 |--------|-------|
 | `EntityView/FilterItemsAcrossHosts` | hp > 0 filter over three entities: the two units materialize items in BOTH hosts (base items under `field`, `@1` clones under `minimap`) at their declared (cell*40+5) offsets, the shrub (no hp) never matches; clicking an item window writes the selection slot (probe field reflects it, ringed sprite in both hosts); a bump window toggles unit-1's hp, so its items are removed from both hosts on a filter miss and re-materialize on revival; idle iterations are no-ops — window captures at every step |
+
+## Stage_28 — Rejection-sampled number.random
+
+`number.random(from, to, accept)` — the optional third argument is a
+predicate lambda `(candidate: NumberExpression) => ConditionExpression`,
+evaluated against every candidate drawn from the shared seeded LXM stream.
+Candidates are redrawn until the predicate allows one (capped at 1024 trials;
+each trial consumes exactly one stream draw, so the accepted value stays
+reproducible for a fixed seed and predicate; a throwing predicate rejects its
+candidate and logs `number.random: predicate threw`; cap exhaustion logs
+`number.random: exhausted after 1024 trials` — both onto the shared `__logs`
+seam). Bounds may be given in either order: `from`/`to` are normalized to the
+inclusive range they span. The result is a Maybe — absent when the domain is
+fully excluded within the cap. The sampler lives once in `lxm_prng.js`
+(`globalThis.__lxmRejectDraw`) and is delegated to by all four `number.random`
+surfaces (host script, sim entry, sim invoke, extract); `module_types` +
+`suite/types` carry the overloaded declaration.
+
+| Folder | Scope |
+|--------|-------|
+| `Expression/NumberReadOnlyExpression/RandomExclude` | 25 draws over [0,20] avoiding {3,7,11} — the predicate rejects the banned values structurally, so all-present proves the sampler honoured the exclusion; a stuck draw (domain [5,5], predicate never allows) comes back absent; the first accepted draw is pinned per seed (0x12345 → 19, 0x54321 → 17 — the same stream model the LxmSeedFfiTests goldens pin) |
+
+Complementary layers (no Godot runtime needed):
+
+- **Rust** (`script_rest.rs` tests): exclusion, exhaustion (`orElse`),
+  per-seed reproducibility, inverted-range normalization, the exact
+  1024-draw cap (counted by wrapping `__lxmNext`), throwing/stateful
+  predicates + their log lines.
+- **Rust** (`extract.rs` tests): the extract path end-to-end — a module
+  entry rejection-draw logging the pinned golden (seed 0x12345 → `EX:19`);
+  in the extract context `number.of` is the identity, so the candidate
+  reaches the predicate as a raw number.
+- **Rust** (`sim_entry.rs` tests): the simulation entry seam
+  (`eval_entry_in_ctx`) and the `sim_invoke` delegating wrapper pin the same
+  first-acceptance goldens (0x12345 → 19, 0x54321 → 17); the predicate works
+  through the wrapped candidate surface (`isNotEqualTo`), so it behaves the
+  same whether the context's `number.of` wraps or is the identity.
+- **Node** (`test/numberRandomExclude.test.js`): the sampler surface
+  (Maybe branching incl. flatMap absent-propagation, stream accounting
+  goldens for both seeds, interleave determinism with `numberBlueprint`
+  draws on the one shared stream).
+
+## Runtime notes — ConditionExpression shape
+
+The asserted boolean of a `ConditionExpression` is **not a property** — it is
+reachable only through the `ifTrue`/`ifFalse` branch callbacks (the runtime
+reader `__condToBool` follows the same protocol; `ui/host.js`
+classifies conditions by the `__isCondition` marker). All condition
+constructors (host script, sim entry/invoke/extract fallbacks, sim ctx input
+wrapper, the three blueprints) carry `__isCondition: true` and no `value`
+key; the pending/scheduled effect contexts gate on `prepare()` results
+through the branch protocol as well. Read conditions via
+`c.ifTrue(() => a).or(() => b)` — never `c.value`.
+
+The condition readers (`__condToBool`, the local fallback inside
+`__lxmRejectDraw` — the active reader at runtime, since lxm_prng installs
+before `__condToBool` exists — the sim-ctx input-view `read`,
+`__pendingCondBool`/`__schedCondBool`, and `ui/host.js`'s `condBool`) share
+one contract: a plain boolean passes
+through; an object is read **only** through its `ifTrue`/`ifFalse` branch
+surface; anything else — a bare object (e.g. a Maybe), numbers, strings,
+`null` — reads as **false**, never by truthiness. So a rejection-sampling
+`accept` predicate that returns a non-condition (e.g. a truthy
+`Maybe(false)`) rejects its candidate. The one deliberate exception is the
+`__uiInputEvaluate` `truthy` reader in sim_ctx: UI-input predicate results
+are not all conditions (raw booleans, Maybe-wrapped booleans, the no-factory
+`{}` sentinel), so it keeps general truthiness for those inputs.
+
+The emit-payload serde boundary (the `get_effect_input` JSON round-trip,
+`effect_helpers.rs:32`) is lossy for conditions: a condition emitted as
+effect input survives as `{__isCondition: true}` (the boolean is lost), and
+readers treat it as false. Nothing emits conditions as effect input today.

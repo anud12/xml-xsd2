@@ -1,0 +1,6 @@
+{
+  "id": "slot-condition-serialization",
+  "version": "1.0.0",
+  "name": "Slot Condition Serialization",
+  "entry": "index.js"
+}

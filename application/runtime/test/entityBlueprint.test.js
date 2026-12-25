@@ -13,6 +13,10 @@ const sg = require('../src/js_host_api/stringBlueprint.js').create();
 const { reseed } = require('../src/js_host_api/lxm_prng.js');
 const LXM_TEST_SEED = 0x5EED1234;
 
+// Read a ConditionExpression through the ifTrue/ifFalse branch protocol
+// (the raw boolean is not a property of the condition object).
+const bool = (c) => c.ifTrue(() => true).or(() => false);
+
 const names = sg.oneOf(() => ['alpha', 'beta']);
 const blueprint = eg.oneOf(() => [{
   textMap: { name: names.generateValue() },
@@ -25,7 +29,7 @@ const entityName = entity.string_map.get('name').orElse(null).value;
 assert.ok(['alpha', 'beta'].indexOf(entityName) !== -1,
   'generated name must be a member of the declared language');
 assert.strictEqual(String(entity.id), entity.__id);
-assert.strictEqual(blueprint.isGeneratedBy(entity).value, true);
+assert.strictEqual(bool(blueprint.isGeneratedBy(entity)), true);
 
 let registered;
 const idExpression = { value: "hosted" };

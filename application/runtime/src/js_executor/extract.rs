@@ -82,3 +82,32 @@ pub fn extract_from_source(source: &str) -> Result<Declarations> {
     }
     extract_declarations(&ctx)
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn extract_number_random_rejection_draws_at_entry() {
+        let _guard = crate::state::test_lock();
+        crate::state::set_lxm_seed(0x12345);
+        let dec = crate::js_executor::extract_from_source(r#"
+          export default function(api) {
+            // Rejection draw over [0,20] avoiding {3,7,11}. In the extract
+            // context number.of is the identity, so the candidate reaches
+            // the predicate as a raw number and the predicate uses plain
+            // membership + condition.of.
+            var m = api.runtime.number.random(api.runtime.number.of(0), api.runtime.number.of(20), function (c) {
+              return api.runtime.condition.of([3, 7, 11].indexOf(c) < 0);
+            });
+            api.runtime.log("EX:" + m.orElse(api.runtime.number.of(-1)));
+          }
+        "#).unwrap();
+        crate::state::set_lxm_seed(0x7FFFFFFF);
+        // Golden: seed 0x12345, first acceptance over [0,20] avoiding
+        // {3,7,11} is 19 — the same stream model the LxmSeed goldens pin
+        // (every rejected trial consumes exactly one LXM draw). The FIRST
+        // "EX:" line must equal the golden exactly (a later match cannot
+        // mask a regression).
+        let first_ex = dec.logs.iter().find(|s| s.starts_with("EX:"));
+        assert_eq!(first_ex.map(String::as_str), Some("EX:19"), "{:?}", dec.logs);
+    }
+}

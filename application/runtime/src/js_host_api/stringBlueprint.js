@@ -44,7 +44,14 @@
   // Condition — minimal ConditionExpression.
   // ---------------------------------------------------------------------------
   function asBool(x) {
-    if (x && typeof x === 'object' && x.value !== undefined) return !!x.value;
+    if (x && typeof x === 'object' && typeof x.ifTrue === 'function') {
+      var out;
+      try { x.ifTrue(function () { out = true; }); } catch (e) { }
+      if (out === undefined && typeof x.ifFalse === 'function') {
+        try { x.ifFalse(function () { out = false; }); } catch (e) { }
+      }
+      return out === true;
+    }
     return !!x;
   }
 
@@ -52,7 +59,6 @@
     var b = !!v;
     return {
       __isCondition: true,
-      value: b,
       __carried: carried,
       and: function (o) { return conditionOf(b && asBool(o), carried); },
       or: function (o) { return conditionOf(b || asBool(o), carried); },

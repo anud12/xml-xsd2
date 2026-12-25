@@ -18,7 +18,8 @@
 //   e.number_map.get("hp").map(v => v.isLessThan(3)).orElse(condition.of(false))
 // The lookups hand the callback a value wrapper carrying the expression's
 // comparison/mutation surface; comparisons return condition objects
-// ({value, ifTrue, ifFalse, ...}) read by __condToBool.
+// ({__isCondition, ifTrue, ifFalse, ...}) read by __condToBool — the raw
+// boolean is reachable only through the branches, never as a property.
 
 pub fn host_api_script_entity_filter() -> &'static str {
     r#"(function () {
@@ -57,12 +58,16 @@ pub fn host_api_script_entity_filter() -> &'static str {
     } catch (e) { }
   }
 
-  // Read a ConditionExpression as a boolean. Accepts plain booleans,
-  // {value: boolean} wrappers, and the ifTrue/ifFalse protocol.
+  // Read a ConditionExpression as a boolean — the canonical shared reader
+  // (the __lxmRejectDraw local fallback and the pending/scheduled contexts
+  // mirror this contract). A plain boolean passes through; an object is read
+  // ONLY through its ifTrue/ifFalse branch surface (the raw boolean is not a
+  // property of the condition object — it is only reachable through the
+  // branches); anything else — a bare object (e.g. a Maybe), numbers,
+  // strings, null — reads as false, never by truthiness.
   globalThis.__condToBool = function (c) {
     if (typeof c === 'boolean') return c;
     if (c !== null && typeof c === 'object') {
-      if (typeof c.value === 'boolean') return c.value;
       var out = null;
       if (typeof c.ifTrue === 'function') {
         try { c.ifTrue(function () { out = true; }); } catch (e) { }
@@ -72,17 +77,18 @@ pub fn host_api_script_entity_filter() -> &'static str {
       }
       if (out !== null) return out === true;
     }
-    if (typeof c === 'number' || typeof c === 'string') return !!c;
     return false;
   };
 
   // A condition object over a concrete boolean (the runtime shape of
-  // ConditionExpression; cf. the host's condition.of factory).
-  // Carries the asserted value so ifTrue/ifFalse can pass it to callbacks.
+  // ConditionExpression; cf. the host's condition.of factory). Carries the
+  // asserted value through the ifTrue/ifFalse branch callbacks; the
+  // __isCondition marker lets hosts classify a condition without reading
+  // its boolean.
   function conditionOf(b, carried) {
     b = !!b;
     return {
-      value: b,
+      __isCondition: true,
       __carried: carried,
       and: function (o) { return conditionOf(b && globalThis.__condToBool(o), carried); },
       or: function (o) { return conditionOf(b || globalThis.__condToBool(o), carried); },
@@ -352,8 +358,8 @@ pub fn host_api_script_entity_filter() -> &'static str {
             if (!Array.isArray(lists[keys[j]]) || lists[keys[j]].indexOf(eid) < 0) continue;
             try {
               var result = keyTest(wrapString(keys[j]));
-              // Primitive strings and numbers are not conditions, even though
-              // the general filter coercion accepts them for compatibility.
+              // Primitive strings and numbers are not conditions and read
+              // as false (the strict branch-only condition protocol).
               if ((typeof result === 'boolean' || (result && typeof result === 'object')) &&
                   globalThis.__condToBool(result)) {
                 if (owners.indexOf(ids[i]) < 0) owners.push(ids[i]);
@@ -826,6 +832,36 @@ pub fn host_api_script_entity_filter() -> &'static str {
 #[cfg(test)]
 mod tests {
     use crate::state::entity_map;
+
+    // __condToBool — the canonical shared condition reader — reads a plain
+    // boolean, the ifTrue/ifFalse branch surface, and NOTHING else: a bare
+    // object (e.g. a Maybe), numbers, and strings read as false, never by
+    // truthiness. Mirrors the lxm_prng local-fallback contract (the active
+    // reader inside __lxmRejectDraw at runtime).
+    #[test]
+    fn cond_to_bool_reads_booleans_and_branches_only() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            // Plain booleans pass through.
+            if (globalThis.__condToBool(true) !== true) throw Error('true');
+            if (globalThis.__condToBool(false) !== false) throw Error('false');
+            // The branch surface is the only object read path.
+            if (globalThis.__condToBool(globalThis.__conditionOf(true)) !== true) throw Error('cond-true');
+            if (globalThis.__condToBool(globalThis.__conditionOf(false)) !== false) throw Error('cond-false');
+            // A bare truthy object (e.g. Maybe(false)) reads as false.
+            if (globalThis.__condToBool({ value: true }) !== false) throw Error('bare object');
+            if (globalThis.__condToBool({}) !== false) throw Error('empty object');
+            // Primitives and null read as false.
+            if (globalThis.__condToBool(5) !== false) throw Error('number');
+            if (globalThis.__condToBool('x') !== false) throw Error('string');
+            if (globalThis.__condToBool(null) !== false) throw Error('null');
+            if (globalThis.__condToBool(undefined) !== false) throw Error('undefined');
+        "#)).unwrap();
+    }
 
     // `number_map.remove(key)` on the mutable entity proxy (next to `put`):
     // removes a present key, is a no-op on an absent key, and leaves the

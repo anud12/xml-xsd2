@@ -1373,6 +1373,52 @@ export default (hostApi) => {
         assert!(!ops.iter().any(|o| o["op"] == "remove"));
     }
 
+    /// A slot whose leaves are CONDITIONS: the asserted boolean is reachable
+    /// only through the ifTrue/ifFalse branch protocol (the condition object
+    /// carries no `value` property), so every serialization path must route
+    /// through the branch reader and render "true"/"false" — never
+    /// "undefined".
+    const CONDITION_SLOT_MODULE: &str = r#"
+export default (hostApi) => {
+  const { number, condition } = hostApi.runtime;
+  const flags = hostApi.ui.setSlot('flags', {
+    initial: { on: condition.of(true), off: condition.of(false) },
+    setters: {}
+  });
+  hostApi.ui.window('cond-win', { panel: {
+    x: number.of(0), y: number.of(0), width: 10, height: 10,
+    // The raw state leaf embedded in a node option: the snapshot's
+    // JSON.stringify routes it through the live-leaf proxy's toJSON.
+    probe: flags.state.on
+  } }, [
+    hostApi.ui.field('cond-on-field', { value: flags.state.on }),
+    hostApi.ui.field('cond-off-field', { value: flags.state.off })
+  ]);
+};
+"#;
+
+    #[test]
+    fn condition_slot_leaves_serialize_through_the_branch_protocol() {
+        let _g = lock();
+        crate::state::clear_state();
+        install_module(CONDITION_SLOT_MODULE);
+        tick();
+        let v: serde_json::Value = serde_json::from_str(&fetch_ui_state_json()).unwrap();
+        let nodes = v["nodes"].as_array().unwrap();
+        // The ui.field value-binding path: the condition leaves render
+        // "true"/"false" through the branch protocol, never "undefined".
+        let on = nodes.iter().find(|n| n["id"] == "cond-on-field").unwrap();
+        assert_eq!(on["value"], "true");
+        let off = nodes.iter().find(|n| n["id"] == "cond-off-field").unwrap();
+        assert_eq!(off["value"], "false");
+        // The live state-leaf proxy path: a raw leaf embedded in a node
+        // option serializes through the proxy's toJSON — the condition
+        // yields its raw boolean (the analogue of a number/string leaf's
+        // .value), never the missing `value` property (undefined).
+        let win = nodes.iter().find(|n| n["id"] == "cond-win").unwrap();
+        assert_eq!(win["options"]["panel"]["probe"], serde_json::json!(true));
+    }
+
     #[test]
     fn fetch_ui_state_round_trips_nodes() {
         let _g = lock();

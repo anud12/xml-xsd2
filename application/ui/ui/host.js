@@ -14,6 +14,21 @@ function (root) {
     var stateSetters = new WeakMap();
     var stateLeaves = new WeakMap();
 
+    // Read a ConditionExpression through the ifTrue/ifFalse branch protocol
+    // (the raw boolean is not a property of the condition object).
+    function condBool(c) {
+        // One contract everywhere (canonical reader: the runtime's
+        // __condToBool): a plain boolean passes through; an object reads
+        // only through its ifTrue/ifFalse branch surface; anything else
+        // false. Gated in practice — stateLeafType only classifies
+        // condition objects, so bare booleans never reach this reader.
+        if (typeof c === 'boolean') return c;
+        var out;
+        try { c.ifTrue(function () { out = true; }); } catch (e) { }
+        if (out === undefined) { try { c.ifFalse(function () { out = false; }); } catch (e) { } }
+        return out === true;
+    }
+
     function stateLeafType(value) {
         if (typeof value === 'string') return 'string';
         if (typeof value === 'number' && Number.isFinite(value)) return 'number';
@@ -21,7 +36,7 @@ function (root) {
         if (root.__entityReferenceId && root.__entityReferenceId(value) !== undefined) return 'entity';
         if (typeof value.sum === 'function' && typeof value.value === 'number' && Number.isFinite(value.value)) return 'number';
         if (typeof value.isContainingExactly === 'function' && typeof value.value === 'string') return 'string';
-        if (typeof value.ifTrue === 'function' && typeof value.value === 'boolean') return 'condition';
+        if (typeof value.ifTrue === 'function' && value.__isCondition === true) return 'condition';
         return null;
     }
 
@@ -29,7 +44,7 @@ function (root) {
         var leaf = stateLeaves.get(value);
         if (leaf) return leaf.current;
         if (typeof value !== 'object' || (type === 'condition' && typeof value.negate !== 'function')) {
-            return root.host[type].of(type === 'condition' ? value.value : value);
+            return root.host[type].of(type === 'condition' ? condBool(value) : value);
         }
         return value;
     }
@@ -47,7 +62,9 @@ function (root) {
             leaf.live = new Proxy(Object.create(null), {
                 get: function (_, key) {
                     var current = leaf.current;
-                    if (key === 'toJSON') return function () { return leaf.current.value; };
+                    // A condition leaf serializes through the branch protocol
+                    // (condBool yields its raw boolean); other leaf types read .value.
+                    if (key === 'toJSON') return function () { return leaf.type === 'condition' ? condBool(leaf.current) : leaf.current.value; };
                     var property = current[key];
                     return typeof property === 'function' ? property.bind(current) : property;
                 },
@@ -1923,7 +1940,12 @@ function (root) {
                 var valueNode = {
                     id: id,
                     kind: 'field',
-                    value: { toJSON: function () { return String(typeof value === 'object' ? value.value : value); } },
+                    // A condition leaf serializes through the branch protocol
+                    // (condBool); other leaf types keep the .value read.
+                    value: { toJSON: function () {
+                        if (typeof value !== 'object') return String(value);
+                        return String(stateLeafType(value) === 'condition' ? condBool(value) : value.value);
+                    } },
                     children: []
                 };
                 var valueFont = resolveFontRef(fontRef);

@@ -35,7 +35,7 @@ var hostApi={
   },
   runtime:{
     string:{of:function(s){return s;}},
-    number:{of:function(n){return n;},random:function(f,t){var a=Math.floor(f);var b=Math.floor(t);return a+Math.floor(globalThis.__lxmNext()*(b-a+1));}},
+    number:{of:function(n){return n;},random:function(f,t,accept){return globalThis.__lxmRejectDraw(Math.floor(f),Math.floor(t),accept,function(x){return x;},function(v){return globalThis.hostApi.runtime.condition.of(v);});}},
     emitEvent:h.emitEvent,
     setEvent:h.setEvent,
     setAction:h.setAction,
@@ -72,7 +72,7 @@ var hostApi={
           var host=globalThis.host;
           if(host&&host.condition&&typeof host.condition.of==='function') return host.condition.of(v);
           return{
-            value:v,
+            __isCondition:true,
             ifTrue:function(cb){
               if(v&&typeof cb==='function')cb();
             },
