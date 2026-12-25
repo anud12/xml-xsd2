@@ -53,7 +53,9 @@ export type RouteTarget = {
  * cadence). `state.goal` fires ONLY on goal set/clear transitions, receiving
  * a RAW Maybe: present(goal) ⇒ publish the intent; empty ⇒ REMOVE the
  * published keys. Empty fires on arrival, on `clearGoal`, and on the
- * unreachable-clear of `advance()`.
+ * clear transition inside `advance()` (speed <= 0 stop; the
+ * exhausted-open-set clear remains for walled grids, effectively
+ * unreachable while the grid is unobstructed).
  */
 /**
  * Input config for `runtime.extensions.pathfinding`. The factory stamps the
@@ -186,22 +188,19 @@ export type PathfindingReadOnlyExtensionExpression = {
  * `clearGoal()` clears goal and route; `state.goal` fires empty only when a
  * goal was actually set.
  *
- * `advance(blocked?)` performs ONE state-machine transition: lazy A* resolve
+ * `advance()` performs ONE state-machine transition: lazy A* resolve
  * when the goal has no route, then one tick of Q16-arc stepping along the
- * polyline (exact landings on waypoints and on the goal). `blocked` is an
- * optional per-request list of static-obstacle cells (`{x, y}` or `[x, y]`);
- * entity-occupancy blocking is not modelled. A* is 8-way without diagonal
- * corner cutting over the group's sizeX×sizeY bounds (goal clamped into
- * bounds). An unreachable goal is noop-with-clear: goal and route are cleared
- * and `state.goal` fires empty. Speed <= 0 is "try, then stop": no motion,
- * goal and route cleared with an empty `state.goal` fire. After each position
- * write `state.x`/`state.y` fire; the polyline itself never escapes to module
- * code.
+ * polyline (exact landings on waypoints and on the goal). The grid is
+ * unobstructed inside the group's sizeX×sizeY bounds (goal clamped into
+ * bounds) — obstacle and collision blocking is not modelled yet. Speed <= 0
+ * is "try, then stop": no motion, goal and route cleared with an empty
+ * `state.goal` fire. After each position write `state.x`/`state.y` fire; the
+ * polyline itself never escapes to module code.
  */
 export type PathfindingEffectExtensionExpression = PathfindingReadOnlyExtensionExpression & {
   setGoal: (target: RouteTarget) => void;
   clearGoal: () => void;
-  advance: (blocked?: readonly ({ x: number; y: number } | [number, number])[]) => void;
+  advance: () => void;
 };
 
 export type EntityExtensionsView<K extends Vector2Blueprint, Operations> = {

@@ -525,27 +525,15 @@ pub fn host_api_script_entity_filter() -> &'static str {
               var r = JSON.parse(globalThis.__nativePathClearGoal(id, blueprint.key));
               if (r.fired) fireGoal(absentMaybe);
             };
-            // Optional per-request static-obstacle list: [[x,y],...] or
-            // [{x,y},...]. advance() itself takes no required argument.
-            operations.advance = function (blocked) {
-              var cells = '[]';
-              if (blocked !== undefined && blocked !== null) {
-                if (!Array.isArray(blocked)) throw new Error('runtime.extensions: pathfinding blocked must be an array of { x, y } cells');
-                var out = [];
-                for (var i = 0; i < blocked.length; i++) {
-                  var c = blocked[i];
-                  var bx = numberOf(Array.isArray(c) ? c[0] : (c && c.x));
-                  var by = numberOf(Array.isArray(c) ? c[1] : (c && c.y));
-                  if (!isFinite(bx) || !isFinite(by)) throw new Error('runtime.extensions: pathfinding blocked cells must be finite numbers');
-                  out.push([bx, by]);
-                }
-                cells = JSON.stringify(out);
-              }
-              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key, cells));
+            // The grid is unobstructed inside the bounds: advance() takes no
+            // argument (the blocked-cell channel was removed pending the
+            // collision redesign).
+            operations.advance = function () {
+              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key));
               if (r.step) firePosition(r.x, r.y);
               // Goal-empty fires on arrival (route done, goal retained inert)
               // and on any clear transition (clearGoal-equivalent inside
-              // advance: speed<=0 stop, unreachable noop-with-clear).
+              // advance: speed<=0 stop, or the exhausted-open-set clear).
               if (r.arrived || r.goal_cleared) fireGoal(absentMaybe);
             };
           }

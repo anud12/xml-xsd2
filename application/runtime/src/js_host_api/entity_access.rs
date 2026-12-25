@@ -140,12 +140,10 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             serde_json::to_string(&serde_json::json!({"fired": fired})).unwrap()
         }))?;
         // One state-machine transition (advance): lazy A* resolve when the
-        // goal has no route, then one tick of Q16-arc stepping. `blocked` is
-        // the per-request static-obstacle list (JSON [[x,y],...]). Returns
+        // goal has no route, then one tick of Q16-arc stepping. Returns
         // {step, x, y, arrived, goal_cleared}. speed <= 0 is "try, then stop"
         // (clears without moving); an unreachable goal is noop-with-clear.
-        globals.set("__nativePathAdvance", Func::from(|id: String, key: String, blocked: String| {
-            let blocked: Vec<(i64, i64)> = serde_json::from_str(&blocked).unwrap_or_default();
+        globals.set("__nativePathAdvance", Func::from(|id: String, key: String| {
             let mut entities = entity_map().lock().unwrap();
             let noop = serde_json::to_string(&serde_json::json!({
                 "step": false, "arrived": false, "goal_cleared": false,
@@ -180,7 +178,7 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     return noop;
                 } else {
                     // Lazy resolve: A* from the current cell to the goal.
-                    let route = a_star((cx, cy), goal, &bounds, &blocked);
+                    let route = a_star((cx, cy), goal, &bounds);
                     if route.is_empty() {
                         // Unreachable: noop-with-clear (documented in pathfind.rs).
                         cleared = true;
@@ -551,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn pathfinding_detours_around_blocked_cells_with_exact_corner_landings() {
+    fn pathfinding_walks_exact_waypoint_landings() {
         let _guard = crate::state::test_lock();
         crate::state::clear_state();
         let rt = crate::js_runtime::create_runtime().unwrap();
@@ -559,29 +557,24 @@ mod tests {
         crate::js_host_api::install_host_api(&ctx).unwrap();
         install(&ctx).unwrap();
         setup_pathfinding(&ctx);
-        // Goal (2,1) with (1,1) blocked: the route becomes the L
-        // (0,0)->(1,0)->(2,0)->(2,1). Each intermediate waypoint is landed on
-        // EXACTLY (no corner drift), and the final target lands exactly.
+        // Unobstructed goal (2,1) from (0,0): the route is the
+        // diagonal-then-straight polyline (0,0)->(1,1)->(2,1). Each waypoint
+        // is landed on EXACTLY (no drift), and the final target lands exactly.
         ctx.with(|ctx| ctx.eval::<(), _>(r#"
             let view = mut.withEffectExtensions({}, [bp]).extensions.route;
             view.setGoal({groupId: 'grid', x: 2, y: 1, speed: 1});
-            view.advance([[1, 1]]);
-            if (__readEntity('unit').numberMap.x !== 1 || __readEntity('unit').numberMap.y !== 0) throw Error('corner1');
-            view.advance([[1, 1]]);
-            if (__readEntity('unit').numberMap.x !== 2 || __readEntity('unit').numberMap.y !== 0) throw Error('corner2');
-            view.advance([[1, 1]]);
+            view.advance();
+            if (__readEntity('unit').numberMap.x !== 1 || __readEntity('unit').numberMap.y !== 1) throw Error('diag1');
+            view.advance();
             if (__readEntity('unit').numberMap.x !== 2 || __readEntity('unit').numberMap.y !== 1) throw Error('final');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
             if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
-            // Blocked-cell validation rejects non-finite entries.
-            try { view.advance([{x: 1.5, y: 'a'}]); throw Error('missing validation'); }
-            catch (e) { if (e.message !== 'runtime.extensions: pathfinding blocked cells must be finite numbers') throw e; }
         "#)).unwrap();
         assert_eq!(unit_pos(&ctx), (2.0, 1.0));
     }
 
     #[test]
-    fn pathfinding_unreachable_goal_clears_without_moving() {
+    fn pathfinding_goal_at_current_cell_is_a_noop() {
         let _guard = crate::state::test_lock();
         crate::state::clear_state();
         let rt = crate::js_runtime::create_runtime().unwrap();
@@ -589,32 +582,25 @@ mod tests {
         crate::js_host_api::install_host_api(&ctx).unwrap();
         install(&ctx).unwrap();
         setup_pathfinding(&ctx);
-        // A full wall at x=5 (bounds are inclusive 0..10) makes (6,0)
-        // unreachable: advance is noop-with-clear — goal and route cleared,
-        // goal-empty fires, the unit never moves.
-        let wall: Vec<(i64, i64)> = (0..=10).map(|y| (5i64, y)).collect();
-        let wall_json = serde_json::to_string(&wall).unwrap();
-        // The JS op takes the blocked list per call; JSON [[x,y],...] is
-        // accepted as well as the {x,y} form.
-        ctx.with(|ctx| ctx.eval::<(), _>(format!(
-            r#"
-            let view = mut.withEffectExtensions({{}}, [bp]).extensions.route;
-            view.setGoal({{groupId: 'grid', x: 6, y: 0, speed: 1}});
+        // Standing on the goal with no route: the advance transition is a
+        // noop — no goal-empty fire, no motion, the goal stays retained as
+        // inert history and arrived() reports it.
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 0, y: 0, speed: 1});
             if (goalEvents.length !== 1) throw Error('set fire');
-            view.advance({blocked_placeholder});
-            if (goalEvents.length !== 2 || goalEvents[1] !== 'empty') throw Error('unreachable empty fire');
+            view.advance();
+            if (goalEvents.length !== 1) throw Error('noop fired');
             if (posEvents.length !== 0) throw Error('moved');
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
-            if (globalThis.__condToBool(r.goal().isPresent()) !== false) throw Error('goal cleared');
+            if (globalThis.__condToBool(r.goal().isPresent()) !== true) throw Error('goal retained');
             if (globalThis.__condToBool(r.active().isPresent()) !== false) throw Error('not active');
-            if (globalThis.__condToBool(r.arrived()) !== false) throw Error('not arrived');
-            if (__readEntity('unit').numberMap.x !== 0) throw Error('moved x');
-            "#,
-            blocked_placeholder = wall_json))
-        ).unwrap();
+            if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
+        "#)).unwrap();
         assert_eq!(unit_pos(&ctx), (0.0, 0.0));
-        assert!(entity_map().lock().unwrap()["unit"].pathfinding_routes.is_empty(),
-            "unreachable-clear releases the idle route store");
+        // The noop never clears, so the store keeps the retained goal entry.
+        assert!(entity_map().lock().unwrap()["unit"].pathfinding_routes.contains_key("module"),
+            "standing-on-goal noop retains the inert goal in the route store");
     }
 
     #[test]

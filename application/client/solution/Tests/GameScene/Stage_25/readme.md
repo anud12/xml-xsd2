@@ -11,7 +11,6 @@ UI viewport across `RunIteration` steps, not just runtime state.
 | Folder | Scope |
 |--------|-------|
 | `PathfindingMove/SetGoalAndWalk` | Click emits the move action; x/y fields advance per `RunIteration` until arrival; goal keys published then removed; mid-walk screenshot assertion |
-| `PathfindingMove/DetourAroundBlocked` | Static obstacle column blocks the straight line; the viewport shows the unit routing around it via the open corridor and landing exactly on the goal |
 | `PathfindingMove/MultiUnit` | Two units, one command each: both schedule entries stay live (per-payload unit/goal), both move on independent schedules, both arrivals end their loops |
 | `PathfindingMove/SelectThenClickToMove` | Full RTS loop on one field window: the selection lives in a UI slot (`ui.setSlot`) — clicking a unit's cell runs `emitSetter`, clicking an empty cell commands the slot-held unit to pathfind there (condition-combinator branching, no hidden global reads); unit-1 is selected and moved first, then unit-2 after arrival. The selected unit's marker swaps to a white-bordered sprite; marker nodes prove the on-screen movement (cell*27 px), and field/probe window captures (0.5-alpha checkerboards of distinct colors) prove the visual state at every step |
 | `PathfindingMove/RetargetMidWalk` | A second command mid-walk replaces the goal; the unit re-paths from its CURRENT cell (not the old trajectory); a stale scheduled payload dies on its gate instead of resurrecting the old goal |
