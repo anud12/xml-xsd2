@@ -67,23 +67,26 @@ export default (hostApi) => {
           panel: {
             width: 400,
             height: 200,
-            onClick: (ctx) => {
-              ctx.emitAction("teleport-to-cursor", {
-                x: ctx.cursor.getX(),
-                y: ctx.cursor.getY(),
+            onInputWhileHovered: (ctx) => {
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction("teleport-to-cursor", {
+                  x: ctx.input.cursor.getX(),
+                  y: ctx.input.cursor.getY(),
+                })
               })
             },
           },
         },
-        (entity) =>
-          [hostApi.ui.window(String(entity.id), {}, [
+        (entity) => [
+          hostApi.ui.window(String(entity.id), {}, [
             hostApi.ui.window(String(entity.id) + "-marker", {
               panel: {
                 width: 10,
                 height: 10,
               },
             }),
-          ])],
+          ]),
+        ],
       ),
     ],
   )

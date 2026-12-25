@@ -16,12 +16,12 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.LayeredViewBlocker;
 ///
 /// Two blocker variants, pinned by the two module flavors:
 ///
-/// - module/ (click-capable blocker, onClick): the passive covering routes
+/// - module/ (click-capable blocker, onInputWhileHovered): the passive covering routes
 ///   the press to the FRONTMOST click-capable window below it — the blocker
 ///   itself — and never past it down to the trackView. The blocker also
 ///   consumes clicks on its exposed strip outside the covering natively.
 ///
-/// - module-plain/ (plain blocker, no onClick, titled so it keeps its native
+/// - module-plain/ (plain blocker, no onInputWhileHovered, titled so it keeps its native
 ///   Stop filter): the genuine D1 decline case. A Stop control that is NOT a
 ///   click-routing candidate paints between covering and lower view; the
 ///   router must decline (the press keeps bubbling natively) instead of
@@ -29,7 +29,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.LayeredViewBlocker;
 ///
 /// Same observation convention as the passthrough fixture: real viewport
 /// pointer events, outcomes observed through runtime log lines emitted by
-/// onClick handler actions.
+/// onInputWhileHovered handler actions.
 /// </summary>
 [TestSuite]
 public partial class TestClass : Steps {
@@ -39,7 +39,7 @@ public partial class TestClass : Steps {
     /// Control point on the exposed trackView row-0 strip (global y 40-50,
     /// above both the blocker at y>=60 and the covering at y>=50, right of
     /// the 20px headers): an empty track cell whose click reaches the lower
-    /// view's onClick. Proves the lower view's onClick is observable at all
+    /// view's onInputWhileHovered. Proves the lower view's onInputWhileHovered is observable at all
     /// in these fixtures, so a suppressed probe click is a real arbitration
     /// decision and not a dead fixture.
     static readonly Vector2 ExposedTracksPoint = new(100, 45);
@@ -178,7 +178,7 @@ public partial class TestClass : Steps {
             // The click-capable blocker is a native Stop consumer and must
             // never be turned passive.
             Assertions.AssertThat(blocker.MouseFilter == Control.MouseFilterEnum.Stop)
-                .OverrideFailureMessage("the blocker's onClick window must keep the Stop filter")
+                .OverrideFailureMessage("the blocker's onInputWhileHovered window must keep the Stop filter")
                 .IsTrue();
         }
         finally { ClearSimulatedMouse(); }
@@ -209,7 +209,7 @@ public partial class TestClass : Steps {
                     "blocker down to the lower trackView")
                 .IsTrue();
 
-            // Control: the lower view's onClick IS observable in this fixture
+            // Control: the lower view's onInputWhileHovered IS observable in this fixture
             // (exposed trackView row-0 strip above blocker and covering).
             await ClickAt(ExposedTracksPoint);
             Assertions.AssertThat(Count(LowerClick) == 1)
@@ -255,7 +255,7 @@ public partial class TestClass : Steps {
                     "intervening plain Stop blocker down to the lower trackView")
                 .IsTrue();
 
-            // Control: the lower view's onClick IS observable in this fixture
+            // Control: the lower view's onInputWhileHovered IS observable in this fixture
             // (exposed trackView row-0 strip above blocker and covering).
             await ClickAt(ExposedTracksPoint);
             Assertions.AssertThat(Count(LowerClick) == 1)

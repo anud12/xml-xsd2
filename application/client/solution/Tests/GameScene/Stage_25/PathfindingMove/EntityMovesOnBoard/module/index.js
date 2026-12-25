@@ -60,9 +60,14 @@ export default (hostApi) => {
     },
     reoccurAfterMs: (ctx, executionCount, input) => {
       let target = input.entityId
-      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => { target = u })
+      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => {
+        target = u
+      })
       const active = target.withReadOnlyExtensions([route]).extensions.route.active()
-      return active.isPresent().ifTrue(() => maybe.of(number.of(1))).or(() => maybe.none())
+      return active
+        .isPresent()
+        .ifTrue(() => maybe.of(number.of(1)))
+        .or(() => maybe.none())
     },
   })
 
@@ -79,18 +84,34 @@ export default (hostApi) => {
 
   // Field readouts (supporting evidence): ui.field nodes bound to the
   // unit's published position fields.
-  hostApi.ui.window("hx", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10)} },
-    [hostApi.ui.field("hx-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10)} },
-    [hostApi.ui.field("hy-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })])
+  hostApi.ui.window(
+    "hx",
+    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10) } },
+    [hostApi.ui.field("hx-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })],
+  )
+  hostApi.ui.window(
+    "hy",
+    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10) } },
+    [hostApi.ui.field("hy-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })],
+  )
 
   // Move command button: click => rts-move-to-cell for unit-1 at (3, 0).
-  hostApi.ui.window("cmd", {
-    panel: {
-      width: 120, height: 40, x: number.of(10), y: number.of(100),
-      onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-1", x: 3, y: 0 }),
+  hostApi.ui.window(
+    "cmd",
+    {
+      panel: {
+        width: 120,
+        height: 40,
+        x: number.of(10),
+        y: number.of(100),
+        onInputWhileHovered: (ctx) =>
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(rtsMove, { unit: "unit-1", x: 3, y: 0 })
+          }),
+      },
     },
-  }, [])
+    [],
+  )
 
   // THE BOARD: the unit rendered as a moving UI node on a 10x10 track grid.
   // Deterministic geometry: 10 header px + 20 px per cell, so the item node
@@ -107,25 +128,44 @@ export default (hostApi) => {
     frames: [{ sprite: hostApi.ui.getSpritePNG("unit.png") }],
     duration: number.of(1),
   })
-  hostApi.ui.window("board", {
-    panel: {
-      width: 210, height: 210, x: number.of(300), y: number.of(300),
-      background: { animation: boardBg, fill: { width: "stretch", height: "stretch" } },
+  hostApi.ui.window(
+    "board",
+    {
+      panel: {
+        width: 210,
+        height: 210,
+        x: number.of(300),
+        y: number.of(300),
+        background: { animation: boardBg, fill: { width: "stretch", height: "stretch" } },
+      },
     },
-  }, [hostApi.ui.trackView("board-view", {
-    panel: { width: 210, height: 210 },
-    trackView: {
-      headerLength: 10,
-      headerBackground: "board_bg.png",
-      columns: () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 20])),
-      rows: () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 20])),
-    },
-  }, (ctx) => [ctx.add(unit1, {
-    x: (entity) => entity.number_map.get("worldX").orElse(number.of(0)),
-    y: (entity) => entity.number_map.get("worldY").orElse(number.of(0)),
-    spanX: () => number.of(1),
-    spanY: () => number.of(1),
-  }, {
-    background: { animation: unitTex, fill: { width: "stretch", height: "stretch" } },
-  })])])
+    [
+      hostApi.ui.trackView(
+        "board-view",
+        {
+          panel: { width: 210, height: 210 },
+          trackView: {
+            headerLength: 10,
+            headerBackground: "board_bg.png",
+            columns: () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 20])),
+            rows: () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 20])),
+          },
+        },
+        (ctx) => [
+          ctx.add(
+            unit1,
+            {
+              x: (entity) => entity.number_map.get("worldX").orElse(number.of(0)),
+              y: (entity) => entity.number_map.get("worldY").orElse(number.of(0)),
+              spanX: () => number.of(1),
+              spanY: () => number.of(1),
+            },
+            {
+              background: { animation: unitTex, fill: { width: "stretch", height: "stretch" } },
+            },
+          ),
+        ],
+      ),
+    ],
+  )
 }

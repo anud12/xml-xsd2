@@ -83,10 +83,12 @@ export default (hostApi) => {
           rows: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
           group: string.of("grid-1"),
         },
-        onClick: (ctx) => {
-          ctx.emitAction("teleport-to-cursor", {
-            x: ctx.cursor.getX(),
-            y: ctx.cursor.getY(),
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction("teleport-to-cursor", {
+              x: ctx.input.cursor.getX(),
+              y: ctx.input.cursor.getY(),
+            })
           })
         },
       },

@@ -19,7 +19,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_21.LayeredViewPassthrough;
 /// Every test drives real viewport pointer events (synthetic mouse button
 /// press/release through the viewport, simulated-mouse hover transitions)
 /// and observes the outcome through runtime log lines emitted by actions
-/// fired from onClick / onHover handlers — never through direct FFI calls
+/// fired from onInputWhileHovered / onHover handlers — never through direct FFI calls
 /// or ID-only assertions. No diagnostics dumps are written (checkpoint 3
 /// removed the tree-dump artifacts).
 /// </summary>
@@ -230,10 +230,10 @@ public partial class TestClass : Steps {
             // The core checkpoint-3 hypothesis: a click at the shared overlap,
             // through two stacked passive layers (grid empty cell over
             // trackView empty cell), must reach the lower trackView's
-            // view-level onClick. If it does not, run a diagnostic control
+            // view-level onInputWhileHovered. If it does not, run a diagnostic control
             // click on the same trackView empty cell OUTSIDE the upper layer
             // so the failure message can tell pass-through failure apart from
-            // a broken view-level onClick.
+            // a broken view-level onInputWhileHovered.
             await ClickAt(probe);
             var throughProbe = Count(LowerClick);
             int? diagnostic = null;

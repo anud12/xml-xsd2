@@ -55,9 +55,14 @@ export default (hostApi) => {
     },
     reoccurAfterMs: (ctx, executionCount, input) => {
       let target = input.entityId
-      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => { target = u })
+      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => {
+        target = u
+      })
       const active = target.withReadOnlyExtensions([route]).extensions.route.active()
-      return active.isPresent().ifTrue(() => maybe.of(number.of(1))).or(() => maybe.none())
+      return active
+        .isPresent()
+        .ifTrue(() => maybe.of(number.of(1)))
+        .or(() => maybe.none())
     },
   })
 
@@ -67,8 +72,9 @@ export default (hostApi) => {
     name: string.of("stop-entity"),
     prepare: (ctx, input) => input,
     apply: (ctx, output) => {
-      ctx.getMutableEntityBy(idFilter(output.entityId)).forEach((u) =>
-        u.withEffectExtensions(ctx, [route]).extensions.route.clearGoal())
+      ctx
+        .getMutableEntityBy(idFilter(output.entityId))
+        .forEach((u) => u.withEffectExtensions(ctx, [route]).extensions.route.clearGoal())
     },
   })
 
@@ -89,24 +95,50 @@ export default (hostApi) => {
   })
 
   // Viewport readouts.
-  hostApi.ui.window("hx", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10)} },
-    [hostApi.ui.field("hx-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10)} },
-    [hostApi.ui.field("hy-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })])
+  hostApi.ui.window(
+    "hx",
+    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10) } },
+    [hostApi.ui.field("hx-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })],
+  )
+  hostApi.ui.window(
+    "hy",
+    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10) } },
+    [hostApi.ui.field("hy-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })],
+  )
 
   // Move button (goal far away at (4, 0)) and stop button.
-  hostApi.ui.window("cmd", {
-    panel: {
-      width: 120, height: 40, x: number.of(10), y: number.of(100),
-      onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-1", x: 4, y: 0 }),
+  hostApi.ui.window(
+    "cmd",
+    {
+      panel: {
+        width: 120,
+        height: 40,
+        x: number.of(10),
+        y: number.of(100),
+        onInputWhileHovered: (ctx) =>
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(rtsMove, { unit: "unit-1", x: 4, y: 0 })
+          }),
+      },
     },
-  }, [])
-  hostApi.ui.window("stop", {
-    panel: {
-      width: 120, height: 40, x: number.of(150), y: number.of(100),
-      onClick: (ctx) => ctx.emitAction(rtsStop, { unit: "unit-1" }),
+    [],
+  )
+  hostApi.ui.window(
+    "stop",
+    {
+      panel: {
+        width: 120,
+        height: 40,
+        x: number.of(150),
+        y: number.of(100),
+        onInputWhileHovered: (ctx) =>
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(rtsStop, { unit: "unit-1" })
+          }),
+      },
     },
-  }, [])
+    [],
+  )
 
   // Dedicated screenshot assertion window ("probe"): fixed position/size so
   // the C#-side crop is deterministic; the background is this test's 0.5-alpha
@@ -117,13 +149,20 @@ export default (hostApi) => {
     frames: [{ sprite: hostApi.ui.getSpritePNG("probe_bg.png") }],
     duration: number.of(1),
   })
-  hostApi.ui.window("probe", {
-    panel: {
-      width: 200, height: 100, x: number.of(300), y: number.of(300),
-      background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
+  hostApi.ui.window(
+    "probe",
+    {
+      panel: {
+        width: 200,
+        height: 100,
+        x: number.of(300),
+        y: number.of(300),
+        background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
+      },
     },
-  }, [
-    hostApi.ui.field("probe-x", { entity: unit1, map: "number", name: "worldX", fallback: "0" }),
-    hostApi.ui.field("probe-y", { entity: unit1, map: "number", name: "worldY", fallback: "0" }),
-  ])
+    [
+      hostApi.ui.field("probe-x", { entity: unit1, map: "number", name: "worldX", fallback: "0" }),
+      hostApi.ui.field("probe-y", { entity: unit1, map: "number", name: "worldY", fallback: "0" }),
+    ],
+  )
 }

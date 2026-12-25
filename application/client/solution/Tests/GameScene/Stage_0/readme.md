@@ -16,6 +16,7 @@ Baseline panel rendering with no interactivity or data binding.
 | `Border/FrameOpen` | Frame-open border variant |
 | `Border/Placement` | Border placement (`inside`/`outside`) |
 | `ChildPanels` | Nested child panel layout |
+| `ConditionReadOnlyExpression/InputCombinations` | onInput `{and|or|not}` combination recursion gating the input reaction |
 | `ConditionReadOnlyExpression/ValueCarryThrough` | Condition expression value propagation through ifTrue/ifFalse |
 | `ContentText` | Static text content rendering with font |
 | `DivLayout` | Div layout (row/column) child arrangement |
@@ -31,8 +32,8 @@ Baseline panel rendering with no interactivity or data binding.
 | `Font` | Font rendering (base) |
 | `Font/ColorChange` | Font color rendering |
 | `Font/SizeChange` | Font size rendering |
-| `OnClick` | Panel click event registration (no action, just cursor) |
-| `OnClickCursor` | Cursor change on hover/click |
+| `OnClick` | Panel click event registration + the UI input API aspects (kind views, conjoined assertions, keys, button identity, empty combination, modifiers, guard branching) |
+| `OnClickCursor` | Cursor change on hover/click + cursor cell resolution inside the onInput execute callback |
 | `PanelSurface` | Panel surface (title bar, content area) layout |
 | `Positioning` | Absolute panel positioning (x, y) |
 | `ScreenRegion` | Screen region clipping |

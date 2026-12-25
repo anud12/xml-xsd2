@@ -6,14 +6,24 @@ export default (hostApi) => {
     duration: number.of(1),
   })
   const target = { x: 100, y: 100, width: 100, height: 80 }
-  hostApi.ui.window("target", {
-    title: { name: "Target", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
-    panel: target,
-  }, [])
+  hostApi.ui.window(
+    "target",
+    {
+      title: {
+        name: "Target",
+        background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+      },
+      panel: target,
+    },
+    [],
+  )
   hostApi.ui.window(
     "linked",
     {
-      title: { name: "Linked", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
+      title: {
+        name: "Linked",
+        background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+      },
       panel: {
         width: 60,
         height: 40,
@@ -32,7 +42,10 @@ export default (hostApi) => {
   hostApi.ui.window(
     "cursor",
     {
-      title: { name: "Cursor", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
+      title: {
+        name: "Cursor",
+        background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+      },
       panel: {
         width: 40,
         height: 40,
@@ -41,23 +54,30 @@ export default (hostApi) => {
     },
     [],
   )
-  hostApi.ui.window("parent", { panel: { x: number.of(450), y: number.of(100), width: 180, height: 160 } }, [
-    hostApi.ui.window(
-      "missing",
-      {
-        title: { name: "Missing", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
-        panel: {
-          width: 30,
-          height: 30,
-          position: {
-            link: { target: "absent", offset: { x: 12, y: 14 } },
+  hostApi.ui.window(
+    "parent",
+    { panel: { x: number.of(450), y: number.of(100), width: 180, height: 160 } },
+    [
+      hostApi.ui.window(
+        "missing",
+        {
+          title: {
+            name: "Missing",
+            background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+          },
+          panel: {
+            width: 30,
+            height: 30,
+            position: {
+              link: { target: "absent", offset: { x: 12, y: 14 } },
+            },
           },
         },
-      },
-      [],
-    ),
-    hostApi.ui.text("parent-label", "Parent"),
-  ])
+        [],
+      ),
+      hostApi.ui.text("parent-label", "Parent"),
+    ],
+  )
   hostApi.ui.window(
     "move",
     {
@@ -66,9 +86,11 @@ export default (hostApi) => {
         y: number.of(300),
         width: 60,
         height: 40,
-        onClick: () => {
-          target.x += 30
-          target.y += 20
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            target.x += 30
+            target.y += 20
+          })
         },
       },
     },
@@ -82,9 +104,11 @@ export default (hostApi) => {
         y: number.of(300),
         width: 60,
         height: 40,
-        onClick: () => {
-          target.width += 40
-          target.height += 25
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            target.width += 40
+            target.height += 25
+          })
         },
       },
     },

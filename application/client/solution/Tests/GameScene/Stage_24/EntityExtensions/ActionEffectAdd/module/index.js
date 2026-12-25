@@ -33,10 +33,7 @@ export default (host) => {
   })
   const action = runtime.setAction({
     name: string.of("request-action"),
-    apply: (ctx) =>
-      ctx.args.target
-        .isSameEntity(button)
-        .ifTrue(() => ctx.emitEffect(effect, {})),
+    apply: (ctx) => ctx.args.target.isSameEntity(button).ifTrue(() => ctx.emitEffect(effect, {})),
   })
   host.ui.window("exercise", {
     panel: {
@@ -44,7 +41,10 @@ export default (host) => {
       y: number.of(50),
       width: 100,
       height: 40,
-      onClick: (ctx) => ctx.emitAction(action, { target: button }),
+      onInputWhileHovered: (ctx) =>
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          ctx.emitAction(action, { target: button })
+        }),
     },
   })
 
@@ -57,15 +57,32 @@ export default (host) => {
     frames: [{ sprite: host.ui.getSpritePNG("probe_bg.png") }],
     duration: number.of(1),
   })
-  host.ui.window("probe", {
-    panel: {
-      width: 200, height: 100, x: number.of(300), y: number.of(300),
-      background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
+  host.ui.window(
+    "probe",
+    {
+      panel: {
+        width: 200,
+        height: 100,
+        x: number.of(300),
+        y: number.of(300),
+        background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
+      },
     },
-  }, [
-    host.ui.field("probe-actor-x", { entity: actor, map: "number", name: "velX", fallback: "0" }),
-    host.ui.field("probe-actor-y", { entity: actor, map: "number", name: "velY", fallback: "0" }),
-    host.ui.field("probe-button-x", { entity: button, map: "number", name: "velX", fallback: "0" }),
-    host.ui.field("probe-button-y", { entity: button, map: "number", name: "velY", fallback: "0" }),
-  ])
+    [
+      host.ui.field("probe-actor-x", { entity: actor, map: "number", name: "velX", fallback: "0" }),
+      host.ui.field("probe-actor-y", { entity: actor, map: "number", name: "velY", fallback: "0" }),
+      host.ui.field("probe-button-x", {
+        entity: button,
+        map: "number",
+        name: "velX",
+        fallback: "0",
+      }),
+      host.ui.field("probe-button-y", {
+        entity: button,
+        map: "number",
+        name: "velY",
+        fallback: "0",
+      }),
+    ],
+  )
 }

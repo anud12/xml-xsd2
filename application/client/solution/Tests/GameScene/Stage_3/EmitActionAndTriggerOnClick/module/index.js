@@ -37,8 +37,10 @@ export default (hostApi) => {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
         },
-        onClick: (ctx) => {
-          ctx.emitAction(action)
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(action)
+          })
         },
       },
     },

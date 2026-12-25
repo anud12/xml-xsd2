@@ -94,10 +94,13 @@ const entry: ModuleEntrypoint = (hostApi) => {
   }, [hostApi.ui.trackView("mcv-map-view-content", {
     panel: {
       width: MAP_WIDTH, height: MAP_HEIGHT, resize: true,
-      onClick: (ctx) => {
-        if (ctx.cursor) {
-          ctx.emitAction(moveMcv, {x: ctx.cursor.getX(), y: ctx.cursor.getY()});
-        }
+      onInputWhileHovered: (ctx) => {
+        ctx.onInput([
+            (i) => i.type.isMouseButton().pressed,
+          ])
+          .execute((i) => {
+            ctx.emitAction(moveMcv, { x: i.cursor.getX(), y: i.cursor.getY() });
+          })
       },
     },
     trackView: {

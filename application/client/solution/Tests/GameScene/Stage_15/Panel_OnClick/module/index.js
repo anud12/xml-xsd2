@@ -8,8 +8,8 @@ export default (hostApi) => {
     },
   })
 
-  // The host window is a plain sized surface (no onClick). It contains a
-  // nested panel window "click-panel" that owns the onClick. Clicking the
+  // The host window is a plain sized surface (no onInputWhileHovered). It contains a
+  // nested panel window "click-panel" that owns the onInputWhileHovered. Clicking the
   // nested panel records the panel's own node id, not the host's.
   hostApi.ui.window(
     "host",
@@ -30,8 +30,10 @@ export default (hostApi) => {
             height: 50,
             x: hostApi.runtime.number.of(15),
             y: hostApi.runtime.number.of(15),
-            onClick: (ctx) => {
-              ctx.emitAction(buyAction)
+            onInputWhileHovered: (ctx) => {
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction(buyAction)
+              })
             },
           },
         },

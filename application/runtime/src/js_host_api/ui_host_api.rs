@@ -100,7 +100,7 @@ var __hapi_panelEmit = function (id, options, children, forceSurface) {
     || opts.x !== undefined || opts.y !== undefined
     || opts.width !== undefined || opts.height !== undefined
     || opts.background !== undefined || opts.onHover !== undefined
-    || opts.onClick !== undefined || opts.anchor !== undefined;
+    || opts.onInputWhileHovered !== undefined || opts.anchor !== undefined;
   var json = { id: id };
   if (hasSurface) {
     var anchor = [0.5, 0.5];
@@ -149,8 +149,8 @@ var __hapi_panelEmit = function (id, options, children, forceSurface) {
         stopPropagation: opts.onHover.stopPropagation || false
       };
     }
-    json.onClick = opts.onClick
-      ? { type: "emitAction", actionName: opts.onClick } : null;
+    json.onInputWhileHovered = opts.onInputWhileHovered
+      ? { type: "emitAction", actionName: opts.onInputWhileHovered } : null;
   }
   if (opts.layout !== undefined) {
     json.layout = typeof opts.layout === "object" ? opts.layout

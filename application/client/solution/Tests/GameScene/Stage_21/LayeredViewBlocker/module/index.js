@@ -4,7 +4,7 @@
 // window "layer-host" with a trackView "tracks" reparented into the host's
 // auto `box` painted below, and a "members" covering window placed as a LATER
 // direct child of the host painted above), PLUS a third authored sibling:
-// a plain window "layer-blocker" with an onClick, declared BETWEEN the
+// a plain window "layer-blocker" with an onInputWhileHovered, declared BETWEEN the
 // trackView and the members covering. The explicit panel x/y makes the engine
 // place it as another direct child of the host, between the two in paint order:
 //
@@ -18,7 +18,7 @@
 //
 // Scenario layout (all global rects, host at (20,20) size 240x180):
 //   tracks    (20,20)-(220,130)   inside host `box`, painted below
-//   blocker   (50,60)-(130,120)   explicit x:30,y:40 w:80 h:60, onClick
+//   blocker   (50,60)-(130,120)   explicit x:30,y:40 w:80 h:60, onInputWhileHovered
 //   members   (60,50)-(180,140)   4x3 grid of 30px cells, painted above
 //   probe     ~= (105, 97.5)      center of the trackView empty cell (1,1)
 //                                 intersection with the members empty cell
@@ -104,19 +104,31 @@ export default ({ ui, runtime }) => {
       const y = number.of(row * CELL)
       if (col === 2 && row === 0) {
         memberCells.push(
-          ui.window("member-cell", {
-            panel: { x, y, width: CELL, height: CELL },
-          }, [
-            ui.window("member-marker", {
-              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
-            }, []),
-          ]),
+          ui.window(
+            "member-cell",
+            {
+              panel: { x, y, width: CELL, height: CELL },
+            },
+            [
+              ui.window(
+                "member-marker",
+                {
+                  panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+                },
+                [],
+              ),
+            ],
+          ),
         )
       } else {
         memberCells.push(
-          ui.window("$$gridEmpty:" + col + ":" + row, {
-            panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
-          }, []),
+          ui.window(
+            "$$gridEmpty:" + col + ":" + row,
+            {
+              panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+            },
+            [],
+          ),
         )
       }
     }
@@ -125,18 +137,29 @@ export default ({ ui, runtime }) => {
   // Single host with the three authored siblings.
   ui.window(
     "layer-host",
-    { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
+    {
+      panel: {
+        x: number.of(20),
+        y: number.of(20),
+        width: 240,
+        height: 180,
+        background: "window-bg.png",
+      },
+    },
     [
       // LOWER layer: the trackView (reparented into the host box by the
       // engine; painted below the blocker and the members covering). View-level
-      // onClick — the window the router must NOT reach past the blocker.
+      // onInputWhileHovered — the window the router must NOT reach past the blocker.
       ui.trackView(
         "tracks",
         {
           panel: {
             width: 200,
             height: 110,
-            onClick: (ctx) => ctx.emitAction("layer-lower-click"),
+            onInputWhileHovered: (ctx) =>
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction("layer-lower-click")
+              }),
           },
           trackView: trackConfig(),
         },
@@ -144,7 +167,7 @@ export default ({ ui, runtime }) => {
       ),
       // MIDDLE layer: the blocker. Explicit x/y makes it a direct child of
       // the host declared after the tracks and before the members covering, i.e.
-      // painted between them. It carries an onClick (native Stop control) —
+      // painted between them. It carries an onInputWhileHovered (native Stop control) —
       // the covering above must not route clicks past it.
       ui.window(
         "layer-blocker",
@@ -155,7 +178,10 @@ export default ({ ui, runtime }) => {
             width: 80,
             height: 60,
             background: "window-bg.png",
-            onClick: (ctx) => ctx.emitAction("layer-blocker-click"),
+            onInputWhileHovered: (ctx) =>
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction("layer-blocker-click")
+              }),
           },
         },
         [],
@@ -163,7 +189,7 @@ export default ({ ui, runtime }) => {
       // UPPER layer: the members covering — a plain window holding the
       // explicit cell grid. The explicit panel x/y makes the engine place it
       // as the LAST direct child of the host, painted over both the blocker
-      // and the trackView box. It carries no onClick, so the engine keeps it
+      // and the trackView box. It carries no onInputWhileHovered, so the engine keeps it
       // a passive covering for the router.
       ui.window(
         "members",

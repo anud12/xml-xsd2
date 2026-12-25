@@ -32,6 +32,15 @@ export default (host) => {
     apply: (ctx) => ctx.emitEffect(effect, {}),
   })
   host.ui.window("exercise", {
-    panel: { x: number.of(50), y: number.of(50), width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
+    panel: {
+      x: number.of(50),
+      y: number.of(50),
+      width: 100,
+      height: 40,
+      onInputWhileHovered: (ctx) =>
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          ctx.emitAction(action)
+        }),
+    },
   })
 }

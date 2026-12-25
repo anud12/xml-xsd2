@@ -60,9 +60,14 @@ export default (hostApi) => {
     },
     reoccurAfterMs: (ctx, executionCount, input) => {
       let target = input.entityId
-      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => { target = u })
+      ctx.getEntityBy(idFilter(input.entityId)).forEach((u) => {
+        target = u
+      })
       const active = target.withReadOnlyExtensions([route]).extensions.route.active()
-      return active.isPresent().ifTrue(() => maybe.of(number.of(1))).or(() => maybe.none())
+      return active
+        .isPresent()
+        .ifTrue(() => maybe.of(number.of(1)))
+        .or(() => maybe.none())
     },
   })
 
@@ -77,28 +82,88 @@ export default (hostApi) => {
   })
 
   // Viewport readouts for both units.
-  hostApi.ui.window("hx1", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10)} },
-    [hostApi.ui.field("hx1-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy1", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10)} },
-    [hostApi.ui.field("hy1-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })])
-  hostApi.ui.window("hx2", { panel: { width: 80, height: 40, x: number.of(10), y: number.of(60)} },
-    [hostApi.ui.field("hx2-value", { entity: unit2, map: "number", name: "worldX", fallback: "0" })])
-  hostApi.ui.window("hy2", { panel: { width: 80, height: 40, x: number.of(100), y: number.of(60)} },
-    [hostApi.ui.field("hy2-value", { entity: unit2, map: "number", name: "worldY", fallback: "4" })])
+  hostApi.ui.window(
+    "hx1",
+    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10) } },
+    [
+      hostApi.ui.field("hx1-value", {
+        entity: unit1,
+        map: "number",
+        name: "worldX",
+        fallback: "0",
+      }),
+    ],
+  )
+  hostApi.ui.window(
+    "hy1",
+    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10) } },
+    [
+      hostApi.ui.field("hy1-value", {
+        entity: unit1,
+        map: "number",
+        name: "worldY",
+        fallback: "0",
+      }),
+    ],
+  )
+  hostApi.ui.window(
+    "hx2",
+    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(60) } },
+    [
+      hostApi.ui.field("hx2-value", {
+        entity: unit2,
+        map: "number",
+        name: "worldX",
+        fallback: "0",
+      }),
+    ],
+  )
+  hostApi.ui.window(
+    "hy2",
+    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(60) } },
+    [
+      hostApi.ui.field("hy2-value", {
+        entity: unit2,
+        map: "number",
+        name: "worldY",
+        fallback: "4",
+      }),
+    ],
+  )
 
   // Two move commands: unit-1 => (3, 0), unit-2 => (4, 4).
-  hostApi.ui.window("cmd1", {
-    panel: {
-      width: 120, height: 40, x: number.of(10), y: number.of(110),
-      onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-1", x: 3, y: 0 }),
+  hostApi.ui.window(
+    "cmd1",
+    {
+      panel: {
+        width: 120,
+        height: 40,
+        x: number.of(10),
+        y: number.of(110),
+        onInputWhileHovered: (ctx) =>
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(rtsMove, { unit: "unit-1", x: 3, y: 0 })
+          }),
+      },
     },
-  }, [])
-  hostApi.ui.window("cmd2", {
-    panel: {
-      width: 120, height: 40, x: number.of(10), y: number.of(160),
-      onClick: (ctx) => ctx.emitAction(rtsMove, { unit: "unit-2", x: 4, y: 4 }),
+    [],
+  )
+  hostApi.ui.window(
+    "cmd2",
+    {
+      panel: {
+        width: 120,
+        height: 40,
+        x: number.of(10),
+        y: number.of(160),
+        onInputWhileHovered: (ctx) =>
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(rtsMove, { unit: "unit-2", x: 4, y: 4 })
+          }),
+      },
     },
-  }, [])
+    [],
+  )
 
   // Dedicated screenshot assertion window ("probe"): fixed position/size so
   // the C#-side crop is deterministic; the background is this test's 0.5-alpha
@@ -109,15 +174,22 @@ export default (hostApi) => {
     frames: [{ sprite: hostApi.ui.getSpritePNG("probe_bg.png") }],
     duration: number.of(1),
   })
-  hostApi.ui.window("probe", {
-    panel: {
-      width: 200, height: 100, x: number.of(300), y: number.of(300),
-      background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
+  hostApi.ui.window(
+    "probe",
+    {
+      panel: {
+        width: 200,
+        height: 100,
+        x: number.of(300),
+        y: number.of(300),
+        background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },
+      },
     },
-  }, [
-    hostApi.ui.field("probe-x1", { entity: unit1, map: "number", name: "worldX", fallback: "0" }),
-    hostApi.ui.field("probe-y1", { entity: unit1, map: "number", name: "worldY", fallback: "0" }),
-    hostApi.ui.field("probe-x2", { entity: unit2, map: "number", name: "worldX", fallback: "0" }),
-    hostApi.ui.field("probe-y2", { entity: unit2, map: "number", name: "worldY", fallback: "4" }),
-  ])
+    [
+      hostApi.ui.field("probe-x1", { entity: unit1, map: "number", name: "worldX", fallback: "0" }),
+      hostApi.ui.field("probe-y1", { entity: unit1, map: "number", name: "worldY", fallback: "0" }),
+      hostApi.ui.field("probe-x2", { entity: unit2, map: "number", name: "worldX", fallback: "0" }),
+      hostApi.ui.field("probe-y2", { entity: unit2, map: "number", name: "worldY", fallback: "4" }),
+    ],
+  )
 }

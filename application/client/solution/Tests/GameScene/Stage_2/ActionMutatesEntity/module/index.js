@@ -61,8 +61,10 @@ const entry = (hostApi) => {
       y: number.of(100),
       width: 80,
       height: 30,
-      onClick: (ctx) => {
-        ctx.emitAction(reset)
+      onInputWhileHovered: (ctx) => {
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          ctx.emitAction(reset)
+        })
       },
     },
   })

@@ -42,17 +42,17 @@
 //   (global (120,50)-(150,80)), both away from the probe.
 //
 // Observation channels:
-//   - Lower trackView: VIEW-LEVEL onClick + onHover on the trackView panel
+//   - Lower trackView: VIEW-LEVEL onInputWhileHovered + onHover on the trackView panel
 //     (the proven TrackViewPanel.Empty_cell_click_reaches_view pattern — a
-//     click landing on an empty cell reaches the view's onClick). NOTE: do
-//     NOT try to observe clicks via ctx.add item options; item onClick is
+//     click landing on an empty cell reaches the view's onInputWhileHovered). NOTE: do
+//     NOT try to observe clicks via ctx.add item options; item onInputWhileHovered is
 //     not wired by the engine (checkpoint 1 finding).
 //   - Hover: view-level onHover with emitAction on the same panel; the
 //     deepest hover-capable window under the pointer owns hover, and the
 //     upper covering has no hover option, so the lower trackView keeps
 //     hover ownership through the passive upper layer (same convention as
 //     the checkpoint-1 hoverA test, which passed).
-//   - Upper covering item cell: declared child window with onClick
+//   - Upper covering item cell: declared child window with onInputWhileHovered
 //     ("member-cell"), so a later checkpoint can still assert direct clicks
 //     on the upper view's interactive item.
 //
@@ -115,9 +115,9 @@ export default ({ ui, runtime }) => {
     headerBackground: "window-bg.png",
     emptyCell: () => ({ animation: cellAnim }),
   })
-  // NOTE: no onClick in ctx.add panel options here — the engine does not
-  // wire item-level onClick (checkpoint 1 finding). Clicks on this item are
-  // swallowed by the item; the view-level onClick below only fires for hits
+  // NOTE: no onInputWhileHovered in ctx.add panel options here — the engine does not
+  // wire item-level onInputWhileHovered (checkpoint 1 finding). Clicks on this item are
+  // swallowed by the item; the view-level onInputWhileHovered below only fires for hits
   // that pass through the passive empty cells.
   const trackRender = (entity) => (ctx) => [
     ctx.add(
@@ -143,28 +143,43 @@ export default ({ ui, runtime }) => {
       const y = number.of(row * CELL)
       if (col === 2 && row === 0) {
         memberCells.push(
-          ui.window("member-cell", {
-            panel: {
-              x,
-              y,
-              width: CELL,
-              height: CELL,
-              // Upper interactive item: declared child window onClick (works,
-              // unlike ctx.add item onClick); must still respond on direct
-              // clicks at later checkpoints.
-              onClick: (ctx) => ctx.emitAction("layer-upper-click"),
+          ui.window(
+            "member-cell",
+            {
+              panel: {
+                x,
+                y,
+                width: CELL,
+                height: CELL,
+                // Upper interactive item: declared child window onInputWhileHovered (works,
+                // unlike ctx.add item onInputWhileHovered); must still respond on direct
+                // clicks at later checkpoints.
+                onInputWhileHovered: (ctx) =>
+                  ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                    ctx.emitAction("layer-upper-click")
+                  }),
+              },
             },
-          }, [
-            ui.window("member-marker", {
-              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
-            }, []),
-          ]),
+            [
+              ui.window(
+                "member-marker",
+                {
+                  panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+                },
+                [],
+              ),
+            ],
+          ),
         )
       } else {
         memberCells.push(
-          ui.window("$$gridEmpty:" + col + ":" + row, {
-            panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
-          }, []),
+          ui.window(
+            "$$gridEmpty:" + col + ":" + row,
+            {
+              panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+            },
+            [],
+          ),
         )
       }
     }
@@ -173,10 +188,18 @@ export default ({ ui, runtime }) => {
   // Single host with the two authored sibling children.
   ui.window(
     "layer-host",
-    { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
+    {
+      panel: {
+        x: number.of(20),
+        y: number.of(20),
+        width: 240,
+        height: 180,
+        background: "window-bg.png",
+      },
+    },
     [
       // LOWER layer: the trackView (reparented into the host box by the
-      // engine; painted below the members covering). View-level onClick + onHover.
+      // engine; painted below the members covering). View-level onInputWhileHovered + onHover.
       ui.trackView(
         "tracks",
         {
@@ -185,7 +208,10 @@ export default ({ ui, runtime }) => {
             height: 110,
             // Fires when a click reaches the view through its passive empty
             // cells (proven pattern) — the probe point exercises this.
-            onClick: (ctx) => ctx.emitAction("layer-lower-click"),
+            onInputWhileHovered: (ctx) =>
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction("layer-lower-click")
+              }),
             onHover: { emitAction: lowerHover },
           },
           trackView: trackConfig(),
@@ -195,7 +221,7 @@ export default ({ ui, runtime }) => {
       // UPPER layer: the members covering — a plain window holding the
       // explicit cell grid. The explicit panel x/y makes the engine place it
       // as a LATER direct child of the host, i.e. painted OVER the trackView
-      // box (the checkpoint-1 host-a arrangement). It carries no onClick, so
+      // box (the checkpoint-1 host-a arrangement). It carries no onInputWhileHovered, so
       // the engine keeps it a passive covering for the click router.
       ui.window(
         "members",

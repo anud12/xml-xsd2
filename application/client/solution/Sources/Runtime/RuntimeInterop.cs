@@ -480,15 +480,18 @@ public static class RuntimeInterop
     }
 
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
-    private static extern void runtime_ui_js_click(
-        [MarshalAs(UnmanagedType.LPStr)] string id, int col, int row);
+    private static extern void runtime_ui_js_input(
+        [MarshalAs(UnmanagedType.LPStr)] string id, int col, int row,
+        [MarshalAs(UnmanagedType.LPStr)] string inputJson);
 
-    /// Routes a click to a node whose legacy `onClick` handler is a JS
-    /// function (the sim context keeps the handler; `col`/`row` are the
-    /// resolved cursor cell the handler's `ctx.cursor` reports).
-    public static void UiJsClick(string id, int col, int row)
+    /// Routes an input event to a node whose `onInputWhileHovered` handler is
+    /// a JS function (the sim context keeps the handler; `col`/`row` are the
+    /// resolved cursor cell the handler's `ctx.input.cursor` reports;
+    /// `inputJson` describes the triggering input delivered as the handler's
+    /// `ctx.input`).
+    public static void UiJsInput(string id, int col, int row, string inputJson)
     {
-        runtime_ui_js_click(id, col, row);
+        runtime_ui_js_input(id, col, row, inputJson);
         DeltaPending = true;
     }
 

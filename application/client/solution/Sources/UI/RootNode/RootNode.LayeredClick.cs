@@ -9,31 +9,33 @@ namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
 /// RootNode.Hover.cs — clicks did not). When a click-less, explicitly-placed
 /// covering view receives such a press (UiWindow.EvaluateLayerPassThrough
 /// keeps it passive and subscribes the forwarder), this router finds the
-/// frontmost click-capable window under the point that lives inside the same
+/// frontmost input-capable window under the point that lives inside the same
 /// authored host — a descendant of the covering's host window, strictly behind
-/// the covering in real Godot draw order — and invokes its own click dispatch
-/// with target-local coordinates (UiWindow.EmitLeftClick). Upper interactive
-/// items keep precedence for free: a Stop-filtered control above the covering
-/// consumes the press natively before it ever bubbles to the covering's
-/// forwarder. A Stop-filtered control painting BETWEEN the candidate and the
-/// covering (same host, other branch) also keeps precedence: the router then
-/// declines to route at all rather than punching through it (see
+/// the covering in real Godot draw order — and invokes its own input dispatch
+/// with target-local coordinates (UiWindow.EmitInputMouseButton). Upper
+/// interactive items keep precedence for free: a Stop-filtered control above
+/// the covering consumes the press natively before it ever bubbles to the
+/// covering's forwarder. A Stop-filtered control painting BETWEEN the candidate
+/// and the covering (same host, other branch) also keeps precedence: the router
+/// then declines to route at all rather than punching through it (see
 /// HasInterveningStopBlocker).
 public partial class RootNode
 {
-    /// Routes a left press that landed on the passive region of the
-    /// explicitly-placed covering window to the click-capable branch below it
-    /// within the covering's authored host. No-op when no eligible candidate
-    /// exists (the press then keeps bubbling natively to the ancestors).
-    internal void RouteLayeredClick(UiWindow covering, Godot.Vector2 global)
+    /// Routes a mouse button press/release that landed on the passive region
+    /// of the explicitly-placed covering window to the input-capable branch
+    /// below it within the covering's authored host. No-op when no eligible
+    /// candidate exists (the press then keeps bubbling natively to the
+    /// ancestors).
+    internal void RouteLayeredClick(UiWindow covering, InputEventMouseButton mb)
     {
         if (covering == null || IsDead(covering))
             return;
         var host = covering.GetParent() as UiWindow;
         if (host == null || IsDead(host))
             return;
+        var global = mb.GlobalPosition;
         UiWindow? best = null;
-        // Snapshot: EmitLeftClick may emit actions that mutate the tree.
+        // Snapshot: EmitInputMouseButton may emit actions that mutate the tree.
         foreach (var win in _windows.Values.ToArray())
         {
             if (!IsClickRouteCandidate(win, covering, host, global))
@@ -53,10 +55,10 @@ public partial class RootNode
         // Target-local coordinates for the routed dispatch (the same canvas
         // transform convention the hover path uses).
         var local = best.GetGlobalTransformWithCanvas().AffineInverse() * global;
-        best.EmitLeftClick(local, global);
+        best.EmitInputMouseButton(mb, local, global);
     }
 
-    /// A candidate is a live, visible, click-capable window strictly inside
+    /// A candidate is a live, visible, input-capable window strictly inside
     /// the covering's host (which excludes the host itself, its ancestors,
     /// screens/chrome on other hosts, and transient hover windows), outside
     /// the covering's own subtree, not clipped out of the press point, not a
@@ -65,7 +67,7 @@ public partial class RootNode
     {
         if (win == null || IsDead(win) || win == covering)
             return false;
-        if (!win.HasClickHandler || win.CameraActive)
+        if (!win.HasInputHandler || win.CameraActive)
             return false;
         // Same-authored-host scope: strict descendant of the covering's host.
         if (!IsAncestorOf(host, win))

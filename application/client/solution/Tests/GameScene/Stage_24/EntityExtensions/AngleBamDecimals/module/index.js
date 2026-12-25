@@ -4,7 +4,10 @@ export default (host) => {
   const { string, number, maybe } = runtime
   const byId = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
   const publish = (entity, field, value) => entity.number_map.put(field, () => maybe.of(value))
-  const position = runtime.extensions.vector2({ key: "position", initial: { x: number.of(0), y: number.of(0) } })
+  const position = runtime.extensions.vector2({
+    key: "position",
+    initial: { x: number.of(0), y: number.of(0) },
+  })
   const vectors = [
     { id: "three_four", x: 3, y: 4 },
     { id: "northeast", x: 1, y: 1 },
@@ -26,8 +29,20 @@ export default (host) => {
       }
     },
   })
-  const action = runtime.setAction({ name: string.of("exercise-action"), apply: (ctx) => ctx.emitEffect(effect, {}) })
+  const action = runtime.setAction({
+    name: string.of("exercise-action"),
+    apply: (ctx) => ctx.emitEffect(effect, {}),
+  })
   host.ui.window("exercise", {
-    panel: { x: number.of(50), y: number.of(50), width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
+    panel: {
+      x: number.of(50),
+      y: number.of(50),
+      width: 100,
+      height: 40,
+      onInputWhileHovered: (ctx) =>
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          ctx.emitAction(action)
+        }),
+    },
   })
 }

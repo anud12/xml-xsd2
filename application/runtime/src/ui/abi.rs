@@ -727,7 +727,7 @@ fn plan_node(node: &DomainNode) -> NodePlan {
             plan.layers = bg.get("layers").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
         }
     }
-    if let Some(steps) = panel.get("onClick").and_then(|v| v.as_object())
+    if let Some(steps) = panel.get("onInputWhileHovered").and_then(|v| v.as_object())
         .and_then(|o| o.get("steps"))
         .and_then(|v| v.as_array())
     {
@@ -1293,7 +1293,7 @@ fn parse_on_click(
     arg_bases: &[*mut UiArgPair],
 ) -> UiOnClick {
     let mut c = empty_options().on_click;
-    match opts.get("onClick") {
+    match opts.get("onInputWhileHovered") {
         None | Some(Value::Null) => {}
         Some(Value::String(action)) if !action.is_empty() => {
             c.kind = UI_CLICK_ACTION;
@@ -2151,7 +2151,7 @@ mod tests {
     #[test]
     fn snapshot_round_trips_nodes_options_and_strings() {
         let nodes = vec![
-            node(r#"{"kind":"window","id":"hud","options":{"panel":{"x":10,"y":-20,"anchor":"top-left","align":"top-left","title":"Hud Title","pinnable":{"key":"P"},"width":200,"height":100,"layout":{"columns":[{"min":50,"scale":1},{"max":120},80],"rows":[],"rowFirst":true,"gap":{"row":4,"column":2},"group":"items"},"background":{"map":"art/map.tiff","layers":[{"texture":"skin/a.png","layer":0},{"texture":"skin/b.png","layer":1}]},"border":{"texture":"art/border.png","width":3},"onClick":{"steps":[{"action":"click-a","args":{"col":{"__cursor":"x"},"row":{"__cursor":"y"},"entity":"ent-1","count":5}},{"action":"click-b","args":{}}]},"onHover":{"__jsHandler":"hoverWindow","emitAction":"hud-hover","stopPropagation":true,"background":"art/hover.png","texture":"art/outline.png","thickness":2}}},"children":["title","hp"]}"#),
+            node(r#"{"kind":"window","id":"hud","options":{"panel":{"x":10,"y":-20,"anchor":"top-left","align":"top-left","title":"Hud Title","pinnable":{"key":"P"},"width":200,"height":100,"layout":{"columns":[{"min":50,"scale":1},{"max":120},80],"rows":[],"rowFirst":true,"gap":{"row":4,"column":2},"group":"items"},"background":{"map":"art/map.tiff","layers":[{"texture":"skin/a.png","layer":0},{"texture":"skin/b.png","layer":1}]},"border":{"texture":"art/border.png","width":3},"onInputWhileHovered":{"steps":[{"action":"click-a","args":{"col":{"__cursor":"x"},"row":{"__cursor":"y"},"entity":"ent-1","count":5}},{"action":"click-b","args":{}}]},"onHover":{"__jsHandler":"hoverWindow","emitAction":"hud-hover","stopPropagation":true,"background":"art/hover.png","texture":"art/outline.png","thickness":2}}},"children":["title","hp"]}"#),
             node(r#"{"kind":"text","id":"title","value":"Health","children":[]}"#),
             node(r#"{"kind":"field","id":"hp","binding":{"entity":"ent-1","map":"number","name":"hp","fallback":"n/a"},"value":"7","children":[]}"#),
             node(r#"{"kind":"image","id":"icon","src":"art/icon.png","children":[]}"#),

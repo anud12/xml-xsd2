@@ -164,7 +164,8 @@ export type DroppedItem<P = DraggablePayload> = P & {
 };
 
 /**
- * Cursor / hit info at the drop point (mirrors `UiClickContext.cursor`).
+ * Cursor / hit info at the drop point (mirrors the input surface's cursor —
+ * `UiInputSurface.cursor` / `ctx.input.cursor`).
  */
 export type DropCursor = {
   /** Pixel position within the drop target's local space. */
@@ -180,7 +181,7 @@ export type DropCursor = {
 
 /**
  * Context handed to a drop-off's `onDrop` callback.
- * Parallel in shape to `UiClickContext`.
+ * Parallel in shape to `UiInputContext`.
  */
 export type UiDropContext<P = DraggablePayload> = {
   /** The item that was dropped (the drag payload `P`). */
@@ -255,7 +256,7 @@ export type DraggableOptions<P = DraggablePayload> = {
   ghost?: UiTexture;
   /**
    * Require a hold (ms) before drag begins (default false = immediate).
-   * Useful on touch so a tap still triggers onClick.
+   * Useful on touch so a tap still triggers onInputWhileHovered.
    */
   requireHold?: boolean | number;
   /** Intent: **event callback**. Fired when the drag begins. */

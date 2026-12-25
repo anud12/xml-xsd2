@@ -81,8 +81,13 @@ export const interestUi = (hostApi:HostApi, game:EntityReadOnlyExpression) => {
         animation: track,
         fill: { width: "stretch" as const, height: "stretch" as const },
       },
-      onClick: (ctx) => {
-        ctx.emitAction(increment);
+      onInputWhileHovered: (ctx) => {
+        ctx.onInput([
+            (i) => i.type.isMouseButton().pressed,
+          ])
+          .execute(() => {
+            ctx.emitAction(increment);
+          })
       },
     },
   }, [

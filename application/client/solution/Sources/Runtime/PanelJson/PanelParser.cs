@@ -93,10 +93,10 @@ static class PanelParser
             p.HoverBackground = ExtractTextureFromSprite(h, "background");
         }
 
-        if (e.TryGetProperty("onClick", out var c) && c.ValueKind == JsonValueKind.Object
+        if (e.TryGetProperty("onInputWhileHovered", out var c) && c.ValueKind == JsonValueKind.Object
             && c.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array)
         {
-            p.OnClick = new PanelOnClickHandler
+            p.OnInputWhileHovered = new PanelOnClickHandler
             {
                 StepsJson = c.GetRawText()
             };

@@ -44,10 +44,11 @@ var __uih = globalThis.__uiHost;
 if (__uih && globalThis.host) {
   globalThis.host.ui = globalThis.host.ui || {};
   var __u = globalThis.host.ui;
-  // Legacy onClick handlers are functions, which JSON snapshots drop. Keep
-  // them in a side table keyed by node id and publish a marker string so the
-  // C# side wires input and routes clicks back through runtime_ui_js_click.
-  globalThis.__uiClickHandlers = globalThis.__uiClickHandlers || {};
+  // onInputWhileHovered handlers are functions, which JSON snapshots drop.
+  // Keep them in a side table keyed by node id and publish a marker string so
+  // the C# side wires input and routes input events back through
+  // runtime_ui_js_input.
+  globalThis.__uiInputHandlers = globalThis.__uiInputHandlers || {};
   // Drag/drop handlers are functions too: stashed the same way so the C# side
   // can route drag-start / drag-end / drop events back through
   // runtime_ui_js_drag_start / _drag_end / _js_drop.
@@ -169,16 +170,16 @@ if (__uih && globalThis.host) {
     ocopy.panel = pcopy;
     return inner(id, ocopy, children);
   }
-  function __prepClick(id, options, children, inner) {
+  function __prepInput(id, options, children, inner) {
     var opts = options || {};
     var panel = opts.panel || null;
-    if (panel && typeof panel.onClick === 'function') {
-      globalThis.__uiClickHandlers[id] = panel.onClick;
+    if (panel && typeof panel.onInputWhileHovered === 'function') {
+      globalThis.__uiInputHandlers[id] = panel.onInputWhileHovered;
       var pcopy = {};
       for (var k in panel) {
         if (Object.prototype.hasOwnProperty.call(panel, k)) pcopy[k] = panel[k];
       }
-      pcopy.onClick = '__jsHandler';
+      pcopy.onInputWhileHovered = '__jsHandler';
       var ocopy = {};
       for (var k2 in opts) {
         if (Object.prototype.hasOwnProperty.call(opts, k2)) ocopy[k2] = opts[k2];
@@ -189,12 +190,12 @@ if (__uih && globalThis.host) {
     return inner(id, opts, children);
   }
   // The drag/drop prep runs first so its copies (if any) are the ones
-  // __prepClick then reads from; either order works because each only
-  // rewrites its own key, but keeping drag/drop first avoids __prepClick
+  // __prepInput then reads from; either order works because each only
+  // rewrites its own key, but keeping drag/drop first avoids __prepInput
   // rebuilding a fresh panel copy on top of an already-prepared one.
   function __prepBoth(id, options, children, inner) {
     return __prepDragDrop(id, options || {}, children, function (i, o, c) {
-      return __prepClick(i, o, c, inner);
+      return __prepInput(i, o, c, inner);
     });
   }
   __uih.window = function (id, options, children) {
@@ -233,7 +234,7 @@ if (__uih && globalThis.host) {
   // areaOutlineView IS a node (a window hosting one item per container
   // entity); the per-tick expansion splices the render lambda's item ids in.
   // Wrapped with the shared click/drag prep, so a view node may
-  // carry its own onClick; the items are ordinary ui.window calls, prepped.
+  // carry their own onInputWhileHovered; the items are ordinary ui.window calls, prepped.
   __u.areaOutlineView = __uih.areaOutlineView;
   // panel is a plain flow container (a division): only ui.window creates a
   // window and ui.setScreen a screen that hosts a window and fills the viewport
@@ -255,6 +256,209 @@ if (__uih && globalThis.host) {
     return (data && data.entityListMap && data.entityListMap[list]) || [];
   };
 }
+
+// Declarative input API for onInputWhileHovered handlers: the ctx.input
+// surface. Every event field is a runtime expression — strings become
+// StringReadOnlyExpression, numbers NumberReadOnlyExpression, booleans
+// ConditionReadOnlyExpression, and vectors {x, y} an x/y pair of number
+// expressions — mirroring the expression system the rest of the API uses.
+// The `type` field carries a direct kind test: `is` always returns a view
+// with the type-match condition plus every assertion available for that
+// kind. The isMousePress / isMouseRelease / isMouseMotion / isKey guards narrow by
+// event kind (returning the surface itself when it matches, undefined
+// otherwise), instead of discriminating on the raw `type` field. The context's onInput applies the
+// entity-filter rule (a predicates array — every predicate must yield a
+// truthy condition — or a {filters|and|or|not} combination) against the
+// surface and returns a guard whose execute branch reacts to the input.
+// (The evaluator lives in __uiInputEvaluate, wired onto the handler ctx.)
+globalThis.__uiInputValue = function (v) {
+  // Use the rich host factories (globalThis.host.string.of / .number.of /
+  // .condition.of — real read-only expressions, per the Ui.d.ts surface), not
+  // hostApi.runtime: there, string.of / number.of are identities (raw wire
+  // values), which would contradict the declared expression types. No
+  // hostApi.runtime fallback: the host-script parts install globalThis.host
+  // before the module entry, which throws when it is absent — so the host
+  // surface is guaranteed here and one guarded factory path suffices.
+  var host = globalThis.host;
+  var sOf = host && host.string && typeof host.string.of === 'function' ? host.string.of : null;
+  var nOf = host && host.number && typeof host.number.of === 'function' ? host.number.of : null;
+  var cOf = host && host.condition && typeof host.condition.of === 'function' ? host.condition.of : null;
+  if (typeof v === 'string' && sOf) return sOf(v);
+  if (typeof v === 'number' && nOf) return nOf(v);
+  if (typeof v === 'boolean' && cOf) return cOf(v);
+  // Vector shape {x, y}: an x/y pair of number expressions.
+  if (v !== null && typeof v === 'object' && typeof v.x === 'number' && typeof v.y === 'number' && nOf) {
+    return { x: nOf(v.x), y: nOf(v.y) };
+  }
+  // No-factory sentinel: {} is deliberately truthy (truthy({}) === true in
+  // __uiInputEvaluate below), so a missing factory yields a match-everything
+  // field rather than a silent false.
+  return {};
+};
+globalThis.__uiInputType = function (input) {
+  function cond(b) {
+    // Host-first, the same rationale as __uiInputValue above: host.condition.of
+    // is a real read-only condition expression (unlike string/number, which are
+    // identities in hostApi.runtime), so a single guarded factory path suffices
+    // and the minimal fallback below only covers an absent host surface.
+    b = !!b;
+    var host = globalThis.host;
+    if (host && host.condition && typeof host.condition.of === 'function') return host.condition.of(b);
+    var read = function (o) { return o && typeof o === 'object' && typeof o.value === 'boolean' ? o.value : !!o; };
+    return {
+      value: b,
+      and: function (o) { return cond(b && read(o)); },
+      or: function (o) { return cond(b || read(o)); },
+      negate: function () { return cond(!b); },
+      ifTrue: function (cb) { var p = (b && cb) ? cb() : undefined; return { or: function (cb2) { return b ? p : (cb2 ? cb2() : undefined); } }; },
+      ifFalse: function (cb) { var p = (!b && cb) ? cb() : undefined; return { or: function (cb2) { return !b ? p : (cb2 ? cb2() : undefined); } }; }
+    };
+  }
+  // One test function per InputEvent kind: always returns that kind's view.
+  function build(kind) {
+      var m = kind === input.type;
+      var mc = cond(m);
+      var conj = function (b) { return cond(m && b); };
+      var view = {
+        value: m,
+        and: function (o) { return mc.and(o); },
+        or: function (o) { return mc.or(o); },
+        negate: function () { return mc.negate(); },
+        ifTrue: function (cb) { return mc.ifTrue(cb); },
+        ifFalse: function (cb) { return mc.ifFalse(cb); }
+      };
+      if (kind === 'InputEventMouseButton') {
+        view.pressed = conj(input.pressed);
+        view.doubleClick = conj(input.doubleClick);
+        view.canceled = conj(input.canceled);
+        view.buttonIndex = globalThis.__uiInputValue(input.buttonIndex);
+        view.button = globalThis.__uiInputValue(input.button);
+        view.buttonMask = globalThis.__uiInputValue(input.buttonMask);
+        view.factor = globalThis.__uiInputValue(input.factor);
+        view.position = globalThis.__uiInputValue(input.position);
+        view.globalPosition = globalThis.__uiInputValue(input.globalPosition);
+      } else if (kind === 'InputEventMouseMotion') {
+        view.position = globalThis.__uiInputValue(input.position);
+        view.globalPosition = globalThis.__uiInputValue(input.globalPosition);
+        view.relative = globalThis.__uiInputValue(input.relative);
+        view.screenRelative = globalThis.__uiInputValue(input.screenRelative);
+        view.velocity = globalThis.__uiInputValue(input.velocity);
+        view.screenVelocity = globalThis.__uiInputValue(input.screenVelocity);
+        view.pressure = globalThis.__uiInputValue(input.pressure);
+        view.tilt = globalThis.__uiInputValue(input.tilt);
+        view.penInverted = conj(input.penInverted);
+        view.buttonMask = globalThis.__uiInputValue(input.buttonMask);
+      } else if (kind === 'InputEventKey') {
+        view.pressed = conj(input.pressed);
+        view.keycode = globalThis.__uiInputValue(input.keycode);
+        view.key = globalThis.__uiInputValue(input.key);
+        view.physicalKeycode = globalThis.__uiInputValue(input.physicalKeycode);
+        view.physicalKey = globalThis.__uiInputValue(input.physicalKey);
+        view.keyLabel = globalThis.__uiInputValue(input.keyLabel);
+        view.unicode = globalThis.__uiInputValue(input.unicode);
+        view.unicodeChar = globalThis.__uiInputValue(input.unicodeChar);
+        view.location = globalThis.__uiInputValue(input.location);
+        view.echo = conj(input.echo);
+      }
+      return view;
+  }
+  return {
+    isMouseButton: function () { return build('InputEventMouseButton'); },
+    isMouseMotion: function () { return build('InputEventMouseMotion'); },
+    isKey: function () { return build('InputEventKey'); }
+  };
+};
+globalThis.__uiInputEvaluate = function (s, combination) {
+  // Self-contained evaluation of the entity-filter rule: a combination is a
+  // plain object with exactly one of {filters|and|or|not} (anything else —
+  // several keys, none, or a bare function — is malformed and fails, mirroring
+  // the entity filter's FilterArg). A predicate (inside a filters leaf) may
+  // yield a condition expression, the surface itself (what the narrowing
+  // guards return), or any plain truthy/falsy value; and/or/not take
+  // combination objects only. (The shared __evalFilterArg demands the strict
+  // condition protocol, which the bare-surface guards do not satisfy.)
+  var truthy = function (r) {
+    if (r === undefined || r === null || r === false) return false;
+    if (r === true) return true;
+    if (typeof r === 'object') {
+      if (typeof r.value === 'boolean') return r.value;
+      var out = null;
+      if (typeof r.ifTrue === 'function') { try { r.ifTrue(function () { out = true; }); } catch (e) { } }
+      if (typeof r.ifFalse === 'function') { try { r.ifFalse(function () { out = false; }); } catch (e) { } }
+      if (out !== null) return out === true;
+      return true;
+    }
+    if (typeof r === 'number' || typeof r === 'string') return !!r;
+    return false;
+  };
+  var evalArg = function (a) {
+    if (!a || typeof a !== 'object' || typeof a === 'function') return false;
+    var keys = ['filters', 'and', 'or', 'not'];
+    var present = [];
+    for (var k = 0; k < keys.length; k++) { if (a[keys[k]] !== undefined) present.push(keys[k]); }
+    if (present.length !== 1) return false;
+    var kind = present[0];
+    var arr = a[kind];
+    if (!Array.isArray(arr)) return false;
+    var i;
+    if (kind === 'filters') {
+      for (i = 0; i < arr.length; i++) {
+        var r;
+        try { r = typeof arr[i] === 'function' ? arr[i](s) : false; } catch (e) { r = false; }
+        if (!truthy(r)) return false;
+      }
+      return true;
+    }
+    if (kind === 'and') {
+      for (i = 0; i < arr.length; i++) {
+        var ra;
+        try { ra = evalArg(arr[i]); } catch (e) { ra = false; }
+        if (!ra) return false;
+      }
+      return true;
+    }
+    if (kind === 'or') {
+      if (arr.length === 0) return true;
+      for (i = 0; i < arr.length; i++) {
+        var ro;
+        try { ro = evalArg(arr[i]); } catch (e) { ro = false; }
+        if (ro) return true;
+      }
+      return false;
+    }
+    for (i = 0; i < arr.length; i++) {
+      var rn;
+      try { rn = evalArg(arr[i]); } catch (e) { rn = false; }
+      if (rn) return false;
+    }
+    return true;
+  };
+  var arg = Array.isArray(combination) ? { filters: combination } : combination;
+  var ok = false;
+  try { ok = evalArg(arg); } catch (e) { ok = false; }
+  return {
+    execute: function (cb) { if (ok && typeof cb === 'function') cb(s); return ok; }
+  };
+};
+globalThis.__uiInputSurface = function (input) {
+  var s = {};
+  for (var k in input) {
+    if (!Object.prototype.hasOwnProperty.call(input, k)) continue;
+    // cursor stays a raw handle (getX/getY); `type` carries the direct kind
+    // test; every other field is wrapped as an expression.
+    s[k] = k === 'cursor' ? input[k]
+         : k === 'type' ? globalThis.__uiInputType(input)
+         : globalThis.__uiInputValue(input[k]);
+  }
+  // Narrowing guards: return the surface itself when the event matches the
+  // kind, undefined otherwise.
+  var t = input.type;
+  s.isMousePress = function () { return (t === 'InputEventMouseButton' && input.pressed) ? s : undefined; };
+  s.isMouseRelease = function () { return (t === 'InputEventMouseButton' && !input.pressed) ? s : undefined; };
+  s.isMouseMotion = function () { return t === 'InputEventMouseMotion' ? s : undefined; };
+  s.isKey = function () { return t === 'InputEventKey' ? s : undefined; };
+  return s;
+};
 "#;
 
 /// Owns a QuickJS runtime and its context. The context is declared before

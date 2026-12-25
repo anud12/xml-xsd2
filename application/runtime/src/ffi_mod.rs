@@ -25,7 +25,7 @@ pub use misc::runtime_set_entity_text_map_value;
 pub use misc::runtime_set_entity_number_map_value;
 pub use misc::runtime_run_iteration;
 pub use misc::runtime_get_elapsed_time_units;
-pub use misc::runtime_ui_js_click;
+pub use misc::runtime_ui_js_input;
 pub use misc::runtime_ui_js_drop;
 pub use misc::runtime_ui_js_drag_start;
 pub use misc::runtime_ui_js_drag_end;

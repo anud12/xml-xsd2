@@ -133,7 +133,7 @@ export type HostApi = {
  *   dependency invalidation); returns fresh expressions, no side effects
  *   (entity filters, behavior `score`/`condition`, progress-bar `min`/`max`/
  *   `value` bindings, track-position lambdas).
- * - **event callback** — fires on a user/runtime event (UI `onClick`, drag
+ * - **event callback** — fires on a user/runtime event (UI `onInputWhileHovered`, drag
  *   start/end, hover windows).
  * - **lazy composition** — runs while the enclosing lambda builds its
  *   expression graph, receiving expression NODES (not values); the resulting

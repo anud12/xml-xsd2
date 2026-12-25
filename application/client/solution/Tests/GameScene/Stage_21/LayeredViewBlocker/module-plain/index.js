@@ -2,7 +2,7 @@
 // PLAIN-BLOCKER variant.
 //
 // Identical to module/index.js EXCEPT the middle blocker window carries no
-// onClick — only a title (which makes it pass-through-ineligible, so it
+// onInputWhileHovered — only a title (which makes it pass-through-ineligible, so it
 // keeps its native Stop filter and swallows presses instead of turning
 // passive). This is the genuine D1 shape: a Stop control that is NOT a
 // click-routing candidate painting between the passive covering ("members")
@@ -12,12 +12,12 @@
 //
 // Layout (all global rects, host at (20,20) size 240x180):
 //   tracks    (20,20)-(220,130)   inside host `box`, painted below
-//   blocker   (50,60)-(130,120)   explicit x:30,y:40 w:80 h:60, titled, NO onClick
+//   blocker   (50,60)-(130,120)   explicit x:30,y:40 w:80 h:60, titled, NO onInputWhileHovered
 //   members   (60,50)-(180,140)   4x3 grid of 30px cells, painted above
 //   probe     ~= (105, 97.5)      shared passthrough probe, covered by all three
 //
 // Control point (35,100): on the exposed trackView strip LEFT of the blocker
-// and the covering — proves the lower view's onClick is observable at all in
+// and the covering — proves the lower view's onInputWhileHovered is observable at all in
 // this fixture, so a suppressed probe click is a real arbitration decision.
 /** @type {ModuleEntrypoint} */
 export default ({ ui, runtime }) => {
@@ -83,19 +83,31 @@ export default ({ ui, runtime }) => {
       const y = number.of(row * CELL)
       if (col === 2 && row === 0) {
         memberCells.push(
-          ui.window("member-cell", {
-            panel: { x, y, width: CELL, height: CELL },
-          }, [
-            ui.window("member-marker", {
-              panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
-            }, []),
-          ]),
+          ui.window(
+            "member-cell",
+            {
+              panel: { x, y, width: CELL, height: CELL },
+            },
+            [
+              ui.window(
+                "member-marker",
+                {
+                  panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+                },
+                [],
+              ),
+            ],
+          ),
         )
       } else {
         memberCells.push(
-          ui.window("$$gridEmpty:" + col + ":" + row, {
-            panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
-          }, []),
+          ui.window(
+            "$$gridEmpty:" + col + ":" + row,
+            {
+              panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+            },
+            [],
+          ),
         )
       }
     }
@@ -104,25 +116,36 @@ export default ({ ui, runtime }) => {
   // Single host with the three authored siblings.
   ui.window(
     "layer-host",
-    { panel: { x: number.of(20), y: number.of(20), width: 240, height: 180, background: "window-bg.png" } },
+    {
+      panel: {
+        x: number.of(20),
+        y: number.of(20),
+        width: 240,
+        height: 180,
+        background: "window-bg.png",
+      },
+    },
     [
       // LOWER layer: the trackView (reparented into the host box by the
       // engine; painted below the blocker and the members covering). View-level
-      // onClick — the window the router must NOT reach past the blocker.
+      // onInputWhileHovered — the window the router must NOT reach past the blocker.
       ui.trackView(
         "tracks",
         {
           panel: {
             width: 200,
             height: 110,
-            onClick: (ctx) => ctx.emitAction("layer-lower-click"),
+            onInputWhileHovered: (ctx) =>
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction("layer-lower-click")
+              }),
           },
           trackView: trackConfig(),
         },
         trackRender("track-member"),
       ),
       // MIDDLE layer: the PLAIN blocker. Explicit x/y makes it a direct child
-      // of the host painted between the tracks and the members covering. No onClick:
+      // of the host painted between the tracks and the members covering. No onInputWhileHovered:
       // the title option keeps it out of the layered pass-through eligibility
       // (a title-barred window is never turned passive), so it keeps its
       // native Stop filter and would swallow the press if it were topmost.
@@ -143,7 +166,7 @@ export default ({ ui, runtime }) => {
       // UPPER layer: the members covering — a plain window holding the
       // explicit cell grid. The explicit panel x/y makes the engine place it
       // as the LAST direct child of the host, painted over both the blocker
-      // and the trackView box. It carries no onClick, so the engine keeps it
+      // and the trackView box. It carries no onInputWhileHovered, so the engine keeps it
       // a passive covering for the router.
       ui.window(
         "members",

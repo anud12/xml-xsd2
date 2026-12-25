@@ -18,10 +18,12 @@ export default (hostApi) => {
       y: hostApi.runtime.number.of(80),
       width: 60,
       height: 20,
-      onClick: () => {
-        // Appended at runtime (after the first paint): the next tick's
-        // snapshot must carry it.
-        win.addChild(hostApi.ui.text("late", "late", font))
+      onInputWhileHovered: (ctx) => {
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          // Appended at runtime (after the first paint): the next tick's
+          // snapshot must carry it.
+          win.addChild(hostApi.ui.text("late", "late", font))
+        })
       },
     },
   })

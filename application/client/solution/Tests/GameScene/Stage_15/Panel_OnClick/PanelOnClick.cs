@@ -13,7 +13,7 @@ namespace GdUnit4.Examples.Basics.Setup.Test.Stage_15.Panel_OnClick;
 public class PanelOnClick : Steps {
     // Replay: a recorded replay file is the only input; driving it must make the
     // recorded actions happen (no live clicking involved). The recorded node is a
-    // panel nested under a window, so re-driving it fires the panel's onClick.
+    // panel nested under a window, so re-driving it fires the panel's onInputWhileHovered.
     [TestCategory("Stage_15")]
     [TestCase(Timeout = 30_000)]
     [RequireGodotRuntime]

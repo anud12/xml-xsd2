@@ -1,4 +1,5 @@
 import {NumberReadOnlyExpression} from "../primitives/numberExpression";
+import {StringReadOnlyExpression} from "../primitives/stringExpression";
 import {EntityReadOnlyExpression} from "../dataExpression/Entity";
 import {AnimationReadOnlyExpression, GetAnimationFunction} from "../dataExpression/animation/AnimationRegistration";
 import {SpriteResource} from "../texture/SpriteResource";
@@ -7,6 +8,8 @@ import {GridReadOnlyExpression} from "../dataExpression/Sector";
 import {ActionReadOnlyExpression} from "../dataExpression/action/no-input-action";
 import { DraggableOptions, DroppableOptions, DragAndDropChannelFunction } from "./dragdrop";
 import { EmitUiSetter, SetUiSlot, UiSlotValue } from "./slot";
+import { ConditionReadOnlyExpression } from "../primitives/conditionExpression";
+import { Expression } from "../Expression";
 
 /**
  * A raw node id string.
@@ -307,8 +310,17 @@ export type UiPanelOptions = {
       };
     };
     onHover?: UiHoverOptions;
-    /** Intent: **event callback** — declared here once, invoked by the runtime on every click. */
-    onClick?: (ctx: UiClickContext) => void;
+    /** Intent: **event callback** — declared here once, invoked by the runtime on every input event that lands on the panel while the pointer hovers it (mouse button presses/releases, mouse motion, and key events). The triggering event is carried on `ctx.input` as a declarative input surface (modeled after Godot's InputEvent classes): every field is a runtime expression, and the reaction is built with the short `ctx.onInput(...)` combination API —
+     * ```ts
+     * ctx.onInput([
+     *   (i) => i.type.isMouseButton().pressed,
+     * ]).execute((i) => { ctx.emitAction(myAction, { x: i.cursor.getX() }); })
+     * ```
+     * The legacy forms are accepted as well and keep the press-only onClick
+     * intent (the JS-handler form is the only one that sees release and
+     * motion): a bare action name (the string form) and a `{ steps }` plan
+     * (each step emits its named action on press). */
+    onInputWhileHovered?: ((ctx: UiInputContext) => void) | string | { steps: [UiInputPlanStep, ...UiInputPlanStep[]] };
     layout?: UiLayout;
     /**
      * Per-axis overflow handling for the flow content (see {@link UiOverflow}).
@@ -345,12 +357,170 @@ export type UiPanelOptions = {
 };
 
 /**
- * Click context handed to a panel's onClick handler.
+ * Context handed to a panel's onInputWhileHovered handler.
  */
-export type UiClickContext = {
+export type UiInputContext = {
   emitAction: (action: ActionReadOnlyExpression, args?: Record<string, unknown>) => void;
   emitSetter: EmitUiSetter;
-  cursor?: { getX: () => number; getY: () => number };
+  /** Everything about the triggering input: the declarative surface over the Godot-modeled event (see {@link UiInputSurface}). */
+  input: UiInputSurface;
+  /** Declarative combination entry point — the short form of the handler's reaction: applies the entity-filter rule (a predicates array, or a `{filters|and|or|not}` combination) against the input and returns a guard whose `execute` branch reacts to it. */
+  onInput: (combination: UiInputPredicate[] | UiInputCombination) => UiInputGuard;
+};
+
+/**
+ * A vector-valued input field (position / globalPosition / relative /
+ * velocity / …): an x/y pair of number expressions.
+ */
+export type UiInputVector = {
+  x: NumberReadOnlyExpression;
+  y: NumberReadOnlyExpression;
+};
+
+/** Event-kind names, modeled after Godot's InputEvent classes. */
+export type UiInputEventKind = "InputEventMouseButton" | "InputEventMouseMotion" | "InputEventKey";
+
+/**
+ * The event's `type` field. Instead of asserting the raw kind string, each
+ * kind has its own test function — one per {@link UiInputEventKind} element.
+ * Each always returns its view: the kind-match condition (usable directly as
+ * a predicate) plus every assertion available for that kind.
+ */
+export type UiInputType = {
+  /** Assertions for a mouse-button event; always returns the view. */
+  isMouseButton: () => UiInputMouseButtonView;
+  /** Assertions for a mouse-motion event; always returns the view. */
+  isMouseMotion: () => UiInputMouseMotionView;
+  /** Assertions for a key event; always returns the view. */
+  isKey: () => UiInputKeyView;
+};
+
+/** Assertions available for a mouse-button event (InputEventMouseButton).
+ * The view itself is the kind-match condition; boolean assertions are
+ * conjoined with it. */
+export type UiInputMouseButtonView = ConditionReadOnlyExpression<Expression> & {
+  /** Press (conjoined with the kind match). */
+  pressed: ConditionReadOnlyExpression<Expression>;
+  doubleClick: ConditionReadOnlyExpression<Expression>;
+  canceled: ConditionReadOnlyExpression<Expression>;
+  buttonIndex: NumberReadOnlyExpression;
+  /** Convenience: the Godot MouseButton name of the button. */
+  button: StringReadOnlyExpression;
+  buttonMask: NumberReadOnlyExpression;
+  factor: NumberReadOnlyExpression;
+  position: UiInputVector;
+  globalPosition: UiInputVector;
+};
+
+/** Assertions available for a mouse-motion event (InputEventMouseMotion). */
+export type UiInputMouseMotionView = ConditionReadOnlyExpression<Expression> & {
+  position: UiInputVector;
+  globalPosition: UiInputVector;
+  relative: UiInputVector;
+  screenRelative: UiInputVector;
+  velocity: UiInputVector;
+  screenVelocity: UiInputVector;
+  pressure: NumberReadOnlyExpression;
+  tilt: UiInputVector;
+  penInverted: ConditionReadOnlyExpression<Expression>;
+  buttonMask: NumberReadOnlyExpression;
+};
+
+/** Assertions available for a key event (InputEventKey). */
+export type UiInputKeyView = ConditionReadOnlyExpression<Expression> & {
+  /** Press (conjoined with the kind match). */
+  pressed: ConditionReadOnlyExpression<Expression>;
+  keycode: NumberReadOnlyExpression;
+  key: StringReadOnlyExpression;
+  physicalKeycode: NumberReadOnlyExpression;
+  physicalKey: StringReadOnlyExpression;
+  keyLabel: NumberReadOnlyExpression;
+  unicode: NumberReadOnlyExpression;
+  unicodeChar: StringReadOnlyExpression;
+  location: StringReadOnlyExpression;
+  echo: ConditionReadOnlyExpression<Expression>;
+};
+
+/**
+ * A per-input predicate, entity-filter style: yields the condition the
+ * combination evaluates. Every predicate of an array combination must yield
+ * a truthy condition for the combination to apply; an empty array applies.
+ */
+export type UiInputPredicate = (input: UiInputSurface) => ConditionReadOnlyExpression<Expression>;
+
+/**
+ * Leaf variant: the combination applies iff every predicate yields a truthy
+ * condition. Empty array applies (matches everything).
+ */
+export type UiInputFilters = { filters: UiInputPredicate[] };
+
+/** The combination applies iff every child combination applies. Empty array applies. */
+export type UiInputAnd = { and: UiInputCombination[] };
+
+/** The combination applies iff at least one child combination applies. Empty array applies. */
+export type UiInputOr = { or: UiInputCombination[] };
+
+/** The combination applies iff no child combination applies. Empty array applies. */
+export type UiInputNot = { not: UiInputCombination[] };
+
+/**
+ * Entity-filter-style combination: a plain object with exactly one of the
+ * four keys (mirrors the entity filter's FilterArg — several keys, none, or a
+ * bare function is malformed and the combination fails). A predicates array
+ * is the short form {@link UiInputContext.onInput} accepts directly.
+ */
+export type UiInputCombination = UiInputFilters | UiInputAnd | UiInputOr | UiInputNot;
+
+/**
+ * One step of the legacy `{ steps }` input plan (the pre-rename onClick
+ * plan): the panel emits the step's named action when it receives input —
+ * press only, like the legacy string form.
+ */
+export type UiInputPlanStep = {
+  /** The action emitted for this step. */
+  action: string;
+  /** Literal arguments for the action. A value of the shape `{ "__cursor": "x" | "y" }` is replaced by the resolved cursor cell column/row. */
+  args?: Record<string, unknown>;
+};
+
+/**
+ * Guard returned by {@link UiInputContext.onInput} — mirrors
+ * the condition API's ifTrue branching, over the input event.
+ */
+export type UiInputGuard = {
+  /** React to (consume) the input when the combination applied. The callback receives the input surface. Returns whether the combination applied. */
+  execute: (cb: (input: UiInputSurface) => void) => boolean;
+};
+
+/**
+ * The declarative input surface carried on {@link UiInputContext.input}:
+ * the event's common fields (the Godot InputEvent the client serializes
+ * across the FFI boundary) as runtime expressions — {@link
+ * NumberReadOnlyExpression} for numbers, {@link
+ * ConditionReadOnlyExpression} for booleans — plus the direct kind test
+ * {@link UiInputType}, the `isMousePress()` / `isMouseRelease()` /
+ * `isMouseMotion()` / `isKey()` narrowing guards, and the resolved `cursor`
+ * cell as a raw handle. The kind-specific assertions (button, position,
+ * velocity, keycode, …) live on the views returned by `type.isMouseButton()`
+ * / `type.isMouseMotion()` / `type.isKey()`.
+ */
+export type UiInputSurface = {
+  /** The event's kind — direct condition testing via `isMouseButton()` / `isMouseMotion()` / `isKey()`. */
+  type: UiInputType;
+  /** Godot InputEvent.device. */
+  device: NumberReadOnlyExpression;
+  /** Godot InputEventWithModifiers modifier state. */
+  altPressed: ConditionReadOnlyExpression<Expression>;
+  shiftPressed: ConditionReadOnlyExpression<Expression>;
+  ctrlPressed: ConditionReadOnlyExpression<Expression>;
+  metaPressed: ConditionReadOnlyExpression<Expression>;
+  /** Narrowing guards — return the surface itself when the event matches the kind, undefined otherwise. */
+  isMousePress: () => UiInputSurface | undefined;
+  isMouseRelease: () => UiInputSurface | undefined;
+  isMouseMotion: () => UiInputSurface | undefined;
+  isKey: () => UiInputSurface | undefined;
+  /** The resolved grid/trackView cell under the input point (raw handle). */
+  cursor: { getX: () => number; getY: () => number };
 };
 
 /**

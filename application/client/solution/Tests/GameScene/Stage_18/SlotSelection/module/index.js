@@ -67,7 +67,10 @@ export default ({ ui, runtime }) => {
                   .or(() => idle),
               )
               .or(() => idle),
-          onClick: (ctx) => ctx.emitSetter(selection.setters.select, entity),
+          onInputWhileHovered: (ctx) =>
+            ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+              ctx.emitSetter(selection.setters.select, entity)
+            }),
         },
       },
       [],
@@ -82,13 +85,15 @@ export default ({ ui, runtime }) => {
         y: number.of(130),
         width: 160,
         height: 80,
-        onClick: (ctx) => {
-          selection.state.stats.count.isGreaterThan(number.of(0)).ifTrue(() => {
-            ctx.emitAction(useSelection, {
-              entity: selection.state.entity,
-              count: selection.state.stats.count,
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            selection.state.stats.count.isGreaterThan(number.of(0)).ifTrue(() => {
+              ctx.emitAction(useSelection, {
+                entity: selection.state.entity,
+                count: selection.state.stats.count,
+              })
+              return selection.state.stats.count
             })
-            return selection.state.stats.count
           })
         },
       },

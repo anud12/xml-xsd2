@@ -19,6 +19,10 @@ public partial class RootNode
     {
         if (evt is InputEventKey input)
         {
+            // onInputWhileHovered keyboard path: the top-most handler window
+            // under the mouse sees the key first. It does not consume the
+            // event, so the camera/pin bindings below keep working.
+            DispatchHoveredKeyInput(input);
             var target = FocusedCameraWindow;
             if (target is { CameraActive: true, Visible: true } && (target.CameraFlagsForInput & 2) != 0)
             {

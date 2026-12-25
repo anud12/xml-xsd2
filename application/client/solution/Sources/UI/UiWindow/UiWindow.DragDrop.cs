@@ -101,7 +101,7 @@ public partial class UiWindow
 
     /// Parses `panel.draggable` and `panel.droppable` from the node options
     /// and wires the corresponding input/registry state. Called from
-    /// `WireInteractivity` alongside the onClick/onHover wiring.
+    /// `WireInteractivity` alongside the onInputWhileHovered/onHover wiring.
     void WireDragDrop(UiNodeData node, JsonElement opts)
     {
         if (opts.ValueKind != JsonValueKind.Object) return;
@@ -250,8 +250,8 @@ public partial class UiWindow
         if (_dragSource && !_guiInputWired)
         {
             // The drag source needs to see GuiInput for press/motion/release.
-            // If onClick is also wired, _guiInputWired is already true; if not,
-            // wire it here so drag input is received even without onClick.
+            // If onInputWhileHovered is also wired, _guiInputWired is already
+            // true; if not, wire it here so drag input is received even without it.
             _guiInputWired = true;
             GuiInput += OnGuiInput;
             GuiInput += OnDragGuiInput;
@@ -259,7 +259,7 @@ public partial class UiWindow
         }
         else if (_dragSource && _guiInputWired)
         {
-            // GuiInput was already wired for onClick; add the drag handler
+            // GuiInput was already wired for the input handler; add the drag handler
             // alongside. The existing OnGuiInput handles click; OnDragGuiInput
             // handles the drag state machine.
             if (!_dragInputWired)
@@ -321,7 +321,7 @@ public partial class UiWindow
                 _dragPressPos = mb.Position;
                 _dragPressTime = Time.GetTicksMsec();
                 // Do NOT call SetInputAsHandled here: if the press resolves to
-                // a plain click (no drag), the normal onClick path must fire.
+                // a plain click (no drag), the normal input-handler path must fire.
             }
             else
             {
@@ -334,7 +334,7 @@ public partial class UiWindow
                 else if (_dragPending)
                 {
                     // Released without exceeding the threshold: this is a click,
-                    // not a drag. Let the normal onClick path handle it.
+                    // not a drag. Let the normal input-handler path handle it.
                     _dragPending = false;
                     // Do not consume: let OnGuiInput (click) fire.
                 }

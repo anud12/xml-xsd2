@@ -55,7 +55,7 @@ public partial class TestClass : Steps {
         AssertWindowScreenshot("probe", "probe_start.png");
 
         // SELECT unit-1: click its marker on the field window (the marker
-        // covers the cell and carries its own onClick -> emitSetter). The
+        // covers the cell and carries its own onInputWhileHovered -> emitSetter). The
         // slot already holds unit-1, so the label stays put.
         await ClickFieldCell(field, 1, 1);
         RuntimeInterop.RunIteration(1);

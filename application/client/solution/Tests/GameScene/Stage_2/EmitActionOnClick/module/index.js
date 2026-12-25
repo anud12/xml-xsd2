@@ -31,8 +31,10 @@ export default (hostApi) => {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
         },
-        onClick: (ctx) => {
-          ctx.emitAction(action)
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(action)
+          })
         },
       },
     },
@@ -49,8 +51,10 @@ export default (hostApi) => {
               animation: texture_2,
               fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
             },
-            onClick: (ctx) => {
-              ctx.emitAction(childAction)
+            onInputWhileHovered: (ctx) => {
+              ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+                ctx.emitAction(childAction)
+              })
             },
           },
         },

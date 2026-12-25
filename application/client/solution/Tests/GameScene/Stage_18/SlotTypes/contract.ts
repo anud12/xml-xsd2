@@ -39,7 +39,7 @@ export function slotContract({ ui, runtime }: HostApi) {
 
   ui.panel("slot-contract", {
     panel: {
-      onClick: (ctx) => {
+      onInputWhileHovered: (ctx) => {
         ctx.emitSetter(selection.setters.select, selection.state.entity);
         ctx.emitSetter(selection.setters.rename, { label: selection.state.display.label });
         ctx.emitSetter(selection.setters.reset);

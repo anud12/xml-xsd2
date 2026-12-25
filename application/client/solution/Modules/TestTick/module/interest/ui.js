@@ -68,8 +68,13 @@ export const interestUi = (hostApi, game) => {
                 animation: track,
                 fill: { width: "stretch", height: "stretch" },
             },
-            onClick: (ctx) => {
-                ctx.emitAction(increment);
+            onInputWhileHovered: (ctx) => {
+                ctx.onInput([
+                    (i) => i.type.isMouseButton().pressed,
+                ])
+                    .execute(() => {
+                    ctx.emitAction(increment);
+                });
             },
         },
     }, [

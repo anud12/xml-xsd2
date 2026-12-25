@@ -35,7 +35,7 @@ public class TestClass : Steps {
                 .IsNull();
 
 
-            // Click the button: the module's onClick appends a child to the
+            // Click the button: the module's onInputWhileHovered appends a child to the
             // window handle at runtime. The next tick's snapshot carries it
             // and the engine materializes it.
             var button = scene.Window("button");

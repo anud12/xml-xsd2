@@ -201,7 +201,7 @@ public class TestClass : Steps {
     /// <summary>
     /// Synthetic left-click (press, frame, release) at the given viewport
     /// position. The frame between press and release lets the engine service
-    /// the press (onClick handlers run on press) before the release lands.
+    /// the press (onInputWhileHovered handlers run on press) before the release lands.
     /// </summary>
     async Task Click(Vector2 globalPos) {
         var press = new InputEventMouseButton {

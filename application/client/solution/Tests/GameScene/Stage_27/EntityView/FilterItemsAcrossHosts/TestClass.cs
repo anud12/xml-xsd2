@@ -56,7 +56,7 @@ public partial class TestClass : Steps {
         AssertWindowScreenshot("minimap", "minimap_start.png");
         AssertWindowScreenshot("probe", "probe_start.png");
 
-        // SELECT unit-2: click its item window. The item carries the onClick
+        // SELECT unit-2: click its item window. The item carries the onInputWhileHovered
         // (emitSetter writes the slot); the ringed sprite moves to unit-2 in
         // BOTH hosts — the base item and its @1 clone render independently.
         await ClickWindow(scene.Window("unit-2-win"));
@@ -66,7 +66,7 @@ public partial class TestClass : Steps {
         AssertWindowScreenshot("field", "field_selected2.png");
         AssertWindowScreenshot("minimap", "minimap_selected2.png");
 
-        // KILL unit-1: the bump window's onClick flips hp 2 -> 0; the next
+        // KILL unit-1: the bump window's onInputWhileHovered flips hp 2 -> 0; the next
         // expansion no longer matches it, so its items are removed from BOTH
         // hosts. unit-2 (untouched by the filter change) stays.
         Click(scene.Window("bump"), new Vector2(5, 5));

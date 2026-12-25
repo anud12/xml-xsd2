@@ -18,20 +18,22 @@ export default (hostApi) => {
         animation: texture,
         fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
       },
-      onClick: () => {
-        hostApi.ui.setScreen(
-          {
-            screen: {
-              background: {
-                animation: texture,
-                fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+      onInputWhileHovered: (ctx) => {
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          hostApi.ui.setScreen(
+            {
+              screen: {
+                background: {
+                  animation: texture,
+                  fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
+                },
               },
             },
-          },
-          hostApi.ui.window("s2-screen", { panel: {} }, [
-            hostApi.ui.text("s2-label", "screen-b", font),
-          ]),
-        )
+            hostApi.ui.window("s2-screen", { panel: {} }, [
+              hostApi.ui.text("s2-label", "screen-b", font),
+            ]),
+          )
+        })
       },
     },
   })

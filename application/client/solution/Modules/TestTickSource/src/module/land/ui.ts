@@ -103,8 +103,13 @@ export const landUi = (hostApi: HostApi) => {
                 animation: track,
                 fill: { width: "stretch", height: "stretch" as const },
               },
-              onClick: (ctx) => {
-                ctx.emitAction(inventory.buy, { entityId: entity.id });
+              onInputWhileHovered: (ctx) => {
+                ctx.onInput([
+                    (i) => i.type.isMouseButton().pressed,
+                  ])
+                  .execute(() => {
+                    ctx.emitAction(inventory.buy, { entityId: entity.id });
+                  })
               },
             },
           }, [

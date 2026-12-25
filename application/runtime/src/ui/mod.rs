@@ -1448,14 +1448,14 @@ export default (hostApi) => {
         prev_store_ids().lock().unwrap().clear();
         ui_delta().lock().unwrap().take();
         let div = node_json(
-            r#"{"kind":"division","id":"btn","options":{"panel":{"layout":"column","onClick":"do-thing","onHover":{"background":"hover.png","emitAction":"btn-hover"}}},"children":[]}"#);
+            r#"{"kind":"division","id":"btn","options":{"panel":{"layout":"column","onInputWhileHovered":"do-thing","onHover":{"background":"hover.png","emitAction":"btn-hover"}}},"children":[]}"#);
         apply_diff(&[div]).unwrap();
 
         let json = fetch_ui_state_json();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         let el = v["nodes"].as_array().unwrap().iter()
             .find(|n| n["id"] == "btn").unwrap();
-        assert_eq!(el["options"]["panel"]["onClick"], "do-thing");
+        assert_eq!(el["options"]["panel"]["onInputWhileHovered"], "do-thing");
         assert_eq!(el["options"]["panel"]["onHover"]["background"], "hover.png");
         assert_eq!(el["options"]["panel"]["onHover"]["emitAction"], "btn-hover");
     }

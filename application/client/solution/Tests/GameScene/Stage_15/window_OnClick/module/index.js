@@ -16,8 +16,10 @@ export default (hostApi) => {
         height: 60,
         x: hostApi.runtime.number.of(20),
         y: hostApi.runtime.number.of(20),
-        onClick: (ctx) => {
-          ctx.emitAction(buyAction)
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(buyAction)
+          })
         },
       },
     },

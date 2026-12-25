@@ -32,8 +32,10 @@ export default (host) => {
             mutable.setAngleDegrees(number.of(90), number.of(6))
             mutable.setCoordinates({ x: number.of(2), y: number.of(2) })
           }
-          if (test.bam !== undefined) mutable.setAngleBinaryMeasurement(number.of(test.bam), number.of(test.length))
-          if (test.degrees !== undefined) mutable.setAngleDegrees(number.of(test.degrees), number.of(test.length))
+          if (test.bam !== undefined)
+            mutable.setAngleBinaryMeasurement(number.of(test.bam), number.of(test.length))
+          if (test.degrees !== undefined)
+            mutable.setAngleDegrees(number.of(test.degrees), number.of(test.length))
           const view = e.withReadOnlyExtensions([position]).extensions.position
           publish(e, "bam", view.angleBinaryMeasurement())
           publish(e, "deg", view.angleDegree())
@@ -44,8 +46,20 @@ export default (host) => {
       }
     },
   })
-  const action = runtime.setAction({ name: string.of("exercise-action"), apply: (ctx) => ctx.emitEffect(effect, {}) })
+  const action = runtime.setAction({
+    name: string.of("exercise-action"),
+    apply: (ctx) => ctx.emitEffect(effect, {}),
+  })
   host.ui.window("exercise", {
-    panel: { x: number.of(50), y: number.of(50), width: 100, height: 40, onClick: (ctx) => ctx.emitAction(action) },
+    panel: {
+      x: number.of(50),
+      y: number.of(50),
+      width: 100,
+      height: 40,
+      onInputWhileHovered: (ctx) =>
+        ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+          ctx.emitAction(action)
+        }),
+    },
   })
 }

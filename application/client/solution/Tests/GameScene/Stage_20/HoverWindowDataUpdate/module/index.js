@@ -28,7 +28,10 @@ export default (hostApi) => {
         .forEach((entity) => {
           entity.number_map.put("armed", (current) =>
             current.map((v) =>
-              v.isEqualTo(number.of(0)).ifTrue(() => number.of(1)).or(() => number.of(0)),
+              v
+                .isEqualTo(number.of(0))
+                .ifTrue(() => number.of(1))
+                .or(() => number.of(0)),
             ),
           )
         })
@@ -59,11 +62,16 @@ export default (hostApi) => {
       // Per-event lambda: reads the armed flag from the entity through the
       // expression surface and returns the tooltip window only while armed.
       window: () =>
-        state.number_map.get("armed").orElse(number.of(0))
+        state.number_map
+          .get("armed")
+          .orElse(number.of(0))
           .isNotEqualTo(number.of(0))
           .ifTrue(() => ({
             options: {
-              title: { name: "Tooltip", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
+              title: {
+                name: "Tooltip",
+                background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+              },
               panel: {
                 width: 60,
                 height: 40,
@@ -86,7 +94,10 @@ export default (hostApi) => {
         height: 40,
         // Event callback: only emits the action; the entity write happens in
         // the action's commit-time apply.
-        onClick: (ctx) => ctx.emitAction(toggleAction, {}),
+        onInputWhileHovered: (ctx) =>
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            ctx.emitAction(toggleAction, {})
+          }),
       },
     },
     [hostApi.ui.text("toggle-label", "Toggle")],

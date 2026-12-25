@@ -64,6 +64,27 @@ public class TestClass : Steps {
         Assertions.AssertThat(row).IsEqual(1);
     }
 
+    [TestCategory("Stage_0")]
+    [TestCase]
+    [RequireGodotRuntime]
+    public async Task Given_the_execute_callback_surface_it_should_read_the_cursor_cell_from_the_guard_argument() {
+        CleanupArchive();
+        AddFileToArchive("module/index.js", "index.js")
+            .AddFileToArchive("module/manifest.json", "manifest.json")
+            .EnsureDllAccessible()
+            .ProcessArchive();
+
+        var scene = await AttachUiScene();
+        var board = scene.Window("cursorBoard");
+        Assertions.AssertThat(board).IsNotNull();
+
+        // The execute callback receives the narrowed surface; its raw cursor
+        // handle resolves the clicked cell into the action args.
+        ClickLocal(board, new Vector2(150, 150));
+        await runner.SimulateFrames(1);
+        AssertRuntimeOutputContains("___move fired x=1 y=1___");
+    }
+
     void ClickLocal(UiWindow window, Vector2 local) {
         var globalPos = window.GlobalPosition + local;
         var press = new InputEventMouseButton {

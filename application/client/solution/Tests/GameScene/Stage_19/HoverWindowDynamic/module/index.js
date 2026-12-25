@@ -14,7 +14,10 @@ export default (hostApi) => {
     ctx.rect.width === 120
       ? {
           options: {
-            title: { name: "Tooltip", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } },
+            title: {
+              name: "Tooltip",
+              background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
+            },
             panel: {
               width: 60,
               height: 40,
@@ -33,8 +36,10 @@ export default (hostApi) => {
         y: number.of(100),
         width: 60,
         height: 40,
-        onClick: () => {
-          panel.height = panel.height === 100 ? 101 : 100
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            panel.height = panel.height === 100 ? 101 : 100
+          })
         },
       },
     },
@@ -48,9 +53,11 @@ export default (hostApi) => {
         y: number.of(100),
         width: 60,
         height: 40,
-        onClick: () => {
-          if (panel.onHover.window) delete panel.onHover.window
-          else panel.onHover.window = callback
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            if (panel.onHover.window) delete panel.onHover.window
+            else panel.onHover.window = callback
+          })
         },
       },
     },

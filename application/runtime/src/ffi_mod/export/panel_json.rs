@@ -23,7 +23,7 @@ var __nodeToPanel = function (id, node, all) {
     || p.x !== undefined || p.y !== undefined
     || p.width !== undefined || p.height !== undefined
     || p.background !== undefined || p.onHover !== undefined
-    || p.onClick !== undefined || p.anchor !== undefined;
+    || p.onInputWhileHovered !== undefined || p.anchor !== undefined;
   if (hasSurface) {
     var anchor = [0.5, 0.5];
     if (p.anchor) {
@@ -51,9 +51,9 @@ var __nodeToPanel = function (id, node, all) {
         stopPropagation: p.onHover.stopPropagation || false
       };
     }
-    if (p.onClick !== undefined) {
-      out.onClick = typeof p.onClick === 'string' && p.onClick !== '__jsHandler'
-        ? { type: 'emitAction', actionName: p.onClick }
+    if (p.onInputWhileHovered !== undefined) {
+      out.onInputWhileHovered = typeof p.onInputWhileHovered === 'string' && p.onInputWhileHovered !== '__jsHandler'
+        ? { type: 'emitAction', actionName: p.onInputWhileHovered }
         : { type: 'jsHandler' };
     }
   }

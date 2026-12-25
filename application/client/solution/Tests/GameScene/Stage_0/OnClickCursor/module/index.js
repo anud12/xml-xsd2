@@ -33,11 +33,42 @@ export default (hostApi) => {
           rows: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
           group: grid_1,
         },
-        onClick: (ctx) => {
-          if (!ctx.cursor) return
-          ctx.emitAction(action, {
-            x: ctx.cursor.getX(),
-            y: ctx.cursor.getY(),
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
+            if (!ctx.input.cursor) return
+            ctx.emitAction(action, {
+              x: ctx.input.cursor.getX(),
+              y: ctx.input.cursor.getY(),
+            })
+          })
+        },
+      },
+    },
+    [],
+  )
+
+  // A second grid board, offset to the right of "board": its handler reads
+  // the clicked cell from the surface handed to the execute callback rather
+  // than from ctx.input.
+  hostApi.ui.window(
+    "cursorBoard",
+    {
+      panel: {
+        width: 300,
+        height: 300,
+        x: number.of(320),
+        y: number.of(0),
+        layout: {
+          columns: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
+          rows: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
+          group: grid_1,
+        },
+        onInputWhileHovered: (ctx) => {
+          ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute((i) => {
+            ctx.emitAction(action, {
+              x: i.cursor.getX(),
+              y: i.cursor.getY(),
+            })
           })
         },
       },

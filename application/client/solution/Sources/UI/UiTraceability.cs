@@ -240,7 +240,8 @@ public static class UiTraceability
             long delta = ev.UiFrame - prev;
             if (delta > 0) await pumpFrames((int)delta);
             prev = ev.UiFrame;
-            NewGameProject.Runtime.RuntimeInterop.UiJsClick(ev.Node, 0, 0);
+            NewGameProject.Runtime.RuntimeInterop.UiJsInput(ev.Node, 0, 0,
+                UiInputEvent.MouseButtonReplay(ev.PointerX, ev.PointerY));
             n++;
         }
         return n;

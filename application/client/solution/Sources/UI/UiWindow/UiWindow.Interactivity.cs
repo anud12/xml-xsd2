@@ -6,8 +6,9 @@ using RuntimeInterop = NewGameProject.Runtime.RuntimeInterop;
 
 namespace GdUnit4.Examples.Basics.Setup.Sources.UI;
 
-/// Click and hover interactivity: onClick action emission, hover background
-/// swap, hover outline, and hover enter/exit actions.
+/// Input and hover interactivity: onInputWhileHovered action emission (the
+/// triggering input rides the handler context), hover background swap, hover
+/// outline, and hover enter/exit actions.
 public partial class UiWindow
 {
     /// True when the hover was wired with stopPropagation (the window consumes
@@ -19,9 +20,10 @@ public partial class UiWindow
     (int Key, double Length)[]? _trackColumns, _trackRows;
     float _trackOffsetX, _trackOffsetY;
     bool _guiInputWired;
-    // Legacy onClick: the handler is a JS function kept by the sim context;
-    // the node's options carry the "__jsHandler" marker instead of a plan.
-    bool _onClickJs;
+    // Legacy onInputWhileHovered: the handler is a JS function kept by the sim
+    // context; the node's options carry the "__jsHandler" marker instead of a
+    // plan.
+    bool _onInputJs;
     bool _hoverWindowJs;
     bool _hoverWindowEnterPending;
     // Resize drag state (resizable windows).
@@ -40,10 +42,16 @@ public partial class UiWindow
     // content (e.g. an entity list) fills the window to its edges.
     Godot.Control[] _resizeGrips;
 
-    /// onClick: left-click press emits the named action. onHover: while
-    /// hovered the node's background is swapped (the hover animation's first
-    /// frame) and/or a nine-patch outline is shown, reverting on exit; an
-    /// optional emitAction fires enter/exit.
+    /// onInputWhileHovered: inputs that land on the window while the pointer
+    /// hovers it — mouse button presses/releases, mouse motion, and key
+    /// events. The legacy string / steps-plan forms emit the named action on
+    /// PRESS only (the pre-rename onClick intent); the JS-handler form sees
+    /// every event on ctx.input (the full Godot-modeled event; the resolved
+    /// grid cell rides along as ctx.input.cursor) and filters via its own
+    /// combination.
+    /// onHover: while hovered the node's background is swapped (the hover
+    /// animation's first frame) and/or a nine-patch outline is shown,
+    /// reverting on exit; an optional emitAction fires enter/exit.
     void WireInteractivity(UiNodeData node, JsonElement opts)
     {
         _trackColumns = _trackRows = null;
@@ -68,13 +76,14 @@ public partial class UiWindow
         // A container view (entityList / areaOutlineView) fills its host window.
         // It must behave like a division for mouse input: pass through so the
         // host's edge/corner resize drags reach the host, and suppress its own
-        // onClick over those zones (see OnGuiInput). The flag distinguishes it
-        // from a board panel (whose container lives in the layout spec and keeps
-        // Stop filtering). Setting Pass here (not only when onClick is present)
-        // is what makes a host carrying an entityList corner-resizable: the
-        // entityList is a division with no onClick, so without this it would
-        // keep Godot's default Stop filter and swallow the host's corner press.
-        // Its interactive item children carry their own filters and are unaffected.
+        // onInputWhileHovered over those zones (see OnGuiInput). The flag
+        // distinguishes it from a board panel (whose container lives in the
+        // layout spec and keeps Stop filtering). Setting Pass here (not only
+        // when the handler is present) is what makes a host carrying an
+        // entityList corner-resizable: the entityList is a division with no
+        // handler, so without this it would keep Godot's default Stop filter
+        // and swallow the host's corner press. Its interactive item children
+        // carry their own filters and are unaffected.
         if (opts.TryGetProperty("containerView", out var cvFlag)
             && cvFlag.ValueKind == JsonValueKind.True)
         {
@@ -93,33 +102,34 @@ public partial class UiWindow
         if (_nodeId.StartsWith("$$gridEmpty:", StringComparison.Ordinal))
             MouseFilter = MouseFilterEnum.Pass;
 
-        if (opts.TryGetProperty("onClick", out var onClick))
+        if (opts.TryGetProperty("onInputWhileHovered", out var onInput))
         {
             // A division (panel) inside a host window passes mouse input through
             // so the host's edge/corner resize drags reach the host; a division
-            // suppresses its own onClick over those zones (see OnGuiInput).
+            // suppresses its own onInputWhileHovered over those zones (see
+            // OnGuiInput).
             MouseFilter = _isDivision ? MouseFilterEnum.Pass : MouseFilterEnum.Stop;
             if (!_guiInputWired)
             {
                 _guiInputWired = true;
                 GuiInput += OnGuiInput;
             }
-            if (onClick.ValueKind == JsonValueKind.String)
+            if (onInput.ValueKind == JsonValueKind.String)
             {
-                var s = onClick.GetString();
+                var s = onInput.GetString();
                 if (s == "__jsHandler")
-                    _onClickJs = true;
+                    _onInputJs = true;
                 else
                     // Legacy string form: a single named action, no cursor args.
-                    _onClickAction = s;
+                    _onInputAction = s;
             }
-            else if (onClick.ValueKind == JsonValueKind.Object
-                && onClick.TryGetProperty("steps", out var st)
+            else if (onInput.ValueKind == JsonValueKind.Object
+                && onInput.TryGetProperty("steps", out var st)
                 && st.ValueKind == JsonValueKind.Array
                 && st.GetArrayLength() > 0)
             {
-                _onClickAction = null;
-                _onClickStepsJson = onClick.GetRawText();
+                _onInputAction = null;
+                _onInputStepsJson = onInput.GetRawText();
             }
         }
 
@@ -181,29 +191,39 @@ public partial class UiWindow
         }
     }
 
-    /// True when this window declares its own click handler (action name, click
+    /// True when this window declares its own input handler (action name, click
     /// plan, or legacy JS handler).
-    internal bool HasClickHandler => _onClickAction != null || _onClickStepsJson != null || _onClickJs;
+    internal bool HasInputHandler => _onInputAction != null || _onInputStepsJson != null || _onInputJs;
 
-    /// True when a descendant window with its own onClick covers the point —
-    /// the click belongs to the top-most such node, not to this one.
+    /// True when a descendant window with its own onInputWhileHovered covers
+    /// the point — the input belongs to the top-most such node, not to this
+    /// one. Mouse button events (any button, press and release) and motion
+    /// land here while this window is under the cursor; key events are routed
+    /// geometrically by RootNode.DispatchHoveredKeyInput (see
+    /// DispatchKeyInput).
     void OnGuiInput(InputEvent evt)
     {
-        if (evt is InputEventMouseButton mb
-            && mb.Pressed
-            && mb.ButtonIndex == MouseButton.Left)
-            EmitLeftClick(mb.Position, mb.GlobalPosition);
+        if (evt is InputEventMouseButton mb)
+            EmitInputMouseButton(mb, mb.Position, mb.GlobalPosition);
+        else if (evt is InputEventMouseMotion mm)
+            EmitInputMouseMotion(mm);
     }
 
-    /// Emits this window's click handler for a left press at the given
-    /// window-local position. Returns true when the click was consumed
-    /// (handled). Shared by the native GuiInput path and the layered click
-    /// pass-through router (RootNode.RouteLayeredClick) so a routed dispatch
-    /// reuses the exact same action/plan/traceability/handled logic; a routed
-    /// press receives target-local coordinates computed by the router.
-    internal bool EmitLeftClick(Godot.Vector2 localPos, Godot.Vector2 globalPos)
+    /// Dispatches this window's input handler for a mouse button event (any
+    /// button, press or release) at the given window-local position. Returns
+    /// true when the input was consumed (handled). Shared by the native
+    /// GuiInput path and the layered click pass-through router
+    /// (RootNode.RouteLayeredClick) so a routed dispatch reuses the exact
+    /// same action/plan/traceability/handled logic; a routed press receives
+    /// target-local coordinates computed by the router. The JS-handler form
+    /// receives the full Godot-modeled event descriptor (see
+    /// <see cref="UiInputEvent"/>) and reacts to every button state — its
+    /// predicates decide; the legacy string / steps-plan forms fire on press
+    /// only, keeping the pre-rename onClick intent. Traceability records
+    /// button presses only.
+    internal bool EmitInputMouseButton(InputEventMouseButton mb, Godot.Vector2 localPos, Godot.Vector2 globalPos)
     {
-        if (!HasClickHandler)
+        if (!HasInputHandler)
             return false;
         // A division shares its host window's edges; a press inside the
         // host's resize hit zone is a resize drag, not a panel click, so let
@@ -213,20 +233,89 @@ public partial class UiWindow
         // Each window emits its own action when clicked; the top-most
         // clicked node is the one under the cursor (a child window
         // covering the point consumes the event before the parent).
-        if (_onClickJs)
+        var json = UiInputEvent.MouseButton(mb);
+        if (_onInputJs)
         {
             var (col, row) = ResolveCursorCell(localPos);
-            RuntimeInterop.UiJsClick(_nodeId, col, row);
-            UiTraceability.RecordClick(_nodeId, globalPos);
+            RuntimeInterop.UiJsInput(_nodeId, col, row, json);
+            if (mb.Pressed)
+                UiTraceability.RecordClick(_nodeId, globalPos);
         }
-        else if (_onClickAction != null)
+        else if (_onInputAction != null)
         {
-            RuntimeInterop.emitAction(_onClickAction);
-            UiTraceability.RecordClick(_nodeId, globalPos);
+            // Legacy string form: press-only — the release of the same click
+            // must not re-fire the action (the pre-rename onClick intent).
+            if (mb.Pressed)
+            {
+                RuntimeInterop.emitAction(_onInputAction);
+                UiTraceability.RecordClick(_nodeId, globalPos);
+            }
         }
-        else
-            ExecuteClickPlan(localPos, globalPos);
+        else if (mb.Pressed)
+            // Legacy steps plan: same press-only gate as the string form.
+            ExecuteInputPlan(localPos, globalPos, true);
         GetViewport().SetInputAsHandled();
+        return true;
+    }
+
+    /// Dispatches this window's input handler for a mouse motion event while
+    /// the pointer is over it. Motion reaches the JS-handler form only — the
+    /// legacy string / steps-plan forms keep the press-only onClick intent and
+    /// never see motion. Motion is not trace-recorded (traceability records
+    /// clicks).
+    internal void EmitInputMouseMotion(InputEventMouseMotion mm)
+    {
+        // JS-handler gate first: the legacy string / steps-plan forms
+        // (subsumed by HasInputHandler) are press-only and never see motion,
+        // so bail before any work. They also do not mark the event handled:
+        // a legacy division (Pass filter) therefore lets the motion continue
+        // up the tree to an ancestor window's handler, while a legacy window
+        // (Stop filter) already stops the propagation natively. Only
+        // JS-handler windows claim motion explicitly (see below).
+        if (!_onInputJs)
+            return;
+        var localPos = mm.Position;
+        if (_isDivision && ResizeEdgeAt(localPos) != 0)
+            return;
+        var (col, row) = ResolveCursorCell(localPos);
+        RuntimeInterop.UiJsInput(_nodeId, col, row, UiInputEvent.MouseMotion(mm));
+        // Mark handled: in Godot 4 a handled event stops ancestor GuiInput
+        // delivery (Viewport::_gui_call_input breaks on the handled flag), so
+        // the motion stays with this window instead of also firing a host
+        // window's handler over this window's rect — the same top-most-owner
+        // rule the button path follows. Camera gestures are unaffected: the
+        // camera's Node._Input runs before GuiInput.
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// Dispatches this window's input handler for a key event routed by
+    /// RootNode.DispatchHoveredKeyInput (the top-most handler window under
+    /// the mouse owns it). Returns true when the window declares an input
+    /// handler (HasInputHandler): the JS-handler form runs on every key
+    /// event, while the legacy string / steps-plan forms run on press only —
+    /// a legacy release still returns true without any handler running.
+    /// False when the window declares no handler. The event is deliberately
+    /// not consumed here so window-level bindings (pin keys, camera pan)
+    /// keep receiving it.
+    internal bool DispatchKeyInput(InputEventKey key, Godot.Vector2 globalMouse)
+    {
+        if (!HasInputHandler)
+            return false;
+        var localPos = GetGlobalTransformWithCanvas().AffineInverse() * globalMouse;
+        if (_onInputJs)
+        {
+            var (col, row) = ResolveCursorCell(localPos);
+            RuntimeInterop.UiJsInput(_nodeId, col, row, UiInputEvent.Key(key));
+        }
+        else if (_onInputAction != null)
+        {
+            // Legacy string form: press-only, like the button path.
+            if (key.Pressed)
+                RuntimeInterop.emitAction(_onInputAction);
+        }
+        else if (key.Pressed)
+            // Legacy steps plan: same press-only gate.
+            ExecuteInputPlan(localPos, globalMouse, false);
         return true;
     }
 
@@ -239,24 +328,24 @@ public partial class UiWindow
     // True when THIS window flipped its MouseFilter to Pass for the layered
     // pass-through, plus the pre-flip value. The passive filter must never
     // stick: when the window stops being a click-less covering view (a delta
-    // reparents it, adds an onClick, makes it resizable, wires drag/drop…),
-    // EvaluateLayerPassThrough restores the recorded filter.
+    // reparents it, adds an onInputWhileHovered, makes it resizable, wires
+    // drag/drop…), EvaluateLayerPassThrough restores the recorded filter.
     bool _layerPassThroughFilterApplied;
     MouseFilterEnum _layerPassThroughPrevFilter;
 
     /// Decides (called by RootNode.LayoutPasses every frame, after reparenting
     /// has settled the tree) whether this window is an explicitly-placed
-    /// covering view without a click handler of its own: a DIRECT child of a
+    /// covering view without an input handler of its own: a DIRECT child of a
     /// host window (the layered placement a panel x/y produces) — not a
     /// flow/positioned item cell — with no interactive chrome of its own. Such
     /// a view must stay passive (Pass) so a press on it is not swallowed, and
     /// its GuiInput forwarder routes such presses to the click-capable branch
     /// painted below it inside the same authored host (see
     /// RootNode.RouteLayeredClick). Scoped deliberately: item cells (flow /
-    /// positioned children), windows with their own onClick, resize chrome,
+    /// positioned children), windows with their own handler, resize chrome,
     /// title bar, drag/drop role, camera, or transient hover windows keep
     /// today's behaviour untouched. The forwarder re-checks every condition at
-    /// event time, so a delta update that adds an onClick or resizability
+    /// event time, so a delta update that adds a handler or resizability
     /// retires the routing immediately.
     ///
     /// Filter handling is deliberately minimal (no sticky passive filter):
@@ -268,7 +357,7 @@ public partial class UiWindow
     internal void EvaluateLayerPassThrough()
     {
         bool eligible = HasWindowXY
-            && !HasClickHandler
+            && !HasInputHandler
             && !_resizable
             && _titleBar == null
             && !_dragSource
@@ -310,13 +399,13 @@ public partial class UiWindow
     void OnLayerPassThroughGuiInput(InputEvent evt)
     {
         // Event-time eligibility re-check (see EvaluateLayerPassThrough).
-        if (!HasWindowXY || HasClickHandler || _resizable || _titleBar != null
+        if (!HasWindowXY || HasInputHandler || _resizable || _titleBar != null
             || _dragSource || _dropTarget || CameraActive
             || _nodeId.EndsWith(HoverWindowIdSuffix, StringComparison.Ordinal)
             || !IsVisibleInTree())
             return;
         if (evt is not InputEventMouseButton mb
-            || !mb.Pressed || mb.ButtonIndex != MouseButton.Left)
+            || mb.ButtonIndex == MouseButton.None)
             return;
         // The covering must sit directly under a window host: the router only
         // considers branches inside that same authored host.
@@ -329,7 +418,7 @@ public partial class UiWindow
                 && ancestor.ResizeEdgeAtGlobal(mb.GlobalPosition) != 0)
                 return;
         for (Node? n = this; n != null; n = n.GetParent())
-            if (n is RootNode root) { root.RouteLayeredClick(this, mb.GlobalPosition); break; }
+            if (n is RootNode root) { root.RouteLayeredClick(this, mb); break; }
     }
 
     /// The resize-edge bitmask at a global point (used by the layered click
@@ -339,7 +428,7 @@ public partial class UiWindow
 
     /// Wires resize drag input for a resizable window. The window consumes
     /// mouse input (MouseFilter.Stop) so edge/corner hit zones receive
-    /// GuiInput even when the window also has an onClick.
+    /// GuiInput even when the window also has an onInputWhileHovered.
     public void WireResizeInput()
     {
         if (_resizeWired) return;
@@ -649,15 +738,15 @@ public partial class UiWindow
         }
     }
 
-    /// Resolves the click plan captured at panel-definition time: each
+    /// Resolves the input plan captured at panel-definition time: each
     /// cursor symbol in a step's args is replaced by the local grid cell
     /// (col, row) of the click; non-grid panels resolve to (0, 0). The
     /// concrete action + args are then emitted on the C# side.
-    void ExecuteClickPlan(Godot.Vector2 localPos, Godot.Vector2 pointer)
+    void ExecuteInputPlan(Godot.Vector2 localPos, Godot.Vector2 pointer, bool recordTrace = true)
     {
         try
         {
-            using var doc = JsonDocument.Parse(_onClickStepsJson);
+            using var doc = JsonDocument.Parse(_onInputStepsJson);
             var (col, row) = ResolveCursorCell(localPos);
             foreach (var step in doc.RootElement.GetProperty("steps").EnumerateArray())
             {
@@ -688,12 +777,13 @@ public partial class UiWindow
                     argsJson = sb.ToString();
                 }
                 RuntimeInterop.emitAction(action, argsJson);
-                UiTraceability.RecordClick(_nodeId, pointer);
+                if (recordTrace)
+                    UiTraceability.RecordClick(_nodeId, pointer);
             }
         }
         catch (Exception ex)
         {
-            RuntimeInterop.Log($"ui: onClick plan error: {ex.Message}");
+            RuntimeInterop.Log($"ui: onInputWhileHovered plan error: {ex.Message}");
         }
     }
 

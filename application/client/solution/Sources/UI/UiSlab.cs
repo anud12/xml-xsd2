@@ -164,7 +164,7 @@ public static class UiSlab
             Add("border", border.ToString());
         }
         var click = SerializeOnClick(o.OnClick, arena);
-        if (click != null) Add("onClick", click);
+        if (click != null) Add("onInputWhileHovered", click);
         var hover = SerializeOnHover(o.OnHover, arena);
         if (hover != null) Add("onHover", hover);
         AddStr("group", o.Container);

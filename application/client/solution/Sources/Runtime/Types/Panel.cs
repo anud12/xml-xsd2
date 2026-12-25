@@ -21,7 +21,7 @@ public struct Panel
     public string? LayoutJson;
     public Panel[]? Children;
     public string[]? ChildIds;
-    public PanelOnClickHandler? OnClick;
+    public PanelOnClickHandler? OnInputWhileHovered;
     public PanelContent? Content;
     public Hover? Hover;
     public string? HoverEmitAction;

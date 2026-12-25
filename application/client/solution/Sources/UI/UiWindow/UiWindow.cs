@@ -44,9 +44,9 @@ public partial class UiWindow : Control, IControlDuplicateState
     Vector2 _windowExplicitSize = Vector2.Zero; // (0,0) = size to content
     bool _isWindow;
     // True when this node is a division (panel): a non-surface layout node that
-    // lives inside a host window. Its onClick uses a pass-through MouseFilter so
-    // the host's edge/corner resize drags reach the host, and it suppresses its
-    // own onClick over the host's resize zones.
+    // lives inside a host window. Its onInputWhileHovered uses a pass-through
+    // MouseFilter so the host's edge/corner resize drags reach the host, and it
+    // suppresses its own handler over the host's resize zones.
     bool _isDivision;
 
     // User-resizable (resizable: { horizontal, vertical, keepAspectRatio }
@@ -78,8 +78,8 @@ public partial class UiWindow : Control, IControlDuplicateState
     // Parsed layout of this div/window (drives box vs grid).
     UiGrid.UiGridLayoutSpec _layoutSpec = new();
     // Interactivity.
-    string? _onClickAction;
-    string? _onClickStepsJson;
+    string? _onInputAction;
+    string? _onInputStepsJson;
     // The container this panel represents; the click cursor cell resolves from
     // its sizeX/sizeY rather than the declared layout tracks.
     string? _spatialGroupId;
