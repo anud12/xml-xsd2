@@ -22,8 +22,14 @@ pub struct RouteState {
     pub goal: Option<(i64, i64)>,
     /// The group whose `sizeX`/`sizeY` bound the A* search (route-local).
     pub group: String,
-    /// Q16.16 GTU of path per tick. `<= 0` means "try, then stop".
+    /// Q16.16 GTU of path per tick. `<= 0` means "try, then stop". Written
+    /// only when the `setGoal` target carries a speed override; otherwise the
+    /// blueprint's required `speed` lambda supplies the per-tick rate.
     pub speed: i64,
+    /// True when `speed` is a per-order override from `setGoal` (the config
+    /// `speed` lambda is the source when absent).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub speed_override: bool,
     /// Resolved A* waypoints, start first, goal last. Empty until resolved.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub polyline: Vec<(i64, i64)>,

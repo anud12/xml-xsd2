@@ -7,6 +7,7 @@ mod accessors; mod clear; mod export; mod hot_reload; mod markers;
 mod persist; mod scheduled; mod active_plans; mod sector;
 mod entity;
 pub mod area; pub mod area_query;
+pub mod collision;
 
 pub use accessors::*; pub use clear::*; pub use export::*;
 pub use hot_reload::*;
@@ -17,6 +18,11 @@ pub use area_query::{
     entity_area, entity_area_ids, memberships,
     entities_inside_area,
     set_entity_area, world_pieces,
+};
+pub use collision::{
+    clear_world_tables, narrow_tests, occupancy_candidates, rasterize_blocked,
+    reset_narrow_tests, world_table, world_union, with_table, AREA_PREFIX, Contact, Mover,
+    Walker, WorldTable,
 };
 
 static INIT: Once = Once::new();

@@ -18,6 +18,17 @@ pub fn clear_state() {
     *super::active_plans().lock().unwrap() = Vec::new();
     super::sector_grids().lock().unwrap().clear();
     super::entity_map().lock().unwrap().clear();
+    super::collision::clear_world_tables();
+    // The JS-side per-static verdict registry (globalThis.__pfCollisionConfigs,
+    // stamped at view build, keyed by entity id) outlives the Rust state: a
+    // recycled entity id must not inherit the pre-clear verdict until the
+    // next view rebuild. Drop it in the persistent context (when one exists;
+    // a reinstall/reload builds a fresh context and needs no hook).
+    if let Some(ctx) = crate::js_executor::sim_ctx::ctx() {
+        let _ = crate::js_executor::sim_ctx::sim_with(ctx, |c| {
+            let _ = c.eval::<(), _>("delete globalThis.__pfCollisionConfigs;");
+        });
+    }
     super::elapsed_time_units().store(0, Ordering::SeqCst);
     super::persisted_flag().store(false, Ordering::SeqCst);
 }

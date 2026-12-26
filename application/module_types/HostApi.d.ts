@@ -4,6 +4,8 @@ import {StringReadOnlyExpression, StringReadOnlyExpressionApi} from "./primitive
 import {StringBlueprintApi} from "./primitives/stringBlueprint";
 import {NumberBlueprintApi} from "./primitives/numberBlueprint";
 import {EntityBlueprintApi} from "./primitives/entityBlueprint";
+import {AreaExpressionApi} from "./primitives/areaExpression";
+import {ListReadOnlyExpressionApi} from "./primitives/ListExpression";
 import {MaybeReadOnlyExpressionApi} from "./primitives/maybeExpression";
 import {TemporalExpressionApi} from "./primitives/temporalExpression";
 import {SetEffectFunction, EffectReadOnlyExpression} from "./dataExpression/Effect";
@@ -54,6 +56,10 @@ export type HostApi = {
     numberBlueprint: NumberBlueprintApi,
     entityBlueprint: EntityBlueprintApi,
     extensions: ExtensionsApi,
+    /** Collision area factory (entity-local, center-anchored polygons). */
+    area: AreaExpressionApi,
+    /** Literal list constructor (used e.g. by the pathfinding `getArea` lambda). */
+    list: ListReadOnlyExpressionApi,
     maybe: MaybeReadOnlyExpressionApi,
     temporal: TemporalExpressionApi,
 

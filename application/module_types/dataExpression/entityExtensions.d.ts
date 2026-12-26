@@ -2,8 +2,11 @@ import {NumberReadOnlyExpression} from "../primitives/numberExpression";
 import {StringReadOnlyExpression} from "../primitives/stringExpression";
 import {MaybeReadOnlyExpression} from "../primitives/maybeExpression";
 import {ConditionReadOnlyExpression} from "../primitives/conditionExpression";
+import {AreaReadOnlyExpression} from "../primitives/areaExpression";
+import {ListReadOnlyExpression} from "../primitives/ListExpression";
 import {Expression} from "../Expression";
-import {EntityMutableExpression} from "./Entity";
+import {EntityFilter} from "../EntityFilter";
+import {EntityMutableExpression, EntityReadOnlyExpression} from "./Entity";
 
 export type Vector2Expression = { x: NumberReadOnlyExpression; y: NumberReadOnlyExpression };
 
@@ -27,17 +30,23 @@ export type Vector2Blueprint<Key extends string = string> = {
 };
 
 /**
- * A move target for the pathfinding extension: the group whose `sizeX`/`sizeY`
- * bound the A* search, the goal cell, and the per-tick speed in GTU (Q16.16
- * fixed point in the runtime store; fractional speeds keep their sub-GTU
- * residue in the route's arc progress). `setGoal` accepts number expressions
- * or plain numbers for `x`/`y`/`speed`.
+ * A move target for the pathfinding extension: the goal cell, an optional
+ * label, and an optional per-tick speed override in GTU (Q16.16 fixed point
+ * in the runtime store; fractional speeds keep their sub-GTU residue in the
+ * route's arc progress).
+ *
+ * `groupId` is an OPTIONAL LABEL — it no longer addresses the walk world's
+ * bounds (extent and traversability come from the declared collision areas,
+ * see `PathfindingBlueprintConfig.entities`); existing `setGoal` calls keep
+ * working. `speed` is likewise an optional OVERRIDE: the blueprint's required
+ * `speed` lambda supplies the per-tick rate when `speed` is omitted.
+ * `setGoal` accepts number expressions or plain numbers for `x`/`y`/`speed`.
  */
 export type RouteTarget = {
-  groupId: StringReadOnlyExpression;
+  groupId?: StringReadOnlyExpression;
   x: NumberReadOnlyExpression;
   y: NumberReadOnlyExpression;
-  speed: NumberReadOnlyExpression;
+  speed?: NumberReadOnlyExpression;
 };
 
 /**
@@ -59,17 +68,45 @@ export type RouteTarget = {
  */
 /**
  * Input config for `runtime.extensions.pathfinding`. The factory stamps the
- * `__family` discriminator and the resolved `__initial` pair onto the returned
- * blueprint, so callers do NOT pass `__family` (mirrors the vector2 factory,
- * whose config is its output type).
+ * `__family` discriminator, the resolved `__initial` pair, and the collision
+ * surface (`entities` / `speed` / `collision`) onto the returned blueprint.
+ *
+ * `entities` is the TOTAL participant set of this pathfinding world, as a
+ * filter expression: occupancy rasterization, contact pairing and the
+ * broad-phase all iterate the entities this filter selects — nothing else.
+ * Evaluated PER TICK (the conditions themselves are fixed at declaration).
+ *
+ * `speed` is REQUIRED: the entity's movement rate in units per tick, the
+ * walker's rate source (no default, no silent fallback). Per-order overrides
+ * on `setGoal` stay available (optional).
+ *
+ * `collision` (optional) carries the per-entity collision surface:
+ * `getArea(entity)` registers the entity's collision areas under reserved
+ * names (absent/empty ⇒ the entity collides with NOTHING); `isStatic(mover)`
+ * is the static side — a mover routes around a static whose encounter
+ * condition holds for it and passes through otherwise (undeclared ⇒ static,
+ * blocks).
  */
 export type PathfindingBlueprintConfig<Key extends string = string> = {
   key: Key;
   initial: { x: NumberReadOnlyExpression; y: NumberReadOnlyExpression };
+  entities: EntityFilter;
+  speed: (entity: EntityReadOnlyExpression) => NumberReadOnlyExpression;
+  collision?: {
+    getArea?: (entity: EntityReadOnlyExpression) => ListReadOnlyExpression<AreaReadOnlyExpression>;
+    isStatic?: (mover: EntityReadOnlyExpression) => ConditionReadOnlyExpression<Expression>;
+  };
   state?: {
     x?: (entity: EntityMutableExpression, next: NumberReadOnlyExpression) => void;
     y?: (entity: EntityMutableExpression, next: NumberReadOnlyExpression) => void;
     goal?: (entity: EntityMutableExpression, goal: MaybeReadOnlyExpression<RouteTarget>) => void;
+    /**
+     * Fires per movement step (same cadence as x/y) and on the clear
+     * transition (false). `next` is the moving FLAG VALUE — the existing
+     * condition primitive; the lambda may transform it into a number for the
+     * numeric store.
+     */
+    isMoving?: (entity: EntityMutableExpression, next: ConditionReadOnlyExpression<Expression>) => void;
   };
 };
 
@@ -179,23 +216,28 @@ export type PathfindingReadOnlyExtensionExpression = {
  * three state-machine ops. There is NO action phase for pathfinding — actions
  * only emit effects.
  *
- * `setGoal(target)` stores the goal (and the route-local group/speed) and
- * fires `state.goal` present ONLY on a set transition. Setting the same goal
- * while its route is active is a no-op (no callback, no re-path). Setting a
- * different goal clears any resolved route so the next `advance` re-resolves
- * from the current cell.
+ * `setGoal(target)` stores the goal (and the route-local group label / speed
+ * override) and fires `state.goal` present ONLY on a set transition. Setting
+ * the same goal while its route is active is a no-op (no callback, no
+ * re-path). Setting a different goal clears any resolved route so the next
+ * `advance` re-resolves from the current cell. `target.speed` is an optional
+ * override — the blueprint's required `speed` lambda supplies the per-tick
+ * rate when it is omitted.
  *
  * `clearGoal()` clears goal and route; `state.goal` fires empty only when a
  * goal was actually set.
  *
- * `advance()` performs ONE state-machine transition: lazy A* resolve
- * when the goal has no route, then one tick of Q16-arc stepping along the
- * polyline (exact landings on waypoints and on the goal). The grid is
- * unobstructed inside the group's sizeX×sizeY bounds (goal clamped into
- * bounds) — obstacle and collision blocking is not modelled yet. Speed <= 0
- * is "try, then stop": no motion, goal and route cleared with an empty
- * `state.goal` fire. After each position write `state.x`/`state.y` fire; the
- * polyline itself never escapes to module code.
+ * `advance()` performs ONE state-machine transition: lazy A* resolve when
+ * the goal has no route, then one tick of Q16-arc stepping along the polyline
+ * (exact landings on waypoints and on the goal). The walk world is the union
+ * of the declared collision areas of the `entities`-selected participants (a
+ * cell is traversable iff it lies inside one); occupancy (the participants'
+ * areas rasterized at their live positions, the mover excluded) blocks
+ * mid-walk through the contact pipeline (bump / glide), and goals outside the
+ * world clamp to the nearest in-world cell. Speed <= 0 is "try, then stop":
+ * no motion, goal and route cleared with an empty `state.goal` fire. After
+ * each position write `state.x`/`state.y` fire (and `state.isMoving` with the
+ * moving flag); the polyline itself never escapes to module code.
  */
 export type PathfindingEffectExtensionExpression = PathfindingReadOnlyExtensionExpression & {
   setGoal: (target: RouteTarget) => void;

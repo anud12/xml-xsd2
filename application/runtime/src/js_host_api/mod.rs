@@ -62,6 +62,12 @@ pub fn install_host_api(ctx: &Context) -> Result<()> {
         // Register the entityBlueprint factory (globalThis.__entityBlueprintFactory)
         // so the hostApi builders can install runtime.entityBlueprint.
         script_blueprint::host_api_script_entity_blueprint(),
+        // Register the area factory (globalThis.__areaFactory) so the hostApi
+        // builders can install runtime.area (the collision-area primitive).
+        script_blueprint::host_api_script_area(),
+        // Register the list factory (globalThis.__listFactory) so the hostApi
+        // builders can install runtime.list (the literal-list constructor).
+        script_blueprint::host_api_script_list(),
         script_emit::host_api_script_part1(),
         script_emit::host_api_script_emit(),
         script_rest::host_api_script_rest().as_str(),

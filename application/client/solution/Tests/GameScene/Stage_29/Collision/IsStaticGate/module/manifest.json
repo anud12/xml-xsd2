@@ -1,0 +1,6 @@
+{
+  "id": "module",
+  "name": "collision-is-static-gate",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

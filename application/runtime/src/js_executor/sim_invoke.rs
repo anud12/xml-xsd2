@@ -87,5 +87,11 @@ if (globalThis.__numberBlueprintFactory) {
 if (globalThis.__entityBlueprintFactory) {
   hostApi.runtime.entityBlueprint = globalThis.__entityBlueprintFactory.create();
 }
+if (globalThis.__areaFactory) {
+  hostApi.runtime.area = globalThis.__areaFactory.create();
+}
+if (globalThis.__listFactory) {
+  hostApi.runtime.list = globalThis.__listFactory.create();
+}
 "#
 }

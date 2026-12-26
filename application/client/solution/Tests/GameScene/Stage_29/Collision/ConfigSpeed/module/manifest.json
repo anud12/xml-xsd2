@@ -1,0 +1,6 @@
+{
+  "id": "module",
+  "name": "collision-config-speed",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

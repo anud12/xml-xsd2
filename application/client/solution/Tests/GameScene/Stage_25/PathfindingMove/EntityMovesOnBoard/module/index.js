@@ -1,13 +1,14 @@
 /** @type {ModuleEntrypoint} */
 export default (hostApi) => {
   const runtime = hostApi.runtime
-  const { string, number, maybe } = runtime
+  const { string, number, maybe, area, list, condition } = runtime
   const idFilter = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
   // The emit payload carries the unit as a plain id string (the pending /
   // replay pipeline stashes the raw JSON, so a string survives verbatim);
   // normalize proxies to their id if one ever arrives instead.
 
-  // 10x10 cell grid: sizeX/sizeY are the INCLUSIVE maximum cells (0..9).
+  // 10x10 cell grid: the walk world is the map's declared board area
+  // (cells 0..9); the sizeX/sizeY bounds group left the collision path.
   // unit-1 is declared first so the group's entityListMap can carry the
   // entity expression directly (it serializes to its id on the wire, the
   // same value the plain id string produced before).
@@ -19,7 +20,10 @@ export default (hostApi) => {
   runtime.setEntity({
     id: string.of("map"),
     entityListMap: { members: [unit1] },
-    numberMap: { sizeX: number.of(9), sizeY: number.of(9) },
+    // The walk world's centre: the declared board area (below) is
+    // anchored here, so the rectangle covers exactly cells 0..9. The
+    // sizeX/sizeY bounds group left the collision path.
+    numberMap: { x: number.of(4.5), y: number.of(4.5) },
   })
 
   // Frozen-design blueprint: state.x/y publish the per-step position,
@@ -27,6 +31,25 @@ export default (hostApi) => {
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
+    // The TOTAL participant set of this pathfinding world, as a filter
+    // expression: occupancy rasterization, contact pairing and the
+    // broad-phase all iterate the entities this filter selects. Evaluated
+    // per tick against the live store (the conditions are static).
+    entities: { or: [idFilter("map"), idFilter("unit-1")] },
+    // Units per tick for this entity (the walker's rate source; the
+    // per-order setGoal speed stays an optional override).
+    speed: (entity) => number.of(1),
+    collision: {
+      // The board is the map's declared area — the static board rectangle
+      // that replaces the sizeX/sizeY bounds group; the units carry no
+      // footprint (they collide with nothing).
+      getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
+        .ifTrue(() => list.of(area.fromRectangle(10, 10)))
+        .or(() => list.of()),
+      // The board IS the walk world: it never blocks (static footprints
+      // block by default; the world rectangle opts out).
+      isStatic: () => condition.of(false),
+    },
     state: {
       x: (entity, next) => entity.number_map.put("worldX", () => maybe.of(next)),
       y: (entity, next) => entity.number_map.put("worldY", () => maybe.of(next)),

@@ -164,6 +164,12 @@ if (globalThis.__numberBlueprintFactory) {
 if (globalThis.__entityBlueprintFactory) {
   hostApi.runtime.entityBlueprint = globalThis.__entityBlueprintFactory.create();
 }
+if (globalThis.__areaFactory) {
+  hostApi.runtime.area = globalThis.__areaFactory.create();
+}
+if (globalThis.__listFactory) {
+  hostApi.runtime.list = globalThis.__listFactory.create();
+}
 // Wire the live .ui node factories from the persistent __uiHost layer so the
 // module's hostApi.ui.panel/field/window calls register real nodes.
 (function(){

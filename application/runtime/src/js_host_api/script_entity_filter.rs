@@ -451,6 +451,14 @@ pub fn host_api_script_entity_filter() -> &'static str {
         // mutable entities. The action phase yields NO pathfinding mutation
         // ops (actions only emit effects) — reads remain, per the mode table.
         pathfinding: function (blueprint, mode) {
+          // Stamp this declaration's collision surface on the entity, so a
+          // walker can consult the STATIC's own isStatic verdict per
+          // encounter (a separately configured static instance — the §2a
+          // rockAnchor pattern — overrides the shared config's default).
+          if (blueprint.collision) {
+            var reg = globalThis.__pfCollisionConfigs || (globalThis.__pfCollisionConfigs = {});
+            reg[id] = blueprint.collision;
+          }
           function routeState() {
             if (!globalThis.__nativePathState) throw new Error('runtime.extensions: pathfinding requires the native entity bridge');
             return JSON.parse(globalThis.__nativePathState(id, blueprint.key));
@@ -505,36 +513,120 @@ pub fn host_api_script_entity_filter() -> &'static str {
             }
             function routeTargetOf(t) {
               if (!t || typeof t !== 'object') throw new Error('runtime.extensions: pathfinding target must be { groupId, x, y, speed }');
-              var groupId = globalThis.__entityId(t.groupId);
-              if (typeof groupId !== 'string' || groupId.length === 0) {
+              // groupId is an optional label (it no longer addresses the walk
+              // world's bounds); speed is an optional per-order override — the
+              // blueprint's required speed lambda supplies the rate.
+              var groupId = t.groupId === undefined || t.groupId === null ? '' : globalThis.__entityId(t.groupId);
+              if (groupId !== '' && (typeof groupId !== 'string' || groupId.length === 0)) {
                 throw new Error('runtime.extensions: pathfinding target must carry a non-empty groupId');
               }
               return {
                 groupId: groupId,
                 x: finiteNumber(t.x, 'x'),
                 y: finiteNumber(t.y, 'y'),
-                speed: finiteNumber(t.speed, 'speed')
+                speed: t.speed === undefined || t.speed === null ? undefined : finiteNumber(t.speed, 'speed')
               };
             }
             operations.setGoal = function (t) {
               var target = routeTargetOf(t);
-              var r = JSON.parse(globalThis.__nativePathSetGoal(id, blueprint.key, target.groupId, Math.trunc(target.x), Math.trunc(target.y), target.speed));
+              var r = JSON.parse(globalThis.__nativePathSetGoal(id, blueprint.key, target.groupId, Math.trunc(target.x), Math.trunc(target.y), target.speed === undefined ? NaN : target.speed));
               if (r.fired === 'set') fireGoal(presentMaybe(targetView(r), targetView(r)));
             };
             operations.clearGoal = function () {
-              var r = JSON.parse(globalThis.__nativePathClearGoal(id, blueprint.key));
+              var r = JSON.parse(globalThis.__nativePathClearGoal(id, blueprint.key, blueprint.__instance || ''));
               if (r.fired) fireGoal(absentMaybe);
             };
-            // The grid is unobstructed inside the bounds: advance() takes no
-            // argument (the blocked-cell channel was removed pending the
-            // collision redesign).
+            // One tick: per-tick filter evaluation (the entities filter is
+            // fixed at declaration; the predicates re-run against live store
+            // state), collision-area registration under reserved names, the
+            // effective rate (per-order override or the config speed lambda),
+            // the isStatic encounter verdict, then the native §3b tick
+            // pipeline + A* step.
             operations.advance = function () {
-              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key));
-              if (r.step) firePosition(r.x, r.y);
+              var participants = [];
+              var arg = globalThis.__normalizeEntityFilter
+                ? globalThis.__normalizeEntityFilter(blueprint.entities)
+                : { malformed: true };
+              if (!arg.malformed && globalThis.__evalEntityFilter) {
+                globalThis.__evalEntityFilter(blueprint.entities, false)
+                  .map(function (e) { return e.value; })
+                  .forEach(function (v) {
+                    if (typeof v === 'string' && participants.indexOf(v) < 0) participants.push(v);
+                  });
+              }
+              // getArea per participant, registered under reserved names
+              // (absent / empty => the entity collides with nothing; stale
+              // higher indices are cleared).
+              if (globalThis.__nativeSetArea) {
+                var getArea = blueprint.collision && blueprint.collision.getArea;
+                participants.forEach(function (pid) {
+                  var areas = [];
+                  if (typeof getArea === 'function') {
+                    try {
+                      var made = getArea(globalThis.__entityProxy(pid));
+                      if (Array.isArray(made)) areas = made;
+                      else if (made && typeof made.forEach === 'function') made.forEach(function (a) { areas.push(a); });
+                    } catch (e) { areas = []; }
+                  }
+                  var polys = (globalThis.__readEntity(pid) || {}).polygons || {};
+                  Object.keys(polys).forEach(function (name) {
+                    if (name.indexOf('__collision:') === 0) {
+                      var idx = parseInt(name.slice('__collision:'.length), 10);
+                      if (!(idx < areas.length)) globalThis.__nativeSetArea(pid, name, '[]');
+                    }
+                  });
+                  for (var i = 0; i < areas.length; i++) {
+                    var pts = areas[i] && areas[i].__points;
+                    globalThis.__nativeSetArea(pid, '__collision:' + i, JSON.stringify(Array.isArray(pts) ? pts : []));
+                  }
+                });
+              }
+              // The effective rate: the per-order override, else the config
+              // speed lambda (the walker's rate source). The lambda's result
+              // is a number expression wrapper OR a raw number (the sim-entry
+              // shim's number.of is the identity) — unwrap both.
+              var st = routeState();
+              var rate;
+              if (st.speed_override) {
+                rate = st.speed / 65536;
+              } else {
+                var v = blueprint.speed(globalThis.__entityProxy(id));
+                var raw = v && typeof v === 'object'
+                  ? (v._raw !== undefined ? v._raw : v.value)
+                  : v;
+                rate = typeof raw === 'number' && isFinite(raw) ? raw : 0;
+              }
+              // The isStatic encounter verdicts: each static candidate's OWN
+              // stamped config wins; the mover's config is the shared-world
+              // fallback; undeclared => static (blocks).
+              var verdicts = {};
+              var ownIsStatic = blueprint.collision && typeof blueprint.collision.isStatic === 'function'
+                ? blueprint.collision.isStatic : null;
+              participants.forEach(function (pid) {
+                var reg = globalThis.__pfCollisionConfigs && globalThis.__pfCollisionConfigs[pid];
+                var fn = reg && typeof reg.isStatic === 'function' ? reg.isStatic : ownIsStatic;
+                var holds = true;
+                if (fn) {
+                  try { holds = globalThis.__condToBool(fn(globalThis.__entityProxy(id))); } catch (e) { holds = true; }
+                }
+                verdicts[pid] = holds;
+              });
+              var world = JSON.stringify({ participants: participants, static_verdicts: verdicts });
+              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key, blueprint.__instance || '', Math.round(rate * 65536), world));
+              var state = blueprint.state || {};
+              if (r.step) {
+                firePosition(r.x, r.y);
+                // The moving flag fires per movement step (the x/y cadence).
+                if (typeof state.isMoving === 'function') state.isMoving(entity, conditionOf(true));
+              }
               // Goal-empty fires on arrival (route done, goal retained inert)
               // and on any clear transition (clearGoal-equivalent inside
-              // advance: speed<=0 stop, or the exhausted-open-set clear).
-              if (r.arrived || r.goal_cleared) fireGoal(absentMaybe);
+              // advance: speed<=0 stop, or the exhausted-open-set clear);
+              // the moving flag clears with the walk.
+              if (r.arrived || r.goal_cleared) {
+                fireGoal(absentMaybe);
+                if (typeof state.isMoving === 'function') state.isMoving(entity, conditionOf(false));
+              }
             };
           }
           return operations;

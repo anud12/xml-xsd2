@@ -1,0 +1,6 @@
+{
+  "id": "module",
+  "name": "collision-bump-wait-release",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

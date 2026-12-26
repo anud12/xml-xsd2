@@ -1,0 +1,6 @@
+{
+  "id": "module",
+  "name": "collision-head-on-hold",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

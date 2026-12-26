@@ -293,7 +293,9 @@ public static class RuntimeInterop
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
     private static extern void runtime_emit_action_args(
         [MarshalAs(UnmanagedType.LPStr)] string action,
-        ref ActionArgs args);
+        ref int count,
+        IntPtr keys,
+        IntPtr values);
 
     public static void emitAction(string action)
         => emitAction(action, "{}");
@@ -326,13 +328,9 @@ public static class RuntimeInterop
             var valArr = GCHandle.Alloc(values, GCHandleType.Pinned);
             try
             {
-                var block = new ActionArgs
-                {
-                    count = pairs.Count,
-                    keys = keyArr.AddrOfPinnedObject(),
-                    values = valArr.AddrOfPinnedObject(),
-                };
-                runtime_emit_action_args(action, ref block);
+                var count = pairs.Count;
+                runtime_emit_action_args(action, ref count,
+                    keyArr.AddrOfPinnedObject(), valArr.AddrOfPinnedObject());
             }
             finally
             {
