@@ -58,6 +58,20 @@ offset_right = 410.0
 offset_bottom = 44.0
 text = "Pause"
 
+[node name="SeedLabel" type="Label" parent="uiLayers/coreUI" unique_id=731285604]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 14.0
+offset_right = -16.0
+offset_bottom = 40.0
+grow_horizontal = 0
+text = "Seed: -"
+horizontal_alignment = 2
+mouse_filter = 2
+
 [node name="moduleUI" type="Control" parent="uiLayers" unique_id=1563903417]
 z_index = 2
 layout_mode = 1

@@ -77,6 +77,12 @@ public partial class Game : Node {
             moduleUI.AddChild(root);
         }
 
+        // Show the effective random seed (decimal + hex) so any run can be
+        // reproduced exactly from the game screen.
+        uint seed = SEED ?? 0x7FFFFFFF;
+        GetNode<Label>("uiLayers/coreUI/SeedLabel").Text =
+            $"Seed: {seed} (0x{seed:X8})";
+
         // Settings button is available in both game and test modes.
         GetNode<Button>("uiLayers/coreUI/SettingsButton").Pressed += OnSettingsButton;
         GetNode<Button>("uiLayers/coreUI/ActionsButton").Pressed += ToggleActionsWindow;
