@@ -280,16 +280,12 @@ public static class RuntimeInterop
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
     private static extern void runtime_emit_action([MarshalAs(UnmanagedType.LPStr)] string action);
 
-    // Mirrors the Rust ActionArgs: count key strings (NUL-terminated, list of
-    // pointers) + count f64 values, parallel and deterministic by key order.
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ActionArgs
-    {
-        public int count;
-        public IntPtr keys;
-        public IntPtr values;
-    }
-
+    // Mirrors the Rust signature: (action, *count, *keys, *values) — the
+    // count key strings (NUL-terminated, list of pointers) + count f64
+    // values, parallel and deterministic by key order. NOTE: the fields are
+    // passed as separate pointer arguments, NOT as a struct — the x64 calling
+    // convention passes them in distinct registers (RDX/R8/R9), so a packed
+    // struct ref would leave the keys/values registers unread.
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
     private static extern void runtime_emit_action_args(
         [MarshalAs(UnmanagedType.LPStr)] string action,

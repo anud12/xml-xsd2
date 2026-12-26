@@ -203,8 +203,12 @@ public partial class UiWindow
     /// DispatchKeyInput).
     void OnGuiInput(InputEvent evt)
     {
+        // The event Position is viewport-relative; derive the node-local
+        // position from the global one through the full transform chain so
+        // offset/zoomed (camera) windows resolve click geometry exactly like
+        // the layered pass-through router does.
         if (evt is InputEventMouseButton mb)
-            EmitInputMouseButton(mb, mb.Position, mb.GlobalPosition);
+            EmitInputMouseButton(mb, GetGlobalTransformWithCanvas().AffineInverse() * mb.GlobalPosition, mb.GlobalPosition);
         else if (evt is InputEventMouseMotion mm)
             EmitInputMouseMotion(mm);
     }

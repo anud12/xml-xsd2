@@ -862,10 +862,17 @@ function (root) {
                 matched.forEach(function (eid) {
                     (byEntity[eid] || []).forEach(function (id) { itemIds.push(id); });
                 });
-                node.children.splice.apply(node.children, [j, 1].concat(itemIds));
-                changed = true;
-                i--;
-                break;
+                if (itemIds.length > 0) {
+                    node.children.splice.apply(node.children, [j, 1].concat(itemIds));
+                    changed = true;
+                    i--;
+                    break;
+                }
+                // No items this expansion: keep the marker in place so later ticks
+                // can still find the view. resetEntityViews only restores markers
+                // where items existed, so a view whose filter matched nothing would
+                // otherwise lose its marker permanently (the splice above consumed
+                // it even with an empty item list).
             }
             if (changed) i--;
         }
@@ -1318,6 +1325,17 @@ function (root) {
                     if (position[key] != null) captured[key] = progressFieldRef(position[key], entityId, key);
                 });
                 var options = { entity: entityId, trackPos: captured, panel: normalizeOverflowOptions(resolveBorderOptions(resolveHoverOptions(normalizeOptions(panel || {})))) };
+                // Items are registered directly, bypassing the wrapped ui.window
+                // factory whose prewire stashes JS onInputWhileHovered handlers
+                // behind the "__jsHandler" marker; prep the item's handler here
+                // so input routes through runtime_ui_js_input like every other
+                // handler.
+                if (options.panel && typeof options.panel.onInputWhileHovered === 'function') {
+                    if (root.__uiInputHandlers) {
+                        root.__uiInputHandlers[id] = options.panel.onInputWhileHovered;
+                        options.panel = Object.assign({}, options.panel, { onInputWhileHovered: '__jsHandler' });
+                    }
+                }
                 var item = nodes[id];
                 if (item) item.options = Object.assign({}, item.options, options);
                 else item = register({ id: id, kind: 'window', options: options, children: [] });

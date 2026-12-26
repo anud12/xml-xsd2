@@ -617,7 +617,10 @@ pub fn host_api_script_entity_filter() -> &'static str {
                 var fn = reg && typeof reg.isStatic === 'function' ? reg.isStatic : ownIsStatic;
                 var holds = true;
                 if (fn) {
-                  try { holds = globalThis.__condToBool(fn(globalThis.__entityProxy(id))); } catch (e) { holds = true; }
+                  // The verdict is the PARTICIPANT's own encounter verdict
+                  // (its own stamped config, else the shared config's),
+                  // evaluated against the participant — not the mover.
+                  try { holds = globalThis.__condToBool(fn(globalThis.__entityProxy(pid))); } catch (e) { holds = true; }
                 }
                 verdicts[pid] = holds;
               });

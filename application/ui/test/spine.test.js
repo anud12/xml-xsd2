@@ -685,7 +685,17 @@ test('ui.entityView drops items the filter no longer matches', () => {
     assert.ok(!host.snapshot().some((n) => n.id === 'a'), 'dropped item removed');
     keep.b = false;
     tick();
-    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, []);
+    // The last match dropped: the item is gone, but the view's marker stays
+    // in place — resetEntityViews only restores markers where items existed,
+    // so consuming the marker here would lose the view for good. A filter
+    // that matches nothing (e.g. a selection view while nothing is selected)
+    // must keep its marker so a later match re-materializes the items.
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, ['$$entityView:roster']);
+
+    // The surviving marker re-materializes items on a later match.
+    keep.b = true;
+    tick();
+    assert.deepStrictEqual(host.snapshot().find((n) => n.id === 'field').children, ['b']);
   } finally {
     delete globalThis.__entityIds; delete globalThis.__entityProxy; delete globalThis.__evalFilterArg;
   }
