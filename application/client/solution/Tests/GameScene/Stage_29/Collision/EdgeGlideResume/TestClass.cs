@@ -54,12 +54,12 @@ public partial class TestClass : Steps {
         // Command both walks: unit-2 crossing from the north FIRST (one
         // action per iteration — the effect input stash is keyed by effect
         // NAME, so back-to-back emissions would overwrite), then unit-1
-        // east along y=5.
-        RuntimeInterop.emitAction("move-2", "{\"x\":3,\"y\":8}");
+        // east along y=240.
+        RuntimeInterop.emitAction("move-2", "{\"x\":144,\"y\":384}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-00
-        RuntimeInterop.emitAction("move-1", "{\"x\":9,\"y\":5}");
+        RuntimeInterop.emitAction("move-1", "{\"x\":432,\"y\":240}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-01
@@ -99,8 +99,8 @@ public partial class TestClass : Steps {
                 var (cp1, cp2) = history[^1];
                 var (qp1, qp2) = history[^2];
                 var (qg1, qg2) = goalHistory[^2];
-                var u1Held = cp1 == qp1 && qg1 != "" && cp1 != (0.0, 5.0) && cp1 != (9.0, 5.0);
-                var u2Held = cp2 == qp2 && qg2 != "" && cp2 != (5.0, 0.0) && cp2 != (3.0, 8.0);
+                var u1Held = cp1 == qp1 && qg1 != "" && cp1 != (0.0, 240.0) && cp1 != (432.0, 240.0);
+                var u2Held = cp2 == qp2 && qg2 != "" && cp2 != (240.0, 0.0) && cp2 != (144.0, 384.0);
                 if (u1Held || u2Held) {
                     holdShot = true;
                     // The held state S_t is the PREVIOUS iteration's capture.
@@ -131,13 +131,13 @@ public partial class TestClass : Steps {
             var (p1, p2) = history[i];
             var (q1, q2) = history[i - 1];
             var (g1, g2) = goalHistory[i - 1];
-            var u1Held = p1 == q1 && g1 != "" && p1 != (0.0, 5.0) && p1 != (9.0, 5.0);
-            var u2Held = p2 == q2 && g2 != "" && p2 != (5.0, 0.0) && p2 != (3.0, 8.0);
+            var u1Held = p1 == q1 && g1 != "" && p1 != (0.0, 240.0) && p1 != (432.0, 240.0);
+            var u2Held = p2 == q2 && g2 != "" && p2 != (240.0, 0.0) && p2 != (144.0, 384.0);
             if (u1Held || u2Held) {
                 // No interpenetration during the hold: the rendered
-                // positions stay >= 2 apart on at least one axis (the
+                // positions stay >= 96 apart on at least one axis (the
                 // clamped normal axis holds the touching distance).
-                var overlap = Math.Abs(p1.X - p2.X) < 2.0 && Math.Abs(p1.Y - p2.Y) < 2.0;
+                var overlap = Math.Abs(p1.X - p2.X) < 96.0 && Math.Abs(p1.Y - p2.Y) < 96.0;
                 Assertions.AssertThat(overlap).IsFalse();
                 holds++;
                 if (frozenWindow < 0) frozenWindow = i;
@@ -160,14 +160,14 @@ public partial class TestClass : Steps {
             CaptureIter();
         }
         var (u1, u2) = (Pos("unit-1"), Pos("unit-2"));
-        Assertions.AssertThat(u1 == (9.0, 5.0)).IsTrue();
-        Assertions.AssertThat(u2 == (3.0, 8.0)).IsTrue();
+        Assertions.AssertThat(u1 == (432.0, 240.0)).IsTrue();
+        Assertions.AssertThat(u2 == (144.0, 384.0)).IsTrue();
         Assertions.AssertThat(GoalX("unit-1")).IsEqual("");
         Assertions.AssertThat(GoalX("unit-2")).IsEqual("");
 
         // PER-NODE VIEWPORT — "final" (= the LAST captured iteration):
-        // both walks complete — unit-1 (red) at (9,5), unit-2 (blue) at
-        // (3,8); both gold goal markers cleared (parked off-board). The
+        // both walks complete — unit-1 (red) at (432,240), unit-2 (blue) at
+            // (144,384); both gold goal markers cleared (parked off-board). The
         // terminal board crop is the last iter set (printed below).
         GD.Print($"[label] final = iter-{(iter - 1):D2}");
         scene.AssertPanelThat("board")

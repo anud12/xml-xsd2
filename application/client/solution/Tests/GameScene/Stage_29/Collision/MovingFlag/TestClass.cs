@@ -26,8 +26,8 @@ public partial class TestClass : Steps {
         // Before the command: the flag rests at 0.
         Assertions.AssertThat(Moving("unit-1")).IsEqual("0");
 
-        // Command the walk: (0,0) -> (2,0).
-        RuntimeInterop.emitAction("move-1", "{\"x\":2,\"y\":0}");
+        // Command the walk: (0,0) -> (96,0).
+        RuntimeInterop.emitAction("move-1", "{\"x\":96,\"y\":0}");
 
         // ---- per-iteration visual trace -----------------------------
         // ONE crop set per walk iteration: expected/iter-<NN>/ (NN
@@ -55,8 +55,7 @@ public partial class TestClass : Steps {
         Assertions.AssertThat(Moving("unit-1")).IsEqual("1");
 
         // The "state" label's per-node invariants (= iter-00): mid-walk
-        // (the published flag is 1) the unit-1 marker (red) sits at cell
-        // (1,0) with its gold goal marker live at (2,0).
+        // (the published flag is 1) the unit-1 marker (red) sits at (48,0) with its gold goal marker live at (96,0).
         scene.AssertPanelThat("board")
             .ViewportIsSize(480, 480)
             .HasChildPanelNamed("marker-unit-1", c => c.IsPositionEqual(48, 0).ViewportIsSize(96, 96))

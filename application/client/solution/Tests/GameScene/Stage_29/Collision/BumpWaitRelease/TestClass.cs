@@ -51,55 +51,55 @@ public partial class TestClass : Steps {
             iter++;
         }
 
-        // Start positions: unit-1 off-lane at (5,2), unit-2 at (0,0).
-        AssertAt("unit-1", 5, 2);
+        // Start positions (world px): unit-1 off-lane at (240,96), unit-2 at (0,0).
+        AssertAt("unit-1", 240, 96);
         AssertAt("unit-2", 0, 0);
 
-        // unit-2 crosses the y=0 lane FIRST: its route resolves while the
+        // unit-2 crosses the y=0 lane (world px) FIRST: its route resolves while the
         // lane is clear (unit-1 stands off-lane), so the stored polyline is
         // the straight lane. (One action per iteration: the effect input
         // stash is keyed by effect NAME, so back-to-back emissions of the
         // same effect would overwrite.)
-        RuntimeInterop.emitAction("move-2", "{\"x\":9,\"y\":0}");
+        RuntimeInterop.emitAction("move-2", "{\"x\":432,\"y\":0}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        AssertAt("unit-2", 1, 0);
+        AssertAt("unit-2", 48, 0);
         CaptureIter(); // iter-00
 
-        // unit-1 walks SOUTH into the lane and stops at (5,0).
-        RuntimeInterop.emitAction("move-1", "{\"x\":5,\"y\":0}");
+        // unit-1 walks SOUTH into the lane and stops at (240,0).
+        RuntimeInterop.emitAction("move-1", "{\"x\":240,\"y\":0}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        AssertAt("unit-1", 5, 1);
-        AssertAt("unit-2", 2, 0);
+        AssertAt("unit-1", 240, 48);
+        AssertAt("unit-2", 96, 0);
         CaptureIter(); // iter-01
 
-        // t2: unit-1 arrived at (5,0) (the goal keys are removed by the
-        // goal-empty fire); unit-2 closes to (3,0).
+        // t2: unit-1 arrived at (240,0) (the goal keys are removed by the
+        // goal-empty fire); unit-2 closes to (144,0).
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        AssertAt("unit-1", 5, 0);
+        AssertAt("unit-1", 240, 0);
         Assertions.AssertThat(GoalX("unit-1")).IsEqual("");
-        AssertAt("unit-2", 3, 0);
+        AssertAt("unit-2", 144, 0);
         CaptureIter(); // iter-02
 
         // t3: unit-2 adjacent to the stopped unit-1 — the contact forms on
         // the next tick's pipeline.
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        AssertAt("unit-2", 4, 0);
+        AssertAt("unit-2", 192, 0);
         CaptureIter(); // iter-03
 
         // t4 + t5: the WAIT — unit-2 bumps the stopped unit-1 and holds at
-        // (4,0) (a solo unit-2 would be at (5,0)/(6,0) here).
+        // (192,0) (a solo unit-2 would be at (240,0)/(288,0) here).
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        AssertAt("unit-2", 4, 0);
+        AssertAt("unit-2", 192, 0);
         CaptureIter(); // iter-04
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        AssertAt("unit-2", 4, 0);
-        Assertions.AssertThat(GoalX("unit-2")).IsEqual("9");
+        AssertAt("unit-2", 192, 0);
+        Assertions.AssertThat(GoalX("unit-2")).IsEqual("432");
         CaptureIter(); // iter-05 == the "bump" label
 
         // PER-NODE VIEWPORT — "bump" (= iter-05) per-node invariants: the
@@ -115,7 +115,7 @@ public partial class TestClass : Steps {
         // RELEASE: the stop order clears unit-1's goal — unit-1 is no longer
         // contactable, the cause contact prunes and unit-2 resumes, walking
         // through the inert unit-1's cell. The RELEASE TICK renders the hold
-        // (4, 0); the resume steps start on the NEXT iteration.
+        // (192, 0); the resume steps start on the NEXT iteration.
         RuntimeInterop.emitAction("stop-1");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
@@ -127,24 +127,24 @@ public partial class TestClass : Steps {
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-08 == the "released" label
         var x2 = EntityInterop.GetEntityById("unit-2")!.X;
-        Assertions.AssertThat(x2 >= 6.0).IsTrue();
-        AssertAt("unit-1", 5, 0);
+        Assertions.AssertThat(x2 >= 288.0).IsTrue();
+        AssertAt("unit-1", 240, 0);
 
         // PER-NODE VIEWPORT — "released" (= iter-08) per-node invariant:
         // unit-2 (blue) has resumed past the inert unit-1 (red); the
         // walk-through overlap of the two 0.5-alpha checkers is the
         // visual proof of the release.
         scene.AssertPanelThat("board")
-            .HasChildPanelNamed("marker-unit-2", c => c.IsPositionEqual((float)(x2 * 48), 0));
+            .HasChildPanelNamed("marker-unit-2", c => c.IsPositionEqual((float)x2, 0));
 
-        // The walk completes: unit-2 arrives at (9,0).
+        // The walk completes: unit-2 arrives at (432,0).
         for (var i = 0; i < 4; i++) {
             RuntimeInterop.RunIteration(1);
             await runner.SimulateFrames(2);
             CaptureIter(); // iter-09 …
             if (GoalX("unit-2") == "") break;
         }
-        AssertAt("unit-2", 9, 0);
+        AssertAt("unit-2", 432, 0);
         Assertions.AssertThat(GoalX("unit-2")).IsEqual("");
     }
 }

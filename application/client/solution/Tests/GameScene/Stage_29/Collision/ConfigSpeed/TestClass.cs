@@ -28,9 +28,9 @@ public partial class TestClass : Steps {
             .EnsureDllAccessible().ProcessArchive();
         var scene = await AttachUiScene();
 
-        // Command the walk: (0,0) -> (6,0). The config speed lambda (3/tick)
+        // Command the walk: (0,0) -> (288,0). The config speed lambda (144/tick)
         // is the rate source — no per-order override.
-        RuntimeInterop.emitAction("move-1", "{\"x\":6,\"y\":0}");
+        RuntimeInterop.emitAction("move-1", "{\"x\":288,\"y\":0}");
 
         // ---- per-iteration visual trace -----------------------------
         // ONE crop set per walk iteration: expected/iter-<NN>/ (NN
@@ -51,25 +51,25 @@ public partial class TestClass : Steps {
             iter++;
         }
 
-        // t0: 3 cells in one tick.
+        // t0: 144 world units in one tick.
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        Assertions.AssertThat(Pos("unit-1") == (3.0, 0.0)).IsTrue();
-        Assertions.AssertThat(GoalX("unit-1")).IsEqual("6");
+        Assertions.AssertThat(Pos("unit-1") == (144.0, 0.0)).IsTrue();
+        Assertions.AssertThat(GoalX("unit-1")).IsEqual("288");
 
         // The "state" label's per-node invariants (= iter-00): after the
-        // first tick the unit-1 marker (red) sits at cell (3,0) and its
-        // gold goal marker is live at (6,0).
+        // first tick the unit-1 marker (red) sits at (144,0) and its
+            // gold goal marker is live at (288,0).
         scene.AssertPanelThat("board")
             .ViewportIsSize(480, 480)
             .HasChildPanelNamed("marker-unit-1", c => c.IsPositionEqual(144, 0).ViewportIsSize(96, 96))
             .HasChildPanelNamed("goal-unit-1", c => c.IsPositionEqual(288, 0).ViewportIsSize(96, 96));
         CaptureIter();
 
-        // t1: the clamped final landing at 6 (no overshoot); arrival.
+        // t1: the clamped final landing at 288 (no overshoot); arrival.
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
-        Assertions.AssertThat(Pos("unit-1") == (6.0, 0.0)).IsTrue();
+        Assertions.AssertThat(Pos("unit-1") == (288.0, 0.0)).IsTrue();
         Assertions.AssertThat(GoalX("unit-1")).IsEqual("");
         CaptureIter(); // iter-01: arrived; the goal marker is parked off-board.
     }

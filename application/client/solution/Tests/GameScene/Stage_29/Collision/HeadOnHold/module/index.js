@@ -3,32 +3,37 @@ export default (hostApi) => {
   const runtime = hostApi.runtime
   const { string, number, maybe, area, list, condition } = runtime
   const idFilter = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
+  // WORLD PX UNITS: 1 unit = 1 px; the legacy 48 px/cell board maps 1:1
+  // (cell c -> 48c px). Positions, goals and the view bind 1:1 (SCALE 1);
+  // the board world rect is fromBoundingPoints(0..480) on the map (at the
+  // origin); footprints/rocks are 96x96; the goal sentinels and the park
+  // positions are (528, 528 + 96i). The planner is the visibility graph.
 
   // The documented v1 deadlock: two movers on the same lane, perfectly
   // 180° — no tangent exists, so BOTH hold (frozen at the overlap) and the
   // deadlock is accepted (no yield rule, no reservation).
   const unit1 = runtime.setEntity({
     id: string.of("unit-1"),
-    numberMap: { x: number.of(0), y: number.of(4), moveGoalX: number.of(11), moveGoalY: number.of(11), },
+    numberMap: { x: number.of(0), y: number.of(192), moveGoalX: number.of(528), moveGoalY: number.of(528), },
   })
   const unit2 = runtime.setEntity({
     id: string.of("unit-2"),
-    numberMap: { x: number.of(9), y: number.of(4), moveGoalX: number.of(11), moveGoalY: number.of(13), },
+    numberMap: { x: number.of(432), y: number.of(192), moveGoalX: number.of(528), moveGoalY: number.of(624), },
   })
   const mapEntity = runtime.setEntity({
     id: string.of("map"),
     entityListMap: { members: [unit1, unit2] },
-    numberMap: { x: number.of(4.5), y: number.of(4.5) },
+    numberMap: { x: number.of(0), y: number.of(0) },
   })
 
-  const board = area.fromRectangle(10, 10)
-  const footprint = area.fromRectangle(2, 2)
+  const board = area.fromBoundingPoints([[0, 0], [480, 0], [480, 480], [0, 480]])
+  const footprint = area.fromRectangle(96, 96)
 
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
     entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2")] },
-    speed: (entity) => number.of(1),
+    speed: (entity) => number.of(48),
     collision: {
       getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
         .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
@@ -88,28 +93,27 @@ export default (hostApi) => {
   })
 
   // ---- per-node visual view ------------------------------------------
-  // The 10x10 board drawn as a "board" window (480x480 = 10 cells at 48
-  // px/cell) with one marker window per entity ("marker-<entity-id>", a
-  // 2x2-cell 96x96 tile) positioned at the entity's LIVE x/y: panel.x/y
+  // The 480x480 board drawn as a "board" window (480x480 board in world px units) with one marker window per entity ("marker-<entity-id>", a
+  // 96x96 tile) positioned at the entity's LIVE x/y: panel.x/y
   // are NumberReadOnlyExpressions re-evaluated every tick against the
   // live entity state (the Stage_26 EntityPanelPosition pattern), so the
   // markers track the deadlock (both units frozen, overlapping) without
   // any test-side repaint. Each entity gets a distinct solid colour by
   // declaration index (unit-1 red, unit-2 blue, map green); the goal
   // markers ("goal-<id>", gold) bind moveGoalX/moveGoalY and park
-  // off-board at their PER-ENTITY cell (11, 11+2i) — unit i
-  // (declaration order) parks on row 11+2i; the 2-cell stride keeps the
+  // off-board at their PER-ENTITY cell (528, 528+96i) — unit i
+  // (declaration order) parks on row 528+96i; the 96px stride keeps the
   // 96px tiles' rects DISJOINT — on the 1000x1000 backdrop while the
   // goal keys are absent — in the deadlock both goals stay live, so both
   // gold markers stay on the board; the per-node goal crops (composite-
   // viewport crops at the node's global rect) isolate ONE node's paint
   // via the disjoint parked rects (a 1-cell stride bleeds a half-tile
   // of the neighbour's paint in).
-  const SCALE = number.of(48)
-  // The goal markers park off-board at cell (11, 11+2i) — a 2-cell stride
+  const SCALE = number.of(1)
+  // The goal markers park off-board at cell (528, 528+96i) — a 96px stride
   // keeps the 96px tiles' rects disjoint — while their goal keys are
   // absent. The units' numberMaps declare moveGoalX/moveGoalY SENTINELS
-  // (unit-1: cell (11,11), unit-2: cell (11,13)): number_map.get decides
+  // (unit-1: world position (528,528), unit-2: cell (11,13)): number_map.get decides
   // presence eagerly at declaration, and
   // the engine re-evaluates a registered live axis every tick — a live goal
   // stamps its cell, a cleared goal (the goal-empty fire removes the keys)
@@ -117,8 +121,8 @@ export default (hostApi) => {
   // parked position. NOTE: in the sim context runtime.number.of is the
   // IDENTITY (it returns the raw number), so an .orElse default is a RAW
   // value — the multiplication lives INSIDE the map callback.
-  const PARK_X = 11 * 48
-  const PARK_Y = [11 * 48, 13 * 48] // park row per declaration index (2-cell stride): unit-1 -> 11, unit-2 -> 13
+  const PARK_X = 528
+  const PARK_Y = [528, 624] // park row per declaration index (96px stride): unit-1 -> 528, unit-2 -> 624
   const solidAnim = (name, file) =>
     runtime.setAnimation(string.of(name), {
       frames: [{ sprite: hostApi.ui.getSpritePNG(file) }],

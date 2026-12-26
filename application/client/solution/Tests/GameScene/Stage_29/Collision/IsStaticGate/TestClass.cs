@@ -55,16 +55,16 @@ public partial class TestClass : Steps {
             iter++;
         }
 
-        // unit-1 walks the y=0 lane PAST rock-a (4,0) — whose own config's
+        // unit-1 walks the y=0 lane PAST rock-a (192,0) — whose own config's
         // isStatic holds — and must detour around its footprint; unit-2
-        // walks the y=4 lane PAST rock-b (4,4), which the shared verdict
+        // walks the y=192 lane PAST rock-b (192,192), which the shared verdict
         // lets through — straight over its cell. (One action per iteration:
         // the effect input stash is keyed by effect NAME.)
-        RuntimeInterop.emitAction("move-1", "{\"x\":8,\"y\":0}");
+        RuntimeInterop.emitAction("move-1", "{\"x\":384,\"y\":0}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-00
-        RuntimeInterop.emitAction("move-2", "{\"x\":8,\"y\":4}");
+        RuntimeInterop.emitAction("move-2", "{\"x\":384,\"y\":192}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-01
@@ -73,11 +73,11 @@ public partial class TestClass : Steps {
         var walkedOverRockB = false;
         for (var t = 0; t < 14; t++) {
             var (p1, p2) = (Pos("unit-1"), Pos("unit-2"));
-            // The BLOCKING rock: unit-1 never stands on (4,0) (the route
-            // detours around the footprint).
-            if (p1 == (4.0, 0.0)) steppedOnRockA = true;
-            // The PASS-THROUGH rock: unit-2 stands on (4,4) at some tick.
-            if (p2 == (4.0, 4.0)) walkedOverRockB = true;
+            // The BLOCKING rock: unit-1 never stands on (192,0) (the route detours
+            // around the footprint-inflated obstacle).
+            if (p1 == (192.0, 0.0)) steppedOnRockA = true;
+            // The PASS-THROUGH rock: unit-2 stands on (192,192) at some tick.
+            if (p2 == (192.0, 192.0)) walkedOverRockB = true;
             if (GoalX("unit-1") == "" && GoalX("unit-2") == "") break;
             RuntimeInterop.RunIteration(1);
             await runner.SimulateFrames(2);
@@ -93,15 +93,15 @@ public partial class TestClass : Steps {
             await runner.SimulateFrames(2);
             CaptureIter();
         }
-        Assertions.AssertThat(Pos("unit-1") == (8.0, 0.0)).IsTrue();
-        Assertions.AssertThat(Pos("unit-2") == (8.0, 4.0)).IsTrue();
+        Assertions.AssertThat(Pos("unit-1") == (384.0, 0.0)).IsTrue();
+        Assertions.AssertThat(Pos("unit-2") == (384.0, 192.0)).IsTrue();
         Assertions.AssertThat(GoalX("unit-1")).IsEqual("");
         Assertions.AssertThat(GoalX("unit-2")).IsEqual("");
 
         // PER-NODE VIEWPORT — "state" (= the LAST captured iteration,
         // iter-N below) per-node invariants: both walks complete —
-        // unit-1 (red) at (8,0) past rock-a (amber), unit-2 (blue) at
-        // (8,4) having stood on rock-b (purple); both gold goal markers
+        // unit-1 (red) at (384,0) past rock-a (amber), unit-2 (blue) at
+            // (384,192) having stood on rock-b (purple); both gold goal markers
         // cleared (parked off-board).
         GD.Print($"[label] state = iter-{(iter - 1):D2}");
         scene.AssertPanelThat("board")

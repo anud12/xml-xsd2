@@ -3,27 +3,31 @@ export default (hostApi) => {
   const runtime = hostApi.runtime
   const { string, number, maybe, area, list, condition } = runtime
   const idFilter = (id) => ({ filters: [(e) => e.id.isContainingExactly(string.of(id))] })
+  // WORLD PX UNITS: 1 unit = 1 px; the legacy 48 px/cell board maps 1:1
+  // (cell c -> 48c px). Positions, goals and the view bind 1:1 (SCALE 1);
+  // the board world rect is fromBoundingPoints(0..480) on the map (at the
+  // origin); footprints/rocks are 96x96; the goal sentinels and the park
+  // positions are (528, 528 + 96i). The planner is the visibility graph.
 
-  // The config `speed` lambda IS the per-tick rate source: this unit moves
-  // at 3 cells/tick with NO per-order override on setGoal.
+  // The config `speed` lambda IS the per-tick rate source: this unit moves at 144 world units/tick (3 legacy cells/tick) with NO per-order override on setGoal.
   const unit1 = runtime.setEntity({
     id: string.of("unit-1"),
-    numberMap: { x: number.of(0), y: number.of(0), moveGoalX: number.of(11), moveGoalY: number.of(11), },
+    numberMap: { x: number.of(0), y: number.of(0), moveGoalX: number.of(528), moveGoalY: number.of(528), },
   })
   const mapEntity = runtime.setEntity({
     id: string.of("map"),
     entityListMap: { members: [unit1] },
-    numberMap: { x: number.of(4.5), y: number.of(4.5) },
+    numberMap: { x: number.of(0), y: number.of(0) },
   })
 
-  const board = area.fromRectangle(10, 10)
-  const footprint = area.fromRectangle(2, 2)
+  const board = area.fromBoundingPoints([[0, 0], [480, 0], [480, 480], [0, 480]])
+  const footprint = area.fromRectangle(96, 96)
 
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
     entities: { or: [idFilter("map"), idFilter("unit-1")] },
-    speed: (entity) => number.of(3),
+    speed: (entity) => number.of(144),
     collision: {
       getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
         .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
@@ -78,24 +82,23 @@ export default (hostApi) => {
   })
 
   // ---- per-node visual view ------------------------------------------
-  // The 10x10 board drawn as a "board" window (480x480 = 10 cells at 48
-  // px/cell) with one marker window per entity ("marker-<entity-id>", a
-  // 2x2-cell 96x96 tile) positioned at the entity's LIVE x/y: panel.x/y
+  // The 480x480 board drawn as a "board" window (480x480 board in world px units) with one marker window per entity ("marker-<entity-id>", a
+  // 96x96 tile) positioned at the entity's LIVE x/y: panel.x/y
   // are NumberReadOnlyExpressions re-evaluated every tick against the
   // live entity state (the Stage_26 EntityPanelPosition pattern). unit-1
   // is red (index 0), the map green (index 2); the goal marker
   // ("goal-unit-1", gold) binds moveGoalX/moveGoalY and parks off-board
-  // at cell (11, 11+2i) — a 2-cell stride keeps the 96px tiles' rects
+  // at cell (528, 528+96i) — a 96px stride keeps the 96px tiles' rects
   // disjoint; the sole unit is declaration index 0, so it parks at cell
   // (11,11) — on the 1000x1000 backdrop while the goal keys are absent,
   // so a board crop shows the goal only while it is live; the per-entity
-  // park rows (unit i -> row 11+2i) keep every goal node's parked rect
+  // park rows (unit i -> row 528+96i) keep every goal node's parked rect
   // unique and disjoint, so composite-viewport crops isolate one node's
   // paint.
-  const SCALE = number.of(48)
-  // The goal marker parks off-board at cell (11, 11+2i) — 2-cell stride
+  const SCALE = number.of(1)
+  // The goal marker parks off-board at cell (528, 528+96i) — 96px stride
   // keeps the 96px tiles' rects disjoint; the sole unit is declaration
-  // index 0, so it parks at cell (11,11).
+  // index 0, so it parks at world position (528,528).
   // The unit's numberMap declares moveGoalX/moveGoalY SENTINELS at that
   // cell: number_map.get decides presence eagerly at declaration, and
   // the engine re-evaluates a registered live axis every tick — a live goal
@@ -104,8 +107,8 @@ export default (hostApi) => {
   // parked position. NOTE: in the sim context runtime.number.of is the
   // IDENTITY (it returns the raw number), so an .orElse default is a RAW
   // value — the multiplication lives INSIDE the map callback.
-  const PARK_X = 11 * 48
-  const PARK_Y = (11 + 0) * 48 // declaration index 0 -> park row 11
+  const PARK_X = 528
+  const PARK_Y = 528 + 0 * 96 // declaration index 0 -> park row 528
   const solidAnim = (name, file) =>
     runtime.setAnimation(string.of(name), {
       frames: [{ sprite: hostApi.ui.getSpritePNG(file) }],

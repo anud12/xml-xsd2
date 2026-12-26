@@ -57,22 +57,22 @@ public partial class TestClass : Steps {
         // Both units walk the same lane, 180° head-on. (One action per
         // iteration: the effect input stash is keyed by effect NAME, so
         // back-to-back emissions of the same effect would overwrite.)
-        RuntimeInterop.emitAction("move-1", "{\"x\":9,\"y\":4}");
+        RuntimeInterop.emitAction("move-1", "{\"x\":432,\"y\":192}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-00
-        RuntimeInterop.emitAction("move-2", "{\"x\":0,\"y\":4}");
+        RuntimeInterop.emitAction("move-2", "{\"x\":0,\"y\":192}");
         RuntimeInterop.RunIteration(1);
         await runner.SimulateFrames(2);
         CaptureIter(); // iter-01
 
-        // Run until the pair meets: unit-1 (2+t, 4), unit-2 (7-t, 4). The
-        // contact forms when they become adjacent (|dx| = 1): no tangent
+        // Run until the pair meets: unit-1 (48t+..., 192), unit-2 closing. The
+        // contact forms when they become adjacent (|dx| = 48): no tangent
         // exists, so BOTH hold.
         var met = false;
         for (var t = 0; t < 8; t++) {
             var (p1, p2) = (Pos("unit-1"), Pos("unit-2"));
-            if (Math.Abs(p1.X - p2.X) <= 1.0) { met = true; break; }
+            if (Math.Abs(p1.X - p2.X) <= 48.0) { met = true; break; }
             RuntimeInterop.RunIteration(1);
             await runner.SimulateFrames(2);
             CaptureIter(); // every approach tick; the met state is the one captured by the last executed iteration
@@ -95,17 +95,17 @@ public partial class TestClass : Steps {
 
         // PER-NODE VIEWPORT — "deadlock" (= the LAST captured iteration,
         // iter-N below) per-node invariants: the board crop shows the
-        // frozen pair in contact on lane y=4 (unit-1 red left of unit-2
-        // blue), both gold goal markers live at the lane ends (9,4) and
-        // (0,4).
+        // frozen pair in contact on lane y=192 (unit-1 red left of unit-2
+            // blue), both gold goal markers live at the lane ends (432,192) and
+            // (0,192).
         GD.Print($"[label] deadlock = iter-{(iter - 1):D2}");
         scene.AssertPanelThat("board")
             .ViewportIsSize(480, 480)
             .HasChildPanelNamed("marker-unit-1", c => c
-                .IsPositionEqual((float)(hold1.Item1 * 48), (float)(hold1.Item2 * 48))
+                .IsPositionEqual((float)hold1.Item1, (float)hold1.Item2)
                 .ViewportIsSize(96, 96))
             .HasChildPanelNamed("marker-unit-2", c => c
-                .IsPositionEqual((float)(hold2.Item1 * 48), (float)(hold2.Item2 * 48))
+                .IsPositionEqual((float)hold2.Item1, (float)hold2.Item2)
                 .ViewportIsSize(96, 96));
     }
 }

@@ -522,6 +522,35 @@ readers treat it as false. Nothing emits conditions as effect input today.
 
 ## Stage_29 — Entity collision (pathfinding extension)
 
+**Units: WORLD PX — 1 unit = 1 px, i64 INTEGER.** The six tests are the
+legacy 48 px/cell board migrated to world coordinates: positions =
+cell x 48 (unit-2 (5,0) -> (240,0)); the board world rect is
+`fromBoundingPoints(0..480)` on the map (at the origin); footprints and
+rocks are 96x96; the goal sentinels and the goal-marker parks are
+(528, 528 + 96i); the view binds positions 1:1 (SCALE 1). The walker's
+rate is world units per tick (1 legacy cell/tick = 48/tick;
+ConfigSpeed 3 cells/tick = 144/tick). The runtime geometry is fixed-point
+integer end to end (decision 21): positions, waypoints, contact amounts
+and the written number_map x/y are i64 integer units — the raw
+DECLARATION scale is the precision knob (a bigger world / shapes buy more
+precision; |coord| < ~3e9 keeps the visibility cross products exact). The
+driver converts the f64 speed expression to i64 Q16 units/tick by
+rounding — half toward +∞ (Math.round / f64::round; negative speeds mean
+stop); the goal x/y boundary values round half away from zero (`area::unit`).
+
+**Planner: the visibility graph** (branch `feature/visibility-graph` —
+the cell lattice is retired): nodes = the LIVE static obstacle polygon
+vertices + start + goal, segment-visibility edges (exact integer cross
+products), integer-sqrt-weight Dijkstra over a (distance, node-index)
+heap, taut polyline; the static obstacle set is the mover's footprint-
+INFLATED non-moving contactable candidates (the Minkowski sum with the
+mover's half-extents — the route keeps the walker's footprint clear of
+the obstacles); traversability is a point-in-area test at the step
+position; an out-of-world goal clamps to the nearest point of the world
+union; a world generation counter (entity add/remove, area
+register/change, x/y writes on non-moving participants) keys the cached
+graph and force-re-resolves stale in-flight routes.
+
 The pathfinding declaration carries the collision surface: `entities` (the
 world's total participant set, evaluated per tick against the live store),
 the REQUIRED `speed` lambda (the walker's per-tick rate source; per-order
@@ -544,8 +573,8 @@ fires per movement step (the x/y cadence) and on the clear transition.
 | `Collision/BumpWaitRelease` | A faster unit behind a stopping one BUMPS (stops in contact), WAITS while the leader stands on its goal, and RELEASES + passes through once the leader's goal clears (the encounter gate no longer blocks it); per-tick container positions + goal keys asserted |
 | `Collision/EdgeGlideResume` | The 120° crossing: one unit freezes for >= 2 ticks (the holder holds), the footprints never phase during the window (the glider's normal coordinate stays clamped to touching), and both units arrive (the holder resumes; the glider re-resolves its rejoin walk) |
 | `Collision/HeadOnHold` | Perfectly 180° head-on: no tangent ⇒ both hold — five further iterations change nothing (the documented v1 deadlock); neither unit arrives |
-| `Collision/IsStaticGate` | rock-a (own stamped config, isStatic holds): the route detours around its footprint, never stepping on it; rock-b (shared verdict does not hold): the mover passes straight over its cell; both walks complete |
-| `Collision/ConfigSpeed` | The config `speed` lambda (3/tick) with NO per-order override feeds the per-tick rate: 3 cells in one tick, the clamped final landing, arrival |
+| `Collision/IsStaticGate` | rock-a (own stamped config, isStatic holds): the visibility-graph route detours around its footprint-inflated obstacle (the footprint never enters it); rock-b (shared verdict does not hold): the mover passes straight over it; both walks complete (world px) |
+| `Collision/ConfigSpeed` | The config `speed` lambda (144 world units/tick = 3 legacy cells) with NO per-order override feeds the per-tick rate: 144 px in one tick, the clamped final landing at 288, arrival (world px) |
 | `Collision/MovingFlag` | `state.isMoving` fires per movement step (the published flag is 1 mid-walk) and clears on the goal-empty transition (0 after arrival) |
 
 ### Per-node viewport assertions (Stage_29 Collision)
@@ -558,36 +587,36 @@ assertions ARE the visual validation (no human-artefact dumps).
 `module/index.js` — `ConfigSpeed`/`MovingFlag` declare their single
 `goal-unit-1` window inline rather than via the `goalWindow`/`palette`
 helpers):** a `board`
-window (480x480 = the 10x10 board at 48 px/cell) on a 1000x1000 `backdrop`
-window, with one child window per entity named `marker-<entity-id>` (96x96 =
-a 2x2-cell footprint) whose panel x/y are `NumberReadOnlyExpression`s bound
-to the entity's LIVE `x`/`y` (re-evaluated every tick — the Stage_26
-EntityPanelPosition pattern), plus `goal-<entity-id>` children bound to
-`moveGoalX`/`moveGoalY` that park off-board at their PER-ENTITY cell
-(11, 11+2i) while the goal keys are absent (see the park-cell uniqueness
-sweep below).
+window (480x480 = the board in world px units) on a 1000x1000 `backdrop`
+window, with one child window per entity named `marker-<entity-id>` (96x96
+= the footprint) whose panel x/y are `NumberReadOnlyExpression`s bound
+1:1 to the entity's LIVE `x`/`y` world position (re-evaluated every tick
+— the Stage_26 EntityPanelPosition pattern), plus `goal-<entity-id>`
+children bound to `moveGoalX`/`moveGoalY` that park off-board at their
+PER-ENTITY world position (528, 528+96i) while the goal keys are absent
+(see the park-cell uniqueness sweep below).
 
 **Park-cell uniqueness sweep:** every goal node's off-board park position
 is UNIQUE per entity — unit `i` (in the order of the unit's `setEntity`
-declarations) declares its `moveGoalX`/`moveGoalY` SENTINELS at cell
-**(11, 11+2i)**, and the `goalWindow` `orElse` fallbacks thread the
-matching park position (`PARK_X = 11*48`, per-entity
-`PARK_Y[i] = (11+2i)*48` — a 2-CELL STRIDE — `goalWindow(id, handle,
+declarations) declares its `moveGoalX`/`moveGoalY` SENTINELS at world
+position **(528, 528+96i)**, and the `goalWindow` `orElse` fallbacks
+thread the matching park position (`PARK_X = 528`, per-entity
+`PARK_Y[i] = 528 + 96i` — a 96PX STRIDE — `goalWindow(id, handle,
 parkY)`; the helper stays shared within the module). WHY: the per-node
 viewport crops are taken from the COMPOSITE viewport at the node's global
 rect (`ViewportMatches` crops the shared main viewport, so overlapping
-siblings bleed in) — with every goal parked at the SAME cell (11,11)
+siblings bleed in) — with every goal parked at the SAME position (528,528)
 all parked goal nodes shared ONE global rect, so each parked goal's crop
-showed BOTH goals' 0.5-alpha checker paint overlapping; and a 1-CELL
-stride (row 11+i) still left adjacent tiles OVERLAPPING by half a tile
-(the goal tiles are 96px = 2 cells tall), bleeding a doubled-alpha 48px
-seam band into every parked crop. The 2-cell stride keeps the parked
+showed BOTH goals' 0.5-alpha checker paint overlapping; and a half-tile
+stride (48px) still left adjacent tiles OVERLAPPING by half a tile
+(the goal tiles are 96px tall), bleeding a doubled-alpha 48px
+seam band into every parked crop. The 96px stride keeps the parked
 tiles' rects DISJOINT, so each parked crop isolates its own node's paint
 (a single paint layer, uniform stats).
 No other shared parked geometry exists: the marker nodes bind live
 x/y, and the board/backdrop are single nodes. `ConfigSpeed`/`MovingFlag`
-carry a single unit (declaration index 0 → cell (11,11)); the scheme is
-uniform across the six.
+carry a single unit (declaration index 0 → world position (528,528)); the
+scheme is uniform across the six.
 
 **Asset convention:** every rendered asset is a **checkerboard** (8px
 checks) of ONE unique solid colour at **alpha 0.5** over transparency —
@@ -603,24 +632,34 @@ zero-padded — ONE crop set per walk iteration, captured at EVERY tick up
 to the terminal state): `board.png` (the 480x480 board window crop) +
 `marker-<id>.png` per entity marker node + `goal-<id>.png` per goal node
 (goal nodes are captured at every iteration too, including while parked
-off-board at their per-entity cell (11, 11+2i)). Compared with `.ViewportMatches` — default
+off-board at their per-entity world position (528, 528+96i)). Compared with `.ViewportMatches` — default
 tolerance ≤1% differing channels; the crop size is implicitly pinned by
 the comparison. The old single-shot `<label>.png` files are REPLACED by
 these per-iteration sets; the meaningful ticks map onto iterations (the
 tests print `[label] …` console notes, loops keep their inherited caps —
 EdgeGlideResume 16+8, IsStaticGate 14+6, HeadOnHold 8+5, BumpWaitRelease
 4 — all terminal states are reached well under them): `EdgeGlideResume`
-`hold` = iter-04 / `rejoin` = iter-06 / `final` = iter-10 (data-driven
+`hold` = iter-04 / `rejoin` = iter-08 / `final` = iter-12 (data-driven
 ticks: first frozen mid-walk tick / first both-moved-resume tick / both
 arrived), `BumpWaitRelease` `bump` = iter-05 / `released` = iter-08,
 `HeadOnHold` `deadlock` = iter-09 (terminal), `IsStaticGate` `state` =
-iter-08 (terminal), `MovingFlag`/`ConfigSpeed` `state` = iter-00.
+iter-09 (terminal), `MovingFlag`/`ConfigSpeed` `state` = iter-00.
+(The EdgeGlide/IsStaticGate iteration counts moved with the continuous
+route shapes: the VG detours and the glided legs take a different number
+of ticks than the retired cell lattice's; the label->iteration mapping
+above is re-pinned for the migration. The fixed-point rework (decision
+21) re-pinned 13 marker crops — EdgeGlideResume iter-00/01/02/08/10/11
+and IsStaticGate iter-00/01/06/07/08 (the sub-pixel landings became
+exact integer landings); the other 293 of the 306 node crops are
+byte-identical to the pre-rework set, and the label->iteration mapping is
+unchanged.)
 
 **Refgen mechanism:** `ViewportMatches` has its own reference-generation
 mode — when the expected PNG does not exist it saves the current crop as
 the reference (console note `[refgen] created viewport reference`) and
-passes; a second run with no refgen proves determinism (all 286 crops
-byte-identical, 0 refgen). The per-tick marker positions are additionally
+passes; a second run with no refgen proves determinism (all 342 PNGs —
+the 306 node crops (49 board + 163 marker + 94 goal) plus the 36
+view-asset textures — byte-identical, 0 refgen). The per-tick marker positions are additionally
 pinned with nested `HasChildPanelNamed` + `IsPositionEqual`/
 `ViewportIsSize` assertions at the label ticks — the invariant assertions
 are untouched by the per-iteration trace.
