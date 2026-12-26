@@ -20,10 +20,11 @@ pub use area_query::{
     set_entity_area, world_pieces,
 };
 pub use collision::{
-    clear_world_tables, narrow_tests, occupancy_candidates, rasterize_blocked,
-    reset_narrow_tests, world_table, world_union, with_table, AREA_PREFIX, Contact, Mover,
+    clear_world_tables, bump_world_generation, world_generation,
+    occupancy_candidates, world_table, world_union, with_table, AREA_PREFIX, Contact, Mover,
     Walker, WorldTable,
 };
+pub use crate::js_executor::visibility::{narrow_tests, reset_narrow_tests};
 
 static INIT: Once = Once::new();
 static mut PERSISTED_HAS_DATA: Option<&'static AtomicBool> = None;

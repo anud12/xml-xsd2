@@ -8,21 +8,30 @@ pub type EntityMap = HashMap<String, Entity>;
 /// alongside `vector2_extensions`. Presence-as-presence: `goal: None` means
 /// no intent (no goal, no route); `(0, 0)` is a valid goal — no sentinel.
 ///
-/// Integer math only: `speed` is Q16.16 fixed point (1<<16 per GTU, the
-/// `active_plans.rs` convention) and `progress` is Q16 arc length along
-/// `polyline` (waypoints INCLUDING start and goal). `has_route` marks a
-/// resolved A* polyline; a goal with `has_route: false` re-resolves lazily on
-/// the next `advance()`.
+/// FIXED-POINT INTEGER UNITS (decision 21): the goal and the polyline are
+/// i64 integer world units (the raw declaration scale is the precision
+/// knob); exact in f64 up to 2^53, so the number_map/JSON boundary carries
+/// them losslessly. `speed` stays Q16.16 fixed point (1<<16 per world unit
+/// per tick, the `active_plans.rs` convention — the driver converts the f64
+/// speed expression to i64 Q16 units by ROUNDING) and `progress` is
+/// Q16 arc length along `polyline` (waypoints INCLUDING start and goal).
+/// `has_route` marks a resolved visibility-graph polyline; a goal with
+/// `has_route: false` re-resolves lazily on the next `advance()`. `gen` is
+/// the world generation the polyline was resolved at: a mismatch forces a
+/// re-resolve on the next advance (decision 19).
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct RouteState {
-    /// The active goal cell, or `None` when cleared (arrival / clearGoal /
-    /// unreachable-clear). Retained after arrival so `arrived()` can report.
+    /// The active goal in i64 integer world units, or `None` when cleared
+    /// (arrival / clearGoal / unreachable-clear). Retained after arrival so
+    /// `arrived()` can report.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub goal: Option<(i64, i64)>,
-    /// The group whose `sizeX`/`sizeY` bound the A* search (route-local).
+    /// The group label addressing the goal (route-local; the walk world's
+    /// extent comes from the declared areas).
     pub group: String,
-    /// Q16.16 GTU of path per tick. `<= 0` means "try, then stop". Written
+    /// Q16.16 integer world units per tick (the driver rounds the f64 speed
+    /// expression into this domain). `<= 0` means "try, then stop". Written
     /// only when the `setGoal` target carries a speed override; otherwise the
     /// blueprint's required `speed` lambda supplies the per-tick rate.
     pub speed: i64,
@@ -30,14 +39,19 @@ pub struct RouteState {
     /// `speed` lambda is the source when absent).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub speed_override: bool,
-    /// Resolved A* waypoints, start first, goal last. Empty until resolved.
+    /// Resolved visibility-graph waypoints (i64 integer world units), start
+    /// first, goal last. Empty until resolved.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub polyline: Vec<(i64, i64)>,
     /// Q16 arc length travelled along `polyline` (sub-GTU residue pooled
     /// here, so landings on waypoints and on the goal are exact).
     pub progress: i64,
-    /// True once A* has resolved a polyline for the current goal.
+    /// True once the planner has resolved a polyline for the current goal.
     pub has_route: bool,
+    /// The world generation at which `polyline` was resolved; a mismatch
+    /// with the live generation force-re-resolves on the next advance.
+    #[serde(default)]
+    pub gen: u64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -231,6 +245,7 @@ mod vector2_tests {
             route.speed = 3 << 16;
             route.polyline = vec![(0, 0), (3, 4), (7, 8)];
             route.progress = 5 << 16;
+            route.gen = 7;
             route.has_route = true;
         }
         let json = serde_json::to_string(&entity).unwrap();
@@ -241,6 +256,7 @@ mod vector2_tests {
         assert_eq!(route.speed, 3 << 16);
         assert_eq!(route.polyline, vec![(0, 0), (3, 4), (7, 8)]);
         assert_eq!(route.progress, 5 << 16);
+        assert_eq!(route.gen, 7);
         assert!(route.has_route);
         // Archives written before the route store existed still deserialize.
         let old: Entity = serde_json::from_str(r#"{"id":"old"}"#).unwrap();

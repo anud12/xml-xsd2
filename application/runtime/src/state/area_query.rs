@@ -4,11 +4,25 @@ use std::collections::BTreeSet;
 use super::{area::{self, Poly}, entity_map, EntityMap};
 
 pub fn set_entity_area(entity_id: &str, area_id: &str, poly: Vec<(f64, f64)>) {
-    let mut entities = entity_map().lock().unwrap();
-    if poly.len() >= 3 {
-        super::ensure_entity(&mut entities, entity_id).polygons.insert(area_id.into(), poly);
-    } else if let Some(entity) = entities.get_mut(entity_id) {
-        entity.polygons.remove(area_id);
+    let changed;
+    {
+        let mut entities = entity_map().lock().unwrap();
+        changed = if poly.len() >= 3 {
+            let entity = super::ensure_entity(&mut entities, entity_id);
+            // Register/change: the world geometry changed — bump the world
+            // generation (decision 19); an identical re-stamp is a no-op.
+            let changed = entity.polygons.get(area_id) != Some(&poly);
+            entity.polygons.insert(area_id.into(), poly);
+            changed
+        } else if let Some(entity) = entities.get_mut(entity_id) {
+            // Removal of a registered area also changes the geometry.
+            entity.polygons.remove(area_id).is_some()
+        } else {
+            false
+        };
+    }
+    if changed {
+        super::collision::bump_world_generation();
     }
 }
 
@@ -40,9 +54,12 @@ pub fn memberships(entities: &EntityMap, member: &str) -> Vec<(String, String)> 
 pub fn entities_inside_area(self_id: &str, area_id: &str) -> Vec<String> {
     let entities = entity_map().lock().unwrap();
     let Some(owner) = entities.get(self_id) else { return vec![] };
-    let Some(local) = owner.polygons.get(area_id).and_then(|p| area::make_area(p))
+    // The f64 boundary (declared polygons, live positions) into the i64
+    // integer-unit domain (decision 21 — rounding, half away from zero).
+    let Some(local) = owner.polygons.get(area_id).and_then(|p| area::make_area(&area::unit_pts(p)))
         else { return vec![] };
     let (x, y) = owner.position();
+    let (x, y) = (area::unit(x), area::unit(y));
     let world = local.translated(x, y);
     let mut peers = BTreeSet::new();
     for (group, list) in memberships(&entities, self_id) {
@@ -53,7 +70,8 @@ pub fn entities_inside_area(self_id: &str, area_id: &str) -> Vec<String> {
     peers.into_iter().filter_map(|id| {
         let member = entities.get(id)?;
         let (x, y) = member.position();
-        let mut shapes = member.polygons.values().filter_map(|p| area::make_area(p)).peekable();
+        let (x, y) = (area::unit(x), area::unit(y));
+        let mut shapes = member.polygons.values().filter_map(|p| area::make_area(&area::unit_pts(p))).peekable();
         let hit = if shapes.peek().is_none() {
             area::area_contains(&world, x, y)
         } else {
@@ -65,7 +83,7 @@ pub fn entities_inside_area(self_id: &str, area_id: &str) -> Vec<String> {
 
 pub fn world_pieces(entity_id: &str, area_id: &str, x: f64, y: f64) -> Option<Vec<Poly>> {
     let local = entity_area(entity_id, area_id)?;
-    Some(area::make_area(&local)?.translated(x, y))
+    Some(area::make_area(&area::unit_pts(&local))?.translated(area::unit(x), area::unit(y)))
 }
 
 #[cfg(test)]

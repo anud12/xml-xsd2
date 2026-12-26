@@ -1,41 +1,15 @@
 use crate::state::{
     area::{self, Poly},
     collision::{
-        self, occupancy_candidates, rasterize_blocked, world_union, with_table, AREA_PREFIX,
+        self, occupancy_candidates, world_generation, world_union, with_table, AREA_PREFIX,
         Mover,
     },
-    entity_map, entities_inside_area, set_entity_area, Entity, EntityMap,
+    bump_world_generation, entity_map, entities_inside_area, set_entity_area, Entity, EntityMap,
 };
-use crate::js_executor::active_plans::{isqrt, Q16};
-use crate::js_executor::pathfind::{a_star, polyline_arc_q16, WorldGrid};
+use crate::js_executor::active_plans::Q16;
+use crate::js_executor::visibility::{self, position_at, polyline_arc_q16, route_next_delta};
 use rquickjs::{function::Func, Context};
 use std::collections::HashMap;
-
-/// Position along a resolved polyline at `progress` Q16 arc units. Each axis
-/// offsets from the segment start by trunc(delta * t / (seg_len * Q16)) — the
-/// same remainder-pooling rates `advance_move_step` releases — so landings on
-/// every waypoint (and on the final target) are exact.
-fn position_at(polyline: &[(i64, i64)], progress: i64) -> (i64, i64) {
-    match polyline.len() {
-        0 => (0, 0),
-        1 => polyline[0],
-        _ => {
-            let mut cum = 0i64;
-            for i in 0..polyline.len() - 1 {
-                let (dx, dy) = (polyline[i + 1].0 - polyline[i].0, polyline[i + 1].1 - polyline[i].1);
-                let len = isqrt(dx * dx + dy * dy).wrapping_mul(Q16);
-                if progress <= cum.wrapping_add(len) || i + 2 == polyline.len() {
-                    let t = (progress - cum).max(0).min(len);
-                    let ax = if len > 0 { ((dx as i128 * t as i128) / (len as i128)) as i64 } else { 0 };
-                    let ay = if len > 0 { ((dy as i128 * t as i128) / (len as i128)) as i64 } else { 0 };
-                    return (polyline[i].0 + ax, polyline[i].1 + ay);
-                }
-                cum = cum.wrapping_add(len);
-            }
-            *polyline.last().unwrap()
-        }
-    }
-}
 
 /// The collision world snapshot handed over by the JS driver: the
 /// `entities`-selected participant ids (evaluated per tick) and the mover's
@@ -45,54 +19,65 @@ struct WorldSnapshot {
     statics_block: bool,
 }
 
+/// The f64 -> i64 integer-unit boundary conversion (decision 21): see
+/// `area::unit` (rounding, half away from zero — the documented convention).
+fn to_unit(v: f64) -> i64 {
+    area::unit(v)
+}
+
+/// The declared polygon points into the i64 integer-unit domain.
+fn int_pts(poly: &[(f64, f64)]) -> Vec<(i64, i64)> {
+    area::unit_pts(poly)
+}
+
 /// Build the collision-world snapshot for one tick from the entity store:
-/// every participant's live position, its reserved-name areas (world
-/// translated), its walk direction (the route's next-step vector, zero when
-/// frozen or idle) and its moving flag (goal or active route).
-fn build_movers(entities: &EntityMap, key: &str, participants: &[String], verdicts: &HashMap<String, bool>) -> (Vec<Mover>, HashMap<String, (f64, f64)>) {
+/// every participant's live position (i64 integer world units — decision
+/// 21), its reserved-name areas (world translated), its walk direction (the
+/// route's next-step vector, zero when frozen or idle) and its moving flag
+/// (goal or active route).
+fn build_movers(entities: &EntityMap, key: &str, participants: &[String], verdicts: &HashMap<String, bool>) -> (Vec<Mover>, HashMap<String, (i64, i64)>) {
     let mut sorted: Vec<&str> = participants.iter().map(|s| s.as_str()).collect();
     sorted.sort();
     sorted.dedup();
     let mut movers: Vec<Mover> = Vec::new();
-    let mut goals: HashMap<String, (f64, f64)> = HashMap::new();
+    let mut goals: HashMap<String, (i64, i64)> = HashMap::new();
     for pid in sorted {
         let Some(entity) = entities.get(pid) else { continue };
         let (px, py) = entity.position();
+        let (px, py) = (to_unit(px), to_unit(py));
         let mut areas: Vec<Poly> = Vec::new();
         for (name, poly) in &entity.polygons {
             if name.starts_with(AREA_PREFIX) {
-                if let Some(local) = area::make_area(poly) {
+                if let Some(local) = area::make_area(&int_pts(poly)) {
                     areas.extend(local.translated(px, py));
                 }
             }
         }
         let half = match union_aabb(&areas) {
-            Some(a) => ((a.max_x - a.min_x) / 2.0, (a.max_y - a.min_y) / 2.0),
-            None => (0.0, 0.0),
+            Some(a) => ((a.max_x - a.min_x) / 2, (a.max_y - a.min_y) / 2),
+            None => (0, 0),
         };
         let (vel, moving, goal, base) = match entity.route_get("module", key) {
             Some(route) => {
                 let moving = route.goal.is_some() || route.has_route;
-                let goal = route.goal
-                    .map(|g| (g.0 as f64, g.1 as f64))
-                    .unwrap_or((px, py));
+                let goal = route.goal.unwrap_or((px, py));
                 // The walk BASE is the route's arc position, not the store:
                 // mid-glide the store carries the clamped slide (the rendered
-                // cell) while the base keeps advancing (the demo's basePos).
+                // position) while the base keeps advancing (the demo's
+                // basePos). i64 integer world units (decision 21).
                 let base = if route.has_route && route.polyline.len() >= 2 {
-                    let (bx, by) = position_at(&route.polyline, route.progress);
-                    (bx as f64, by as f64)
+                    position_at(&route.polyline, route.progress)
                 } else {
                     (px, py)
                 };
                 let vel = if moving && route.has_route {
-                    route_next_delta(route, base)
+                    route_next_delta(&route.polyline, route.progress, base)
                 } else {
-                    (0.0, 0.0)
+                    (0, 0)
                 };
                 (vel, moving, goal, base)
             }
-            None => ((0.0, 0.0), false, (px, py), (px, py)),
+            None => ((0, 0), false, (px, py), (px, py)),
         };
         goals.insert(pid.to_string(), goal);
         // Contactable: movers always; statics under their encounter verdict
@@ -128,28 +113,6 @@ fn union_aabb(pieces: &[Poly]) -> Option<area::Aabb> {
     out
 }
 
-/// The route's next-step vector (the walk direction for contact face picks):
-/// the delta from the live cell to the polyline waypoint the arc progress is
-/// heading for. Zero-length or exhausted routes give the zero vector.
-fn route_next_delta(route: &crate::state::RouteState, base: (f64, f64)) -> (f64, f64) {
-    let poly = &route.polyline;
-    if poly.len() < 2 {
-        return (0.0, 0.0);
-    }
-    let (bx, by) = (base.0.round() as i64, base.1.round() as i64);
-    let mut cum = 0i64;
-    for i in 0..poly.len() - 1 {
-        let (dx, dy) = (poly[i + 1].0 - poly[i].0, poly[i + 1].1 - poly[i].1);
-        let len = isqrt(dx * dx + dy * dy).wrapping_mul(Q16);
-        if route.progress < cum.wrapping_add(len) || i + 2 == poly.len() {
-            let next = poly[(i + 1).min(poly.len() - 1)];
-            return ((next.0 - bx) as f64, (next.1 - by) as f64);
-        }
-        cum = cum.wrapping_add(len);
-    }
-    (0.0, 0.0)
-}
-
 pub fn install(ctx: &Context) -> rquickjs::Result<()> {
     ctx.with(|ctx| {
         let globals = ctx.globals();
@@ -160,8 +123,10 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             serde_json::to_string(&entity_map().lock().unwrap().keys().collect::<Vec<_>>()).unwrap()
         }))?;
         globals.set("__nativeEntityDeclare", Func::from(|json: String| {
+            let mut added = false;
             if let Ok(mut entity) = serde_json::from_str::<Entity>(&json) {
                 let mut entities = entity_map().lock().unwrap();
+                added = !entities.contains_key(&entity.id);
                 // Existing runtime extension state wins over replacement declarations.
                 if let Some(previous) = entities.get(&entity.id) {
                     entity.vector2_extensions = previous.vector2_extensions.clone();
@@ -170,6 +135,10 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                 entity.normalize();
                 entity.log_dangling(&entities);
                 entities.insert(entity.id.clone(), entity);
+            }
+            // An entity add changes the world geometry (decision 19).
+            if added {
+                bump_world_generation();
             }
         }))?;
         // Internal QuickJS bridge, not an exported FFI. Manifest IDs are unavailable;
@@ -186,13 +155,14 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
         }))?;
         // Pathfinding extension bridge (module token "module", like vector2).
         // Read: presence-as-presence — `has_goal` is the persisted intent;
-        // `at_goal` compares the entity's written position against the goal.
+        // `at_goal` compares the entity's written position against the goal
+        // (CONTINUOUS world units — exact float equality).
         globals.set("__nativePathState", Func::from(|id: String, key: String| {
             let entities = entity_map().lock().unwrap();
             let (has_goal, goal, group, speed, speed_override, has_route, at_goal) = match entities.get(&id).and_then(|e| e.route_get("module", &key)) {
                 Some(route) => {
                     let (cx, cy) = entities[&id].position();
-                    let at_goal = route.goal == Some((cx.round() as i64, cy.round() as i64));
+                    let at_goal = route.goal == Some((to_unit(cx), to_unit(cy)));
                     (route.goal.is_some(), route.goal, route.group.clone(), route.speed, route.speed_override, route.has_route, at_goal)
                 }
                 None => (false, None, String::new(), 0i64, false, false, false),
@@ -204,15 +174,19 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             })).unwrap()
         }))?;
         // Set the goal (and route-local group label / optional speed
-        // override). A target without `speed` leaves the route's per-tick
-        // rate to the blueprint's required `speed` lambda. Same goal while a
-        // route is active => pure no-op (no callback, no re-path). A changed
-        // or new goal clears any resolved route so the next advance
-        // re-resolves.
+        // override). The goal x/y are i64 integer world units (decision 21):
+        // the f64 boundary values round (half away from zero); a target
+        // without `speed` leaves the route's per-tick rate to the blueprint's
+        // required `speed` lambda. The speed override rounds the f64
+        // expression into Q16 (half toward +∞ — Math.round / f64::round;
+        // negative speeds mean stop).
+        // Same goal while a route is active => pure no-op (no callback, no
+        // re-path). A changed or new goal clears any resolved route so the
+        // next advance re-resolves.
         globals.set("__nativePathSetGoal", Func::from(|id: String, key: String, group: String, x: f64, y: f64, speed: f64| {
-            let (ix, iy) = (x as i64, y as i64);
+            let (x, y) = (to_unit(x), to_unit(y));
             let (speed_q16, speed_override) = if speed.is_finite() {
-                ((speed * Q16 as f64) as i64, true)
+                ((speed * Q16 as f64).round() as i64, true)
             } else {
                 (0i64, false)
             };
@@ -222,10 +196,10 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             };
             let route = entity.route_get_mut("module", &key);
             let mut fired = "none";
-            let same = route.goal == Some((ix, iy));
+            let same = route.goal == Some((x, y));
             if !(same && route.has_route) {
                 if !same {
-                    route.goal = Some((ix, iy));
+                    route.goal = Some((x, y));
                     fired = "set";
                 }
                 route.group = group;
@@ -282,8 +256,9 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
         // pipeline over the filter-selected participants, then — unless the
         // entity is sliding, frozen, or JUST released (the release tick
         // renders the frozen hold, the resume starts on the next advance) —
-        // lazy A* resolve over the world areas + occupancy and one tick of
-        // Q16-arc stepping. Returns
+        // lazy visibility-graph resolve over the world areas (stale
+        // generation forces a re-resolve) and one tick of Q16-arc stepping.
+        // Returns
         // {step, x, y, arrived, goal_cleared}. speed (Q16) <= 0 is "try, then
         // stop" (clears without moving); an unreachable goal is
         // noop-with-clear.
@@ -318,10 +293,11 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             // 2) the advancing entity's route inputs (immutable snapshot).
             let snapshot = entities.get(&id)
                 .and_then(|e| e.route_get("module", &key))
-                .map(|r| (r.goal, r.has_route, r.polyline.clone(), r.progress));
-            let Some((Some(goal), has_route, polyline, progress)) = snapshot else { return noop };
+                .map(|r| (r.goal, r.has_route, r.polyline.clone(), r.progress, r.gen));
+            let Some((Some(goal), has_route, polyline, progress, route_gen)) = snapshot else { return noop };
             let (cx, cy) = entities[&id].position();
-            let (cx, cy) = (cx.round() as i64, cy.round() as i64);
+            let (cx, cy) = (to_unit(cx), to_unit(cy));
+            let gen = world_generation();
             let Some(entity) = entities.get_mut(&id) else { return noop };
 
             // 3) render order: frozen hold (no base step); the just-released
@@ -329,8 +305,8 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             //    advance); later the catch-up resume and the re-resolved
             //    rejoin walk fall through to the base step. Mid-glide, the
             //    base step STILL pools the route progress (the glider's
-            //    tangential motion keeps advancing) while the WRITTEN cell
-            //    is the clamped slide.
+            //    tangential motion keeps advancing) while the WRITTEN
+            //    position is the clamped slide.
             let walker = with_table(&table_key, |table| table.walkers.get(&id).cloned());
             if let Some(w) = &walker {
                 if w.frozen {
@@ -344,66 +320,84 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             // the resume starts on the NEXT advance (one-tick-early resume
             // pin).
             if released.contains(&id) {
-                let hold = walker.as_ref().map(|w| w.hold).unwrap_or((cx as f64, cy as f64));
-                let (hx, hy) = (hold.0.round() as i64, hold.1.round() as i64);
-                let moved = (hx, hy) != (cx, cy);
+                let hold = walker.as_ref().map(|w| w.hold).unwrap_or((cx, cy));
+                let moved = hold != (cx, cy);
                 if moved {
                     let (x_key, y_key) = entity.position_keys();
                     let (x_key, y_key) = (x_key.to_owned(), y_key.to_owned());
-                    entity.number_map.insert(x_key, hx as f64);
-                    entity.number_map.insert(y_key, hy as f64);
+                    entity.number_map.insert(x_key, hold.0 as f64);
+                    entity.number_map.insert(y_key, hold.1 as f64);
                 }
                 return serde_json::to_string(&serde_json::json!({
-                    "step": moved, "x": hx, "y": hy, "arrived": false, "goal_cleared": false,
+                    "step": moved, "x": hold.0, "y": hold.1, "arrived": false, "goal_cleared": false,
                 })).unwrap();
             }
-            let slide_cell = walker.as_ref().and_then(|w| w.slide)
-                .map(|s| (s.0.round() as i64, s.1.round() as i64));
+            let slide = walker.as_ref().and_then(|w| w.slide);
 
-            // 4) base stepping: A* over the world areas + occupancy blocked
-            //    set, then one tick of Q16-arc stepping along the polyline.
+            // 4) base stepping: lazy VISIBILITY-GRAPH resolve over the world
+            //    areas (the static obstacle set = the non-moving contactable
+            //    candidates; movers stay out of planner geometry), then one
+            //    tick of Q16-arc stepping along the polyline. The route's
+            //    generation is checked against the live world generation:
+            //    a stale route (entity add/remove, area change, x/y write on
+            //    a non-moving participant since the resolve) force-re-resolves
+            //    from the current position (decision 19).
             let mut cleared = false;
             let mut arrived = false;
             let mut step = false;
             let mut pos = (cx, cy);
             let mut progress = progress;
+            let world_areas = world_union(&movers);
 
             if speed_q16 <= 0 {
                 // "Try, then stop": no motion, the walk ends here.
                 cleared = true;
             } else {
-                // Occupancy: broad-phase region around start..goal, then the
-                // narrow-phase overlap rasterization of the movers/statics
-                // that join the blocked set for this encounter.
-                let region_min = (cx.min(goal.0), cy.min(goal.1));
-                let region_max = (cx.max(goal.0), cy.max(goal.1));
-                let candidates = occupancy_candidates(&movers, &id);
-                let blocked = rasterize_blocked(&candidates, region_min, region_max);
-                let world_areas = world_union(&movers);
-                let world = WorldGrid { areas: &world_areas, blocked: &blocked };
-
                 // Rejoin: a slid-free glider re-resolves from its glided
-                // position (the recorded rejoin leg consumes the cell).
+                // position (the recorded rejoin leg consumes the position).
                 let rejoining = walker.as_ref().map_or(false, |w| w.rejoin.is_some());
-                if rejoining {
+                let stale = has_route && route_gen != gen;
+                let needs_resolve = rejoining || stale || !has_route;
+                if needs_resolve {
                     progress = 0;
                 }
-                let polyline = if has_route && !rejoining {
-                    polyline
-                } else if (cx, cy) == goal {
-                    // Standing on the goal with no route: the arrival
+                let (polyline, resolved_now) = if has_route && !rejoining && !stale {
+                    (polyline, false)
+                } else if !has_route && (cx, cy) == goal {
+                    // Standing on the goal with NO route: the arrival
                     // transition already fired goal-empty; further advances
-                    // are no-ops (fires happen on transitions only).
+                    // are no-ops (fires happen on transitions only). A
+                    // pending rejoin or a stale route re-resolves even when
+                    // the written position equals the goal.
                     return noop;
                 } else {
-                    // Lazy resolve: A* from the current cell to the goal.
-                    let route = a_star((cx, cy), goal, &world);
+                    // Lazy resolve: the visibility graph from the current
+                    // position to the goal (out-of-world goals clamp to the
+                    // nearest world point inside the resolver). The static
+                    // obstacles are the mover's footprint-INFLATED candidates
+                    // (the Minkowski sum with the mover's half-extents): the
+                    // route keeps the walker's footprint clear of the
+                    // obstacles, mirroring the old cell grid's square-overlap
+                    // blocking; the contact model then owns dynamic encounters.
+                    let candidates = occupancy_candidates(&movers, &id);
+                    let self_half = movers
+                        .iter()
+                        .find(|m| m.id == id)
+                        .map(|m| m.half)
+                        .unwrap_or((0, 0));
+                    let obstacles: Vec<Vec<Poly>> = candidates
+                        .iter()
+                        .filter(|m| !m.moving)
+                        .map(|m| area::inflated(&m.areas, self_half.0, self_half.1))
+                        .collect();
+                    let route = visibility::resolve_route((cx, cy), goal, &obstacles, &world_areas);
                     if route.is_empty() {
-                        // Unreachable: noop-with-clear (documented in pathfind.rs).
+                        // Unreachable: noop-with-clear (documented in
+                        // visibility.rs).
                         cleared = true;
-                        Vec::new()
+                        (Vec::new(), true)
                     } else {
-                        route
+                        (route, true)
                     }
                 };
                 if rejoining {
@@ -411,13 +405,27 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                         if let Some(w) = table.walkers.get_mut(&id) { w.rejoin = None; }
                     });
                 }
+                if resolved_now && !cleared {
+                    // Stamp the resolve-time generation on the route.
+                    let route = entity.route_get_mut("module", &key);
+                    route.gen = gen;
+                }
                 if !cleared {
-                    // Step one tick: pool `speed` GTU of path into the Q16
-                    // arc progress (sub-GTU residue carried per segment).
+                    // Step one tick: pool `speed` world units of path into
+                    // the Q16 arc progress (sub-unit residue carried per
+                    // segment).
                     progress = progress.wrapping_add(speed_q16);
                     let total = polyline_arc_q16(&polyline);
-                    pos = position_at(&polyline, progress);
+                    let mut stepped = position_at(&polyline, progress);
                     arrived = progress >= total;
+                    if !arrived {
+                        // Decision 15: a next position outside the world
+                        // clamps to the nearest point of the world union.
+                        if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
+                            stepped = q;
+                        }
+                    }
+                    pos = stepped;
                     let route = entity.route_get_mut("module", &key);
                     if arrived {
                         // Arrival clears the route but RETAINS the goal (inert
@@ -433,9 +441,11 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     }
                 }
             }
-            // 5) the written cell: the clamped slide overrides the base
+            // 5) the written position: the clamped slide overrides the base
             //    position mid-glide; otherwise the stepped base position.
-            let (wx, wy) = slide_cell.unwrap_or(pos);
+            //    i64 integer world units (decision 21) — the store's f64 map
+            //    carries them exactly (integer values within 2^53).
+            let (wx, wy) = slide.unwrap_or(pos);
             if (wx, wy) != (cx, cy) {
                 let (x_key, y_key) = entity.position_keys();
                 let (x_key, y_key) = (x_key.to_owned(), y_key.to_owned());
@@ -468,7 +478,22 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             let Some(entity) = entities.get_mut(&id) else { return };
             match map.as_str() {
                 "numberMap" => match serde_json::from_str::<f64>(&json) {
-                    Ok(value) => { entity.number_map.insert(key, value); }
+                    Ok(value) => {
+                        let (x_key, y_key) = entity.position_keys();
+                        let is_position = key == x_key || key == y_key;
+                        let changed = entity.number_map.insert(key, value) != Some(value);
+                        // An x/y write on a NON-MOVING participant changes
+                        // the world geometry (decision 19): bump the world
+                        // generation so in-flight routes re-resolve. Movers
+                        // (goal or active route) write their own position per
+                        // step and never bump.
+                        let moving = entity.pathfinding_routes.values()
+                            .flat_map(|values| values.values())
+                            .any(|route| route.goal.is_some());
+                        if is_position && changed && !moving {
+                            bump_world_generation();
+                        }
+                    }
                     Err(_) if json == "null" => { entity.number_map.remove(&key); }
                     Err(_) => {}
                 },
@@ -799,7 +824,7 @@ mod tests {
     }
 
     #[test]
-    fn pathfinding_walks_exact_waypoint_landings() {
+    fn pathfinding_unobstructed_walk_is_direct_bearing() {
         let _guard = crate::state::test_lock();
         crate::state::clear_state();
         let rt = crate::js_runtime::create_runtime().unwrap();
@@ -807,20 +832,26 @@ mod tests {
         crate::js_host_api::install_host_api(&ctx).unwrap();
         install(&ctx).unwrap();
         setup_pathfinding(&ctx);
-        // Unobstructed goal (2,1) from (0,0): the route is the
-        // diagonal-then-straight polyline (0,0)->(1,1)->(2,1). Each waypoint
-        // is landed on EXACTLY (no drift), and the final target lands exactly.
+        // Unobstructed goal (4,3) from (0,0): the visibility-graph route is
+        // the DIRECT segment (0,0)->(4,3) — no intermediate waypoints (the
+        // old cell lattice's diagonal-then-straight shaping is gone). The
+        // 3-4-5 triangle walks on i64 INTEGER-unit positions (decision 21):
+        // the exact fractional landings (0.8/0.6, 1.6/1.2) round to the
+        // integer units (1/1, 2/1) — the sub-unit residue stays pooled in
+        // the arc progress — and on arrival lands on the goal exactly.
         ctx.with(|ctx| ctx.eval::<(), _>(r#"
             let view = mut.withEffectExtensions({}, [bp]).extensions.route;
-            view.setGoal({groupId: 'grid', x: 2, y: 1, speed: 1});
+            view.setGoal({groupId: 'grid', x: 4, y: 3, speed: 1});
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 1 || __readEntity('unit').numberMap.y !== 1) throw Error('diag1');
+            if (__readEntity('unit').numberMap.x !== 1 || __readEntity('unit').numberMap.y !== 1) throw Error('bearing1');
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 2 || __readEntity('unit').numberMap.y !== 1) throw Error('final');
+            if (__readEntity('unit').numberMap.x !== 2 || __readEntity('unit').numberMap.y !== 1) throw Error('bearing2');
+            for (let i = 0; i < 3; i++) view.advance();
             let r = ro.withReadOnlyExtensions([bp]).extensions.route;
             if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
+            if (__readEntity('unit').numberMap.x !== 4 || __readEntity('unit').numberMap.y !== 3) throw Error('final');
         "#)).unwrap();
-        assert_eq!(unit_pos(&ctx), (2.0, 1.0));
+        assert_eq!(unit_pos(&ctx), (4.0, 3.0));
     }
 
     #[test]
@@ -851,6 +882,120 @@ mod tests {
         // The noop never clears, so the store keeps the retained goal entry.
         assert!(entity_map().lock().unwrap()["unit"].pathfinding_routes.contains_key("module"),
             "standing-on-goal noop retains the inert goal in the route store");
+    }
+
+    /// The fractional-speed pins (F2): a FRACTIONAL speed override converts
+    /// to Q16 by rounding (1.5 -> 98304) and the ROUNDED rate drives the
+    /// stepping — 1.5 units/tick on a straight lane lands 3 units over 2
+    /// ticks (a truncating conversion would take 3 ticks). The driver-side
+    /// equivalent (the config `speed` lambda path, converted by the JS
+    /// driver's Math.round) pins the same lane.
+    #[test]
+    fn pathfinding_fractional_speed_rounds_to_q16_and_drives_stepping() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        setup_pathfinding(&ctx);
+        // Bridge side: setGoal speed 1.5 => the stored Q16 rate is exactly
+        // 98304 with the override stamped; the rounded rate drives the
+        // stepping (1.5/tick: the tick-1 write rounds 1.5 -> 2, tick 2
+        // lands the goal at 3 — TWO ticks, not the truncating THREE).
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 3, y: 0, speed: 1.5});
+            let s = JSON.parse(globalThis.__nativePathState('unit', 'route'));
+            if (s.speed !== 98304 || s.speed_override !== true) throw Error('q16 ' + s.speed + ' ' + s.speed_override);
+            view.advance();
+            if (__readEntity('unit').numberMap.x !== 2) throw Error('tick1 ' + __readEntity('unit').numberMap.x);
+            view.advance();
+            if (__readEntity('unit').numberMap.x !== 3) throw Error('landing ' + __readEntity('unit').numberMap.x);
+            if (goalEvents.length !== 2 || goalEvents[1] !== 'empty') throw Error('arrival fire ' + JSON.stringify(goalEvents));
+        "#)).unwrap();
+        assert_eq!(unit_pos(&ctx), (3.0, 0.0));
+        // Driver side: the config `speed` lambda at 1.5 (no override) goes
+        // through the JS driver's Math.round(rate * 65536) => the same
+        // 98304 Q16 rate and the same two-tick landing. Rewind the unit to
+        // the origin so the lane starts fresh (the bridge walk above landed
+        // it ON the goal).
+        {
+            let mut entities = entity_map().lock().unwrap();
+            let e = entities.get_mut("unit").unwrap();
+            let (x_key, _) = e.position_keys();
+            let x_key = x_key.to_owned();
+            e.number_map.insert(x_key, 0.0);
+        }
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('frac')});
+            globalThis.fbp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'froute', initial: {x: 0, y: 0},
+              entities: { or: [
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('frac'))] },
+              ] },
+              speed: () => host.number.of(1.5),
+              collision: {
+                getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                  .ifTrue(() => [globalThis.board]).or(() => []),
+                isStatic: () => host.condition.of(false),
+              },
+            });
+            let fmut = __entityProxy('unit', true);
+            let fview = fmut.withEffectExtensions({}, [fbp]).extensions.froute;
+            fview.setGoal({groupId: 'grid', x: 3, y: 0});
+            fview.advance();
+            if (__readEntity('unit').numberMap.x !== 2) throw Error('driver tick1 ' + __readEntity('unit').numberMap.x);
+            fview.advance();
+            if (__readEntity('unit').numberMap.x !== 3) throw Error('driver landing ' + __readEntity('unit').numberMap.x);
+        "#)).unwrap();
+        assert_eq!(unit_pos(&ctx), (3.0, 0.0));
+    }
+
+    /// The stale-route-at-goal pin (F5): a route whose generation went stale
+    /// mid-walk RE-RESOLVES on the next advance even when the written
+    /// position equals the goal (the standing-on-goal noop guard only
+    /// swallows the no-route case).
+    #[test]
+    fn pathfinding_stale_route_at_goal_re_resolves() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        setup_pathfinding(&ctx);
+        // Walk one tick toward (2, 0): the route is active at (1, 0).
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 2, y: 0, speed: 1});
+            view.advance();
+            if (__readEntity('unit').numberMap.x !== 1) throw Error('tick1');
+        "#)).unwrap();
+        // Mid-walk: the written position becomes the goal value AND the
+        // world generation bumps (the stale condition).
+        {
+            let mut entities = entity_map().lock().unwrap();
+            let e = entities.get_mut("unit").unwrap();
+            let (x_key, y_key) = e.position_keys();
+            let (x_key, y_key) = (x_key.to_owned(), y_key.to_owned());
+            e.number_map.insert(x_key, 2.0);
+            e.number_map.insert(y_key, 0.0);
+        }
+        crate::state::bump_world_generation();
+        // The next advance re-paths from the goal cell: the single-point
+        // route lands immediately — the goal-empty fire proves the
+        // re-resolve (the standing-on-goal noop would swallow it).
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            // (the `view` binding persists across evals in one context)
+            view.advance();
+            if (goalEvents.length !== 2 || goalEvents[1] !== 'empty') throw Error('re-resolve ' + JSON.stringify(goalEvents));
+            let r = ro.withReadOnlyExtensions([bp]).extensions.route;
+            if (globalThis.__condToBool(r.arrived()) !== true) throw Error('not arrived');
+        "#)).unwrap();
+        assert_eq!(unit_pos(&ctx), (2.0, 0.0));
     }
 
     #[test]
@@ -1132,9 +1277,248 @@ mod tests {
         }"#)).unwrap();
     }
 
-    /// The release-tick pin: when the cause contact prunes, the bump victim
-    /// renders the frozen HOLD on the release tick (no base step) and resumes
-    /// stepping on the NEXT advance — no one-tick-early resume.
+    /// The generation pin (added): a static ADDED between setGoal and
+    /// advance invalidates the in-flight route (the entity declare + the
+    /// driver's area-register stamp bump the world generation); the next
+    /// advance force-re-resolves — the walker detours around the new
+    /// footprint (leaves the lane) and still arrives at the goal without
+    /// ever standing on it.
+    #[test]
+    fn static_added_mid_walk_forces_a_re_resolve() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('unit'), numberMap: {x: 0, y: 0}});
+            globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
+            globalThis.rockArea = globalThis.__areaFactory.create().fromRectangle(1, 1);
+            globalThis.rockOn = true;
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
+              entities: { or: [
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
+              ] },
+              speed: () => host.number.of(1),
+              collision: {
+                getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
+                  .or(() => e.id.isContainingExactly(host.string.of('rock'))
+                    .ifTrue(() => globalThis.rockOn ? [globalThis.rockArea] : []).or(() => [])),
+                isStatic: () => host.condition.of(false),
+              },
+            });
+            // The rock's OWN stamped config blocks (the rockAnchor pattern).
+            globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
+            globalThis.__pfCollisionConfigs['rock'] = { isStatic: () => host.condition.of(true) };
+            globalThis.mut = __entityProxy('unit', true);
+        "#)).unwrap();
+        let walk = r#" {
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 4, y: 0});
+            // One step on the direct lane (the rock does not exist yet).
+            view.advance();
+            if (__readEntity('unit').numberMap.x !== 1 || __readEntity('unit').numberMap.y !== 0)
+                throw Error('pre-rock step');
+            // The static is ADDED between advances: the entity declare bumps
+            // the world generation; the driver's getArea stamp registers the
+            // footprint (another bump).
+            host.setEntity({id: host.string.of('rock'), numberMap: {x: 2, y: 0}});
+            // The in-flight route is stale: the next advance re-resolves
+            // around the new footprint — the walker leaves the lane and still
+            // arrives at (4, 0) without ever standing on the footprint.
+            let offLane = false;
+            let onRock = false;
+            for (let i = 0; i < 8; i++) {
+                view.advance();
+                const x = __readEntity('unit').numberMap.x;
+                const y = __readEntity('unit').numberMap.y;
+                if (y !== 0) offLane = true;
+                if (x === 2 && y === 0) onRock = true;
+                if (x === 4 && y === 0) break;
+            }
+            if (!offLane) throw Error('route did not re-resolve around the added static');
+            if (onRock) throw Error('walked on the footprint');
+        }"#;
+        ctx.with(|ctx| {
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+        assert_eq!(unit_pos(&ctx), (4.0, 0.0));
+    }
+
+    /// The generation pin (removed): the rock's footprint is REMOVED mid-walk
+    /// (the driver stamps an empty area list — the area removal bumps the
+    /// world generation); the stale in-flight route force-re-resolves to the
+    /// direct bearing and the walker's off-lane offset collapses toward the
+    /// lane.
+    #[test]
+    fn static_removed_mid_walk_forces_a_re_resolve() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('unit'), numberMap: {x: 0, y: 0}});
+            host.setEntity({id: host.string.of('rock'), numberMap: {x: 2, y: 0}});
+            globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
+            globalThis.rockArea = globalThis.__areaFactory.create().fromRectangle(1, 1);
+            globalThis.rockOn = true;
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
+              entities: { or: [
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
+              ] },
+              speed: () => host.number.of(1),
+              collision: {
+                getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
+                  .or(() => e.id.isContainingExactly(host.string.of('rock'))
+                    .ifTrue(() => globalThis.rockOn ? [globalThis.rockArea] : []).or(() => [])),
+                isStatic: () => host.condition.of(false),
+              },
+            });
+            globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
+            globalThis.__pfCollisionConfigs['rock'] = { isStatic: () => host.condition.of(true) };
+            globalThis.mut = __entityProxy('unit', true);
+        "#)).unwrap();
+        let walk = r#" {
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 4, y: 0});
+            // Walk until the detour around the rock is established (off-lane).
+            let offY = 0;
+            for (let i = 0; i < 3; i++) {
+                view.advance();
+                const y = __readEntity('unit').numberMap.y;
+                if (y !== 0) { offY = y; break; }
+            }
+            if (offY === 0) throw Error('no detour before the removal');
+            // The footprint is REMOVED between advances: the driver's next
+            // getArea stamps an empty list — the area removal bumps the
+            // generation and the stale route force-re-resolves.
+            globalThis.rockOn = false;
+            // The re-resolved route is the direct bearing from the detour
+            // position: the off-lane offset COLLAPSES toward the lane (the
+            // old detour kept it or grew it) — two integer ticks reach the
+            // lane.
+            view.advance();
+            view.advance();
+            const y2 = __readEntity('unit').numberMap.y;
+            if (Math.abs(y2) >= Math.abs(offY)) throw Error('route did not re-resolve straight: ' + offY + ' -> ' + y2);
+            for (let i = 0; i < 6; i++) {
+                view.advance();
+                if (__readEntity('unit').numberMap.x === 4 && __readEntity('unit').numberMap.y === 0) break;
+            }
+            if (__readEntity('unit').numberMap.x !== 4 || __readEntity('unit').numberMap.y !== 0) throw Error('arrival');
+        }"#;
+        ctx.with(|ctx| {
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+        assert_eq!(unit_pos(&ctx), (4.0, 0.0));
+    }
+
+    /// The generation pin (footprint morph): the rock's area CHANGES mid-walk
+    /// (a wider footprint — the MCV-to-deploy morph pattern); the area change
+    /// bumps the world generation and the in-flight route force-re-resolves
+    /// around the WIDER footprint (the off-lane excursion grows).
+    #[test]
+    fn footprint_morph_mid_walk_forces_a_re_resolve() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('unit'), numberMap: {x: 0, y: 0}});
+            host.setEntity({id: host.string.of('rock'), numberMap: {x: 2, y: 0}});
+            globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
+            globalThis.smallRock = globalThis.__areaFactory.create().fromRectangle(1, 1);
+            globalThis.bigRock = globalThis.__areaFactory.create().fromRectangle(6, 4);
+            globalThis.morphed = false;
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
+              entities: { or: [
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
+              ] },
+              speed: () => host.number.of(1),
+              collision: {
+                getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
+                  .or(() => e.id.isContainingExactly(host.string.of('rock'))
+                    .ifTrue(() => [globalThis.morphed ? globalThis.bigRock : globalThis.smallRock]).or(() => [])),
+                isStatic: () => host.condition.of(false),
+              },
+            });
+            globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
+            globalThis.__pfCollisionConfigs['rock'] = { isStatic: () => host.condition.of(true) };
+            globalThis.mut = __entityProxy('unit', true);
+        "#)).unwrap();
+        let walk = r#" {
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 4, y: 0});
+            // Walk until the detour around the SMALL rock is established.
+            let smallY = 0;
+            for (let i = 0; i < 3; i++) {
+                view.advance();
+                const y = __readEntity('unit').numberMap.y;
+                if (y !== 0) { smallY = y; break; }
+            }
+            if (smallY === 0) throw Error('no detour before the morph');
+            // The footprint MORPHS between advances (2x2 -> 6x4): the area
+            // change bumps the generation and the stale route force-re-resolves
+            // around the WIDER footprint — the excursion deepens below the
+            // small-rock detour within three integer ticks.
+            globalThis.morphed = true;
+            view.advance();
+            view.advance();
+            view.advance();
+            const bigY = __readEntity('unit').numberMap.y;
+            if (Math.abs(bigY) <= Math.abs(smallY))
+                throw Error('morph did not re-resolve wider: ' + smallY + ' -> ' + bigY);
+            for (let i = 0; i < 8; i++) {
+                view.advance();
+                if (__readEntity('unit').numberMap.x === 4 && __readEntity('unit').numberMap.y === 0) break;
+            }
+            if (__readEntity('unit').numberMap.x !== 4 || __readEntity('unit').numberMap.y !== 0) throw Error('arrival');
+        }"#;
+        ctx.with(|ctx| {
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+        assert_eq!(unit_pos(&ctx), (4.0, 0.0));
+    }
+
+    /// The release-tick pin: when the cause contact prunes, the holder
+    /// renders the frozen HOLD on the release tick (no base step) and
+    /// resumes stepping on the NEXT advance — no one-tick-early resume.
+    ///
+    /// The crosser is a MOVING unit (the structural touching barrier:
+    /// under full footprint inflation a route along the inflated boundary
+    /// only TOUCHES the raw footprint, so a bump-vs-static can never
+    /// overlap): the unit is the glide HOLDER — frozen mid-walk with a
+    /// live route — and the release tick renders the hold.
+    ///
+    /// The scene is the x10 integer rework of the original fractional one
+    /// (the 1.4-wide footprints become 14, the (4,-0.6) goal becomes
+    /// (40,-6), the rates x10): every landing is an EXACT integer.
     #[test]
     fn bump_release_tick_renders_the_hold_and_resumes_the_next_tick() {
         let _guard = crate::state::test_lock();
@@ -1146,13 +1530,14 @@ mod tests {
         ctx.with(|ctx| ctx.eval::<(), _>(r#"
             host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
             host.setEntity({id: host.string.of('unit'), numberMap: {x: 0, y: 0}});
-            host.setEntity({id: host.string.of('blocker'), numberMap: {x: 3, y: 0}});
-            globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
-            // The unit's 1.4-wide footprint reaches the blocker's cell edge at
-            // (2, 0); the blocker's 0.9-wide strip blocks only its own cell
-            // (the goal overrides it), keeping the route straight.
-            globalThis.unitArea = globalThis.__areaFactory.create().fromRectangle(1.4, 1.4);
-            globalThis.blockerArea = globalThis.__areaFactory.create().fromRectangle(0.9, 1.4);
+            host.setEntity({id: host.string.of('blocker'), numberMap: {x: 30, y: 20}});
+            globalThis.board = globalThis.__areaFactory.create().fromRectangle(140, 140);
+            // The blocker is a CROSSING mover: it walks SOUTH from (30,20)
+            // through the unit's lane. Both units carry 14-wide footprints;
+            // the unit's route to (40,-6) is the straight lane (movers stay
+            // out of planner geometry — the contact model owns them).",
+            globalThis.unitArea = globalThis.__areaFactory.create().fromRectangle(14, 14);
+            globalThis.blockerArea = globalThis.__areaFactory.create().fromRectangle(14, 14);
             function areaOf(e) {
               return e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
                 .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.unitArea])
@@ -1165,44 +1550,67 @@ mod tests {
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('blocker'))] },
               ] },
-              speed: () => host.number.of(1),
-              // The shared config never blocks; the blocker's own stamped
-              // config joins the encounter (the rockAnchor pattern).
+              speed: () => host.number.of(10),
               collision: { getArea: areaOf, isStatic: () => host.condition.of(false) },
-            });
-            globalThis.blockerBp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'blk', initial: {x: 3, y: 0},
-              entities: { filters: [] },
-              speed: () => host.number.of(1),
-              collision: { getArea: () => [globalThis.blockerArea], isStatic: () => host.condition.of(true) },
             });
             globalThis.mut = __entityProxy('unit', true);
         "#)).unwrap();
-        ctx.with(|ctx| ctx.eval::<(), _>(r#" {
-            // The blocker joins the encounter under its OWN isStatic verdict.
-            __entityProxy('blocker').withReadOnlyExtensions([blockerBp]);
+        let walk = r#" {
+            // Both walks: the unit east along y=0 toward (40,-6); the
+            // blocker SOUTH from (30,20) toward (30,-20) crossing the lane.
             let view = mut.withEffectExtensions({}, [bp]).extensions.route;
-            view.setGoal({groupId: 'grid', x: 3, y: 0, speed: 1});
+            let mut2 = __entityProxy('blocker', true);
+            let view2 = mut2.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'grid', x: 40, y: -6, speed: 10});
+            view2.setGoal({groupId: 'grid', x: 30, y: -20, speed: 10});
+            view2.advance();
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 1) throw Error('step1 ' + __readEntity('unit').numberMap.x);
+            const x1 = __readEntity('unit').numberMap.x;
+            if (x1 !== 10) throw Error('step1 ' + x1);
+            view2.advance();
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 2) throw Error('step2 ' + __readEntity('unit').numberMap.x);
-            // The bump: the unit (the closer) freezes at the contact — the
-            // hold cell (2, 0) — and never steps into the blocker.
+            const x2 = __readEntity('unit').numberMap.x;
+            const y2 = __readEntity('unit').numberMap.y;
+            if (x2 !== 20 || y2 !== -3) throw Error('step2 ' + x2 + ',' + y2);
+            // The crossing: the blocker (the glider — larger |v.tangent|)
+            // slides on the picked face while the unit (the HOLDER, a live
+            // route) freezes at the contact; the hold position repeats.
+            view2.advance();
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 2) throw Error('frozen ' + __readEntity('unit').numberMap.x);
-            // The blocker leaves: the cause contact prunes and the unit is
-            // released. THE RELEASE TICK renders the hold — no step — and the
-            // resume starts on the NEXT advance.
-            globalThis.__writeEntityField('blocker', 'numberMap', 'x', 8);
+            if (__readEntity('unit').numberMap.x !== x2 || __readEntity('unit').numberMap.y !== y2)
+                throw Error('frozen ' + __readEntity('unit').numberMap.x + ',' + __readEntity('unit').numberMap.y);
+            view2.advance();
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 2) throw Error('release tick stepped ' + __readEntity('unit').numberMap.x);
+            if (__readEntity('unit').numberMap.x !== x2)
+                throw Error('still frozen ' + __readEntity('unit').numberMap.x);
+            // The blocker slides free: the cause contact prunes and the
+            // unit is released. THE RELEASE TICK renders the hold — no step
+            // — and the resume starts on the NEXT advance.
+            view2.advance();
             view.advance();
-            if (__readEntity('unit').numberMap.x !== 3) throw Error('resume ' + __readEntity('unit').numberMap.x);
+            if (__readEntity('unit').numberMap.x !== x2) throw Error('release tick stepped ' + __readEntity('unit').numberMap.x);
+            view.advance();
+            const x6 = __readEntity('unit').numberMap.x;
+            if (x6 !== 30) throw Error('resume ' + x6);
+            for (let i = 0; i < 4; i++) {
+                view.advance();
+                if (__readEntity('unit').numberMap.x === 40 && __readEntity('unit').numberMap.y === -6) break;
+            }
+            // The written position may reach the goal a tick early on the
+            // integer rounding (the sub-unit residue still pools in the arc
+            // progress); one more advance lands the arrival transition.
+            view.advance();
+            if (__readEntity('unit').numberMap.x !== 40 || __readEntity('unit').numberMap.y !== -6) throw Error('arrival');
             let r = __entityProxy('unit').withReadOnlyExtensions([bp]).extensions.route;
             if (globalThis.__condToBool(r.arrived()) !== true) throw Error('arrived');
-        }"#)).unwrap();
-        assert_eq!(unit_pos(&ctx), (3.0, 0.0));
+        }"#;
+        ctx.with(|ctx| {
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+        assert_eq!(unit_pos(&ctx), (40.0, -6.0));
     }
 
     #[test]

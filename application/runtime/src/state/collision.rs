@@ -1,10 +1,10 @@
 //! Entity collision for the pathfinding extension — the §3b reference tick
-//! pipeline (plans/collision-areas.md), the occupancy rasterization, and the
-//! per-world contact tables.
+//! pipeline (plans/collision-areas.md), the occupancy candidates, the world
+//! union, the world generation counter, and the per-world contact tables.
 //!
 //! Per tick, in order:
 //!   0. prune the contact table (bump: pair no longer overlaps; glide: normal
-//!      separation > size + eps OR tangent separation >= size -> drop, record
+//!      separation > size OR tangent separation >= size -> drop, record
 //!      the glider's rejoin leg), reset slides;
 //!   1. up to 4 passes over pairs in id order (skip both-frozen): create a
 //!      contact FROZEN at first overlap (normal = smaller-overlap axis;
@@ -19,33 +19,54 @@
 //! Roles and axes freeze at the contact's first tick (the normal axis can
 //! flip mid-glide if recomputed); the rejoin record persists until the
 //! re-resolved walk consumes it.
+//!
+//! FIXED-POINT INTEGER MATH (decision 21): positions, velocities, half-
+//! extents, contact axes and amounts are i64 integer units; TOUCHING IS
+//! EXACT — the f64 EPS band is retired (the slide clamps the normal
+//! coordinate to the exact touching distance, and the overlap/prune tests
+//! compare integers strictly).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use super::area::{self, Aabb, Poly};
+use super::area::{Aabb, Poly};
 
 /// Reserved name prefix for the collision areas registered on the entity
 /// store (`set_entity_area`, `__collision:<index>`).
 pub const AREA_PREFIX: &str = "__collision:";
 
-/// Touching is not overlap: the interior-overlap tolerance (mirrors
-/// `area::separated`'s 1e-9 band).
-const EPS: f64 = 1e-9;
+// ---------------------------------------------------------------------------
+// The world generation counter (decision 19)
+// ---------------------------------------------------------------------------
+
+/// The world geometry generation: bumps on entity add, entity removal,
+/// area register/change (`set_entity_area`), x/y writes on non-moving
+/// participants and state clears. The visibility-graph cache and any
+/// in-flight route are keyed by it (`RouteState::gen`): a mismatch
+/// force-re-resolves the route on the next advance.
+static WORLD_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+pub fn world_generation() -> u64 {
+    WORLD_GENERATION.load(Ordering::SeqCst)
+}
+
+pub fn bump_world_generation() {
+    WORLD_GENERATION.fetch_add(1, Ordering::SeqCst);
+}
 
 /// One participant of a collision world snapshot, as read from the entity
 /// store for the `entities`-selected set.
 #[derive(Debug, Clone)]
 pub struct Mover {
     pub id: String,
-    /// Live position (the entity's base cell coordinates).
-    pub base: (f64, f64),
+    /// Live position (the entity's base position in i64 integer world units).
+    pub base: (i64, i64),
     /// Current walk direction (the route's next-step vector); zero when the
     /// entity is frozen or idle.
-    pub vel: (f64, f64),
+    pub vel: (i64, i64),
     /// Half-extents of the world-transformed area union (AABB span / 2).
-    pub half: (f64, f64),
+    pub half: (i64, i64),
     /// World-translated convex pieces (traversable union + occupancy).
     pub areas: Vec<Poly>,
     /// True while the entity carries a goal or an active route: movers always
@@ -87,22 +108,22 @@ pub struct Contact {
     pub normal: usize,
     pub tangent: usize,
     pub glider: String,
-    pub side: i32,
+    pub side: i64,
 }
 
 /// Per-entity collision-walker state inside one world.
 #[derive(Debug, Clone, Default)]
 pub struct Walker {
     pub frozen: bool,
-    pub hold: (f64, f64),
+    pub hold: (i64, i64),
     /// The contact key that froze this entity (its CAUSE).
     pub cause: Option<(String, String)>,
     /// Mid-glide slide position (this tick only).
-    pub slide: Option<(f64, f64)>,
+    pub slide: Option<(i64, i64)>,
     /// Last glided position — the rejoin leg's `from`.
-    pub last_slide: Option<(f64, f64)>,
+    pub last_slide: Option<(i64, i64)>,
     /// The recomputed rejoin leg: (from, goal).
-    pub rejoin: Option<((f64, f64), (f64, f64))>,
+    pub rejoin: Option<((i64, i64), (i64, i64))>,
     pub rejoin_t: i64,
 }
 
@@ -118,18 +139,6 @@ pub struct WorldTable {
 static WORLD_TABLES: LazyLock<Mutex<HashMap<String, WorldTable>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Narrow-phase overlap-test counter (the perf pin asserts it does not grow
-/// with the number of out-of-world / far entities).
-static NARROW_TESTS: AtomicU64 = AtomicU64::new(0);
-
-pub fn narrow_tests() -> u64 {
-    NARROW_TESTS.load(Ordering::SeqCst)
-}
-
-pub fn reset_narrow_tests() {
-    NARROW_TESTS.store(0, Ordering::SeqCst);
-}
-
 pub fn world_table(key: &str) -> &'static Mutex<HashMap<String, WorldTable>> {
     &WORLD_TABLES
 }
@@ -140,29 +149,15 @@ pub fn with_table<T>(key: &str, f: impl FnOnce(&mut WorldTable) -> T) -> T {
     f(tables.entry(key.to_owned()).or_default())
 }
 
+/// Clear the contact tables and bump the world generation (every cached
+/// planner structure and in-flight route goes stale with the reset).
 pub fn clear_world_tables() {
     WORLD_TABLES.lock().unwrap().clear();
-    reset_narrow_tests();
-}
-
-/// The cell square of cell (cx, cy): the unit square centred on the cell.
-pub fn cell_poly(cx: i64, cy: i64) -> Option<Poly> {
-    let x = cx as f64;
-    let y = cy as f64;
-    let pts = vec![
-        (x - 0.5, y - 0.5),
-        (x + 0.5, y - 0.5),
-        (x + 0.5, y + 0.5),
-        (x - 0.5, y + 0.5),
-    ];
-    Some(Poly {
-        aabb: Aabb { min_x: x - 0.5, min_y: y - 0.5, max_x: x + 0.5, max_y: y + 0.5 },
-        pts,
-    })
+    bump_world_generation();
 }
 
 /// Axis access on an (x, y) pair (0 = x, 1 = y).
-fn axis(p: (f64, f64), i: usize) -> f64 {
+fn axis(p: (i64, i64), i: usize) -> i64 {
     if i == 0 { p.0 } else { p.1 }
 }
 
@@ -170,25 +165,27 @@ fn axis(p: (f64, f64), i: usize) -> f64 {
 // The tick pipeline (§3b)
 // ---------------------------------------------------------------------------
 
-fn rendered(table: &WorldTable, movers: &HashMap<&str, &Mover>, id: &str) -> (f64, f64) {
+fn rendered(table: &WorldTable, movers: &HashMap<&str, &Mover>, id: &str) -> (i64, i64) {
     let m = movers.get(id).copied();
     match (table.walkers.get(id), m) {
         (Some(w), Some(m)) => w.slide.unwrap_or(if w.frozen { w.hold } else { m.base }),
-        _ => m.map(|m| m.base).unwrap_or((0.0, 0.0)),
+        _ => m.map(|m| m.base).unwrap_or((0, 0)),
     }
 }
 
-fn vel_of(table: &WorldTable, m: &Mover) -> (f64, f64) {
+fn vel_of(table: &WorldTable, m: &Mover) -> (i64, i64) {
     match table.walkers.get(&m.id) {
-        Some(w) if w.frozen => (0.0, 0.0),
+        Some(w) if w.frozen => (0, 0),
         _ => m.vel,
     }
 }
 
 /// Strict-interior rectangle overlap of two rendered positions, given the
-/// summed half-extents on each axis.
-fn rect_overlap(pa: (f64, f64), pb: (f64, f64), ha: (f64, f64), hb: (f64, f64)) -> bool {
-    (ha.0 + hb.0 - (pb.0 - pa.0).abs()) > EPS && (ha.1 + hb.1 - (pb.1 - pa.1).abs()) > EPS
+/// summed half-extents on each axis. EXACT integer comparison: touching
+/// (separation == summed half-extents) is NOT overlap — the f64 EPS band is
+/// retired (integer touching is exact).
+fn rect_overlap(pa: (i64, i64), pb: (i64, i64), ha: (i64, i64), hb: (i64, i64)) -> bool {
+    (ha.0 + hb.0 - (pb.0 - pa.0).abs()) > 0 && (ha.1 + hb.1 - (pb.1 - pa.1).abs()) > 0
 }
 
 /// The pair key: the two ids in sorted order. A PAIR-KEYED map (not a
@@ -204,7 +201,7 @@ fn key_of(a: &str, b: &str) -> (String, String) {
 
 /// Drop the rejoin record bookkeeping: on a glide-contact drop, the glider's
 /// rejoin leg is (lastSlide -> goal).
-fn record_rejoin(table: &mut WorldTable, glider: &str, goal: (f64, f64)) {
+fn record_rejoin(table: &mut WorldTable, glider: &str, goal: (i64, i64)) {
     if let Some(w) = table.walkers.get_mut(glider) {
         if let Some(from) = w.last_slide {
             w.rejoin = Some((from, goal));
@@ -215,7 +212,7 @@ fn record_rejoin(table: &mut WorldTable, glider: &str, goal: (f64, f64)) {
 
 /// One tick of the §3b pipeline. `movers` are the current filter-selected
 /// participants (any order; pairs resolve in id order); `goals` supplies each
-/// entity's goal cell for the rejoin record. Returns the rendered position
+/// entity's goal for the rejoin record. Returns the rendered position
 /// map (slide -> frozen hold -> base) for the participants, plus the set of
 /// JUST-RELEASED entities (their cause contact pruned this tick): the bridge
 /// renders them at the frozen hold and skips their base step for that
@@ -223,8 +220,8 @@ fn record_rejoin(table: &mut WorldTable, glider: &str, goal: (f64, f64)) {
 pub fn tick(
     table: &mut WorldTable,
     movers: &[Mover],
-    goals: &HashMap<String, (f64, f64)>,
-) -> (HashMap<String, (f64, f64)>, HashSet<String>) {
+    goals: &HashMap<String, (i64, i64)>,
+) -> (HashMap<String, (i64, i64)>, HashSet<String>) {
     table.tick += 1;
     let mut by_id: HashMap<&str, &Mover> = HashMap::new();
     for m in movers {
@@ -237,8 +234,8 @@ pub fn tick(
     for w in table.walkers.values_mut() {
         w.slide = None;
     }
-    let size = |id: &str, ax: usize| -> f64 {
-        by_id.get(id).map(|m| axis(m.half, ax)).unwrap_or(0.0)
+    let size = |id: &str, ax: usize| -> i64 {
+        by_id.get(id).map(|m| axis(m.half, ax)).unwrap_or(0)
     };
     let mut drop_keys: Vec<(String, String)> = Vec::new();
     // The just-released set: entities unfrozen by a pruned cause contact —
@@ -280,11 +277,14 @@ pub fn tick(
             let sep_t = (axis(gp, c.tangent) - axis(hp, c.tangent)).abs();
             let size_n = size(g, c.normal) + size(h, c.normal);
             let size_t = size(g, c.tangent) + size(h, c.tangent);
-            sep_n > size_n + EPS || sep_t >= size_t
+            // EXACT integer prune: the normal separation past the touching
+            // distance drops the contact (no EPS band — the slide holds the
+            // touching distance exactly).
+            sep_n > size_n || sep_t >= size_t
         };
         if drop {
             if !c.bump {
-                let goal = goals.get(&c.glider).copied().unwrap_or((0.0, 0.0));
+                let goal = goals.get(&c.glider).copied().unwrap_or((0, 0));
                 record_rejoin(table, &c.glider, goal);
             }
             drop_keys.push(k);
@@ -346,11 +346,12 @@ pub fn tick(
                     // other bumps; BOTH closing => both hold (the 180°
                     // deadlock: frozen at the overlap, accepted for v1);
                     // neither closing => both keep walking (the contact
-                    // prunes on separation).
+                    // prunes on separation). EXACT closing test: the closing
+                    // dot product must be strictly positive (no EPS).
                     let cx = vx.0 * d.0 + vx.1 * d.1;
                     let cy = -(vy.0 * d.0 + vy.1 * d.1);
-                    let x_closes = cx > EPS;
-                    let y_closes = cy > EPS;
+                    let x_closes = cx > 0;
+                    let y_closes = cy > 0;
                     let closer = if x_closes && y_closes {
                         None // deadlock: freeze both below
                     } else if x_closes {
@@ -396,7 +397,7 @@ pub fn tick(
                     // axis keeps the contact continuous (no teleport).
                     let side = {
                         let s = (axis(gp, normal) - axis(hp, normal)).signum();
-                        if s == 0.0 { 1 } else { s as i32 }
+                        if s == 0 { 1 } else { s }
                     };
                     Contact { bump: false, closer: None, normal, tangent, glider: g, side }
                 };
@@ -418,13 +419,18 @@ pub fn tick(
         if sep_t < size_t {
             let size_n = axis(mg.half, c.normal) + axis(by_id[h.as_str()].half, c.normal);
             let mut slide = gp;
-            let touching = axis(hp, c.normal) + c.side as f64 * size_n;
+            // Touching distance, EXACT (decision 21): the clamped normal
+            // coordinate holds the touching distance exactly — integer
+            // touching is exact, the f64 EPS outward nudge is retired (the
+            // downstream overlap test reads "touching", never "overlapping",
+            // with no tolerance band).
+            let touching = axis(hp, c.normal) + c.side * size_n;
             if c.normal == 0 { slide.0 = touching; } else { slide.1 = touching; }
             let w = table.walkers.entry(c.glider.clone()).or_default();
             w.slide = Some(slide);
             w.last_slide = Some(slide);
         } else {
-            let goal = goals.get(&c.glider).copied().unwrap_or((0.0, 0.0));
+            let goal = goals.get(&c.glider).copied().unwrap_or((0, 0));
             record_rejoin(table, &c.glider, goal);
             table.contacts.remove(&k);
         }
@@ -460,13 +466,15 @@ pub fn tick(
 }
 
 // ---------------------------------------------------------------------------
-// Occupancy: broad-phase cull + narrow-phase overlap rasterization
+// Occupancy candidates + the world union
 // ---------------------------------------------------------------------------
 
 /// The occupancy candidates for one mover: every other participant with a
 /// registered area that is contactable for this encounter (movers always;
 /// statics under the encounter's isStatic verdict — the verdict is carried
-/// on each mover's `contactable`, so no separate flag is needed here).
+/// on each mover's `contactable`, so no separate flag is needed here). The
+/// planner's static obstacle set is the candidates that are NOT moving
+/// (movers stay out of planner geometry — the contact model owns them).
 pub fn occupancy_candidates(movers: &[Mover], self_id: &str) -> Vec<Mover> {
     movers
         .iter()
@@ -475,64 +483,9 @@ pub fn occupancy_candidates(movers: &[Mover], self_id: &str) -> Vec<Mover> {
         .collect()
 }
 
-/// Narrow-phase rasterization: the cells of `region` (inclusive bbox) whose
-/// unit square is overlapped (SAT, `areas_overlap`) by one of the occupants'
-/// areas. Broad phase: an occupant whose area AABB misses the region box is
-/// culled before any cell test — the cost scales with the selected, in-world
-/// set, not with the store size (perf pin).
-pub fn rasterize_blocked(
-    occupants: &[Mover],
-    region_min: (i64, i64),
-    region_max: (i64, i64),
-) -> HashSet<(i64, i64)> {
-    let mut blocked: HashSet<(i64, i64)> = HashSet::new();
-    let region = Aabb {
-        min_x: region_min.0 as f64 - 0.5,
-        min_y: region_min.1 as f64 - 0.5,
-        max_x: region_max.0 as f64 + 0.5,
-        max_y: region_max.1 as f64 + 0.5,
-    };
-    let cells: Vec<(i64, i64)> = {
-        let mut v = Vec::new();
-        for cy in region_min.1..=region_max.1 {
-            for cx in region_min.0..=region_max.0 {
-                v.push((cx, cy));
-            }
-        }
-        v
-    };
-    'outer: for o in occupants {
-        // Broad phase: the occupant's area AABBs vs the region box — a far
-        // or out-of-world occupant is culled before any cell test.
-        let mut near = false;
-        for p in &o.areas {
-            if p.aabb.overlaps(&region) {
-                near = true;
-                break;
-            }
-        }
-        if !near {
-            continue;
-        }
-        for &(cx, cy) in &cells {
-            let cell = match cell_poly(cx, cy) {
-                Some(c) => c,
-                None => continue,
-            };
-            NARROW_TESTS.fetch_add(1, Ordering::SeqCst);
-            if area::areas_overlap(&o.areas, std::slice::from_ref(&cell)) {
-                blocked.insert((cx, cy));
-            }
-            if blocked.len() > 1 << 20 {
-                break 'outer;
-            }
-        }
-    }
-    blocked
-}
-
-/// The traversable world: the union of every participant's areas (a cell is
-/// traversable iff it lies inside one).
+/// The traversable world: the union of every participant's areas (a position
+/// is traversable iff it lies inside one — a point-in-area test at the step
+/// position, never per cell).
 pub fn world_union(movers: &[Mover]) -> Vec<Vec<Poly>> {
     movers.iter().map(|m| m.areas.clone()).collect()
 }
@@ -540,28 +493,31 @@ pub fn world_union(movers: &[Mover]) -> Vec<Vec<Poly>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::area;
 
-    /// A 1x1-footprint mover (half-extents 0.5) at (x, y) with the given
-    /// velocity; its area is the unit square centred on the base.
-    fn mover(id: &str, x: f64, y: f64, vx: f64, vy: f64) -> Mover {
+    /// A 2x2-footprint mover (half-extents 1) at (x, y) with the given
+    /// velocity; its area is the square centred on the base. (The legacy
+    /// f64 scene used 1x1 footprints at 0.5 half-extents; the integer
+    /// rework scales the scene x2 — same topology, exact landings.)
+    fn mover(id: &str, x: i64, y: i64, vx: i64, vy: i64) -> Mover {
         let areas = area::make_area(&[
-            (-0.5, -0.5),
-            (0.5, -0.5),
-            (0.5, 0.5),
-            (-0.5, 0.5),
+            (-1, -1),
+            (1, -1),
+            (1, 1),
+            (-1, 1),
         ]).unwrap().translated(x, y);
-        Mover { id: id.into(), base: (x, y), vel: (vx, vy), half: (0.5, 0.5), areas, moving: true, contactable: true }
+        Mover { id: id.into(), base: (x, y), vel: (vx, vy), half: (1, 1), areas, moving: true, contactable: true }
     }
 
     /// A custom-extent mover (the area is the w×h rectangle centred on base).
-    fn sized_mover(id: &str, x: f64, y: f64, vx: f64, vy: f64, w: f64, h: f64) -> Mover {
+    fn sized_mover(id: &str, x: i64, y: i64, vx: i64, vy: i64, w: i64, h: i64) -> Mover {
         let areas = area::make_area(&[
-            (-w / 2.0, -h / 2.0),
-            (w / 2.0, -h / 2.0),
-            (w / 2.0, h / 2.0),
-            (-w / 2.0, h / 2.0),
+            (-w / 2, -h / 2),
+            (w / 2, -h / 2),
+            (w / 2, h / 2),
+            (-w / 2, h / 2),
         ]).unwrap().translated(x, y);
-        Mover { id: id.into(), base: (x, y), vel: (vx, vy), half: (w / 2.0, h / 2.0), areas, moving: true, contactable: true }
+        Mover { id: id.into(), base: (x, y), vel: (vx, vy), half: (w / 2, h / 2), areas, moving: true, contactable: true }
     }
 
     /// The bridge's per-tick driver: every NON-frozen mover's base advances
@@ -570,17 +526,17 @@ mod tests {
     struct Scene {
         table: WorldTable,
         movers: Vec<Mover>,
-        goals: HashMap<String, (f64, f64)>,
+        goals: HashMap<String, (i64, i64)>,
     }
 
     impl Scene {
         fn new(movers: Vec<Mover>) -> Scene {
-            let goals: HashMap<String, (f64, f64)> =
-                movers.iter().map(|m| (m.id.clone(), (m.base.0 + 4.0, m.base.1))).collect();
+            let goals: HashMap<String, (i64, i64)> =
+                movers.iter().map(|m| (m.id.clone(), (m.base.0 + 8, m.base.1))).collect();
             Scene { table: WorldTable::default(), movers, goals }
         }
 
-        fn step(&mut self) -> HashMap<String, (f64, f64)> {
+        fn step(&mut self) -> HashMap<String, (i64, i64)> {
             // Advance the non-frozen bases (the bridge steps before the tick).
             for m in self.movers.iter_mut() {
                 let frozen = self.table.walkers.get(&m.id).map_or(false, |w| w.frozen);
@@ -614,84 +570,46 @@ mod tests {
         }
     }
 
-    // -- rasterization -------------------------------------------------------
+    // -- world generation (decision 19) ---------------------------------------
 
     #[test]
-    fn rasterization_blocks_only_cells_overlapped_by_the_area() {
-        // A 1x1 footprint at (2, 2) blocks exactly the cell whose unit square
-        // it overlaps: touching neighbours are NOT blocked (interior overlap).
-        let o = mover("o", 2.0, 2.0, 0.0, 0.0);
-        let blocked = rasterize_blocked(&[o], (0, 0), (4, 4));
-        assert_eq!(blocked.len(), 1);
-        assert!(blocked.contains(&(2, 2)));
-    }
-
-    #[test]
-    fn concave_area_pocket_cell_is_not_blocked() {
-        // An L covering cells (0,0), (1,0), (0,1), (0,2): the pocket cell
-        // (1,1) lies inside the L's AABB but outside the polygon.
-        let l = area::make_area(&[
-            (-0.5, -0.5),
-            (1.5, -0.5),
-            (1.5, 0.5),
-            (0.5, 0.5),
-            (0.5, 2.5),
-            (-0.5, 2.5),
-        ]).unwrap();
-        let o = Mover { id: "l".into(), base: (0.0, 0.0), vel: (0.0, 0.0), half: (1.0, 1.5), areas: l.pieces, moving: false, contactable: false };
-        let blocked = rasterize_blocked(&[o], (-1, -1), (2, 3));
-        let mut want: HashSet<(i64, i64)> = HashSet::new();
-        for c in [(0, 0), (1, 0), (0, 1), (0, 2)] {
-            want.insert(c);
-        }
-        assert_eq!(blocked, want);
-    }
-
-    #[test]
-    fn broad_phase_culls_far_occupants_and_pins_the_cost() {
-        // The perf pin: the narrow-phase overlap-test count is invariant to
-        // the number of out-of-region / far entities.
-        crate::state::collision::reset_narrow_tests();
-        let near = mover("near", 2.0, 0.0, 0.0, 0.0);
-        let _ = rasterize_blocked(&[near.clone()], (0, 0), (4, 0));
-        let alone = crate::state::collision::narrow_tests();
-        crate::state::collision::reset_narrow_tests();
-        let mut crowd = vec![near.clone()];
-        for i in 0..50 {
-            crowd.push(mover(&format!("far{}", i), 100.0 + (i as f64) * 3.0, 100.0, 0.0, 0.0));
-        }
-        let _ = rasterize_blocked(&crowd, (0, 0), (4, 0));
-        let with_crowd = crate::state::collision::narrow_tests();
-        assert_eq!(alone, with_crowd, "resolver cost must not grow with far entities");
-        assert!(alone > 0, "the near occupant must still be rasterized");
+    fn world_generation_bumps_on_clear_and_is_monotonic() {
+        // Every cached planner structure and in-flight route is keyed by the
+        // generation: a clear bumps it, so nothing stale survives the reset.
+        let before = world_generation();
+        bump_world_generation();
+        assert_eq!(world_generation(), before + 1);
+        clear_world_tables();
+        assert!(world_generation() > before, "a clear invalidates every cached structure");
     }
 
     // -- bump: wait and release ----------------------------------------------
 
     #[test]
     fn bump_pair_waits_and_releases_when_the_lane_clears() {
-        // A ahead (vel 2), C behind faster (vel 2.5): C catches A, bumps (the
+        // A ahead (vel 4), C behind faster (vel 5): C catches A, bumps (the
         // closer freezes), waits; once A's separation prunes the contact, C
         // releases and keeps walking.
         let mut scene = Scene::new(vec![
-            mover("a", 0.0, 0.0, 2.0, 0.0),
-            mover("c", -3.0, 0.0, 2.5, 0.0),
+            mover("a", 0, 0, 4, 0),
+            mover("c", -6, 0, 5, 0),
         ]);
-        // t0..t3: the gap closes from 2.5 to touching (1.0) without overlap.
+        // t0..t3: the gap closes from 5 to touching (2) without overlap
+        // (separations 5, 4, 3, 2 — the last is EXACT touching).
         for _ in 0..4 {
             let _ = scene.step();
             assert!(!scene.frozen("c"));
         }
-        // t4: overlap begins (gap 0.5); C (the closer) bumps and freezes.
+        // t4: overlap begins (separation 1); C (the closer) bumps and freezes.
         let r = scene.step();
         assert!(scene.frozen("c"), "the closer bumps: {:?}", r);
-        assert_eq!(scene.walker("c").unwrap().hold, (9.5, 0.0));
+        assert_eq!(scene.walker("c").unwrap().hold, (19, 0));
         // t5: A moves clear; the bump contact prunes and C releases.
         let _ = scene.step();
         assert!(!scene.frozen("c"), "cause-based release");
         // t6: C walks again.
         let r = scene.step();
-        assert_eq!(r["c"].0, 12.0);
+        assert_eq!(r["c"].0, 24);
     }
 
     // -- head-on: the documented v1 deadlock ---------------------------------
@@ -701,16 +619,16 @@ mod tests {
         // Perfectly 180°: no tangent => both close => both hold (frozen at
         // the overlap), the accepted v1 deadlock.
         let mut scene = Scene::new(vec![
-            mover("a", 0.0, 0.0, 1.0, 0.0),
-            mover("b", 2.5, 0.0, -1.0, 0.0),
+            mover("a", 0, 0, 2, 0),
+            mover("b", 5, 0, -2, 0),
         ]);
-        let r = scene.step(); // t0: overlap at (1,0)/(1.5,0)
+        let r = scene.step(); // t0: overlap at (2,0)/(3,0)
         assert!(scene.frozen("a") && scene.frozen("b"), "both hold: {:?}", r);
         // Further ticks change nothing: the pair is skipped (both frozen).
         for _ in 0..5 {
             let r = scene.step();
-            assert_eq!(r["a"], (1.0, 0.0));
-            assert_eq!(r["b"], (1.5, 0.0));
+            assert_eq!(r["a"], (2, 0));
+            assert_eq!(r["b"], (3, 0));
         }
     }
 
@@ -718,14 +636,15 @@ mod tests {
 
     #[test]
     fn edge_glide_slides_clamped_holder_frozen_then_releases_and_rejoins() {
-        // The 120° demo replica: A eastbound, B crossing down-left. At the
-        // contact tick the resolver picks the face (normal = x): B glides
-        // down A's right face with its normal coordinate clamped to touching
-        // (no interpenetration tick); A holds, then resumes; B records its
-        // rejoin leg (lastSlide -> goal).
+        // The 120° demo replica (integer scene, x10 of the f64 original):
+        // A eastbound, B crossing down-left. At the contact tick the resolver
+        // picks the face (normal = x): B glides down A's right face with its
+        // normal coordinate clamped to touching (EXACT — no interpenetration
+        // tick); A holds, then resumes; B records its rejoin leg (lastSlide
+        // -> goal).
         let mut scene = Scene::new(vec![
-            sized_mover("a", -3.2, 0.0, 0.35, 0.0, 1.2, 1.2),
-            sized_mover("b", 2.35, -2.6, -0.175, 0.303, 1.2, 1.2),
+            sized_mover("a", -32, 0, 4, 0, 12, 12),
+            sized_mover("b", 24, -26, -2, 3, 12, 12),
         ]);
         let mut contact_tick = None;
         let mut clear_tick = None;
@@ -744,9 +663,10 @@ mod tests {
             }
             if has_contact {
                 // No interpenetration tick: the rendered normal separation is
-                // at least the touching distance.
+                // at least the touching distance (EXACT integer compare — the
+                // slide holds the touching distance exactly).
                 let sep = (r["b"].0 - r["a"].0).abs();
-                if sep < 1.2 - 1e-6 {
+                if sep < 12 {
                     interpenetrated = true;
                 }
             } else if contact_tick.is_some() && clear_tick.is_none() {
@@ -767,7 +687,7 @@ mod tests {
         // A held still through the glide, then resumed: its position moved
         // again after the clear tick.
         let after = scene.step();
-        assert!(after["a"].0 > 0.0, "A resumed from where it stopped");
+        assert!(after["a"].0 > -4, "A resumed from where it stopped");
     }
 
     // -- the queue: cause-based release, one link per tick ---------------------
@@ -778,9 +698,9 @@ mod tests {
         // When B slides free, A releases; C's contact with A prunes once A
         // moves clear and C releases — the queue propagates link by link.
         let mut scene = Scene::new(vec![
-            mover("a", 0.0, 0.0, 1.0, 0.0),
-            mover("b", 2.6, -1.5, 0.0, 1.0),
-            mover("c", -3.0, 0.0, 1.5, 0.0),
+            mover("a", 0, 0, 2, 0),
+            mover("b", 5, -4, 0, 2),
+            mover("c", -9, 0, 3, 0),
         ]);
         let r = scene.step(); // t0: no overlap yet
         assert!(!scene.frozen("a") && !scene.frozen("c"), "{:?}", r);
@@ -807,7 +727,7 @@ mod tests {
         assert!(!scene.frozen("c"), "the queue propagates link by link");
         // t7: C walks again.
         let r = scene.step();
-        assert_eq!(r["c"].0, 6.0);
+        assert_eq!(r["c"].0, 12);
     }
 
     // -- contact prune ------------------------------------------------------------
@@ -820,8 +740,8 @@ mod tests {
         // the glide contact survives while touching and dies on the tangent
         // separation (>= size), recording the rejoin leg.
         let mut scene = Scene::new(vec![
-            sized_mover("a", -3.2, 0.0, 0.35, 0.0, 1.2, 1.2),
-            sized_mover("b", 2.35, -2.6, -0.175, 0.303, 1.2, 1.2),
+            sized_mover("a", -32, 0, 4, 0, 12, 12),
+            sized_mover("b", 24, -26, -2, 3, 12, 12),
         ]);
         let mut glider: Option<String> = None;
         let mut had = false;
@@ -837,9 +757,10 @@ mod tests {
                 let g = c.glider.as_str();
                 let h = if g == "a" { "b" } else { "a" };
                 // While alive, the rendered normal separation holds at the
-                // touching distance (the clamped slide), never overlapping.
+                // touching distance (the clamped slide), never overlapping —
+                // EXACT integer compare.
                 let sep = (r[g].0 - r[h].0).abs();
-                if sep < 1.2 - 1e-6 {
+                if sep < 12 {
                     touching_held = false;
                 }
             }
@@ -862,11 +783,11 @@ mod tests {
     fn is_static_gates_static_participation_per_encounter() {
         // A static (no route) joins the blocked set / contact pairing only
         // while the encounter's isStatic condition holds; movers always join.
-        let mut s = sized_mover("s", 2.0, 0.0, 0.0, 0.0, 1.0, 1.0);
+        let mut s = sized_mover("s", 4, 0, 0, 0, 2, 2);
         s.moving = false; // a static: no goal, no route
         s.contactable = true; // the encounter's isStatic holds for it
-        let m = Mover { id: "m".into(), base: (0.0, 0.0), vel: (1.0, 0.0), half: (0.5, 0.5), areas: vec![], moving: true, contactable: true };
-        let idle = Mover { id: "i".into(), base: (5.0, 0.0), vel: (0.0, 0.0), half: (0.5, 0.5), areas: vec![], moving: false, contactable: false };
+        let m = Mover { id: "m".into(), base: (0, 0), vel: (2, 0), half: (1, 1), areas: vec![], moving: true, contactable: true };
+        let idle = Mover { id: "i".into(), base: (10, 0), vel: (0, 0), half: (1, 1), areas: vec![], moving: false, contactable: false };
         let movers = vec![s.clone(), m.clone(), idle.clone()];
         let blocking = occupancy_candidates(&movers, "m");
         assert_eq!(blocking.len(), 1, "the static blocks by default");
@@ -878,7 +799,7 @@ mod tests {
         let passing = occupancy_candidates(&[s_pass, m.clone(), idle.clone()], "m");
         assert!(passing.is_empty(), "the encounter passes through statics");
         // A mover (goal/route) joins regardless of the gate.
-        let mv = Mover { id: "mv".into(), base: (1.0, 0.0), vel: (1.0, 0.0), half: (0.5, 0.5), areas: area::make_area(&[(0.5, -0.5), (1.5, -0.5), (1.5, 0.5), (0.5, 0.5)]).unwrap().pieces, moving: true, contactable: true };
+        let mv = Mover { id: "mv".into(), base: (2, 0), vel: (2, 0), half: (1, 1), areas: area::make_area(&[(1, -1), (3, -1), (3, 1), (1, 1)]).unwrap().pieces, moving: true, contactable: true };
         let movers2 = vec![mv.clone()];
         assert_eq!(occupancy_candidates(&movers2, "m").len(), 1);
         // Area-less entities never join (they collide with nothing).

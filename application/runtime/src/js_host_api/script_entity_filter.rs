@@ -463,6 +463,10 @@ pub fn host_api_script_entity_filter() -> &'static str {
             if (!globalThis.__nativePathState) throw new Error('runtime.extensions: pathfinding requires the native entity bridge');
             return JSON.parse(globalThis.__nativePathState(id, blueprint.key));
           }
+          // The module-facing target view: the goal x/y are the stored i64
+          // INTEGER world units (decision 21 — exact in f64 up to 2^53); the
+          // speed display is the stored Q16 rate divided back to world units
+          // per tick.
           function targetView(s) {
             return {
               groupId: wrapString(s.group),
@@ -529,7 +533,11 @@ pub fn host_api_script_entity_filter() -> &'static str {
             }
             operations.setGoal = function (t) {
               var target = routeTargetOf(t);
-              var r = JSON.parse(globalThis.__nativePathSetGoal(id, blueprint.key, target.groupId, Math.trunc(target.x), Math.trunc(target.y), target.speed === undefined ? NaN : target.speed));
+              // i64 INTEGER world units (decision 21): the goal x/y are world
+              // positions in integer units — the bridge rounds the f64
+              // boundary values (half away from zero); the precision knob is
+              // the declaration scale (bigger world/shapes => more precision).
+              var r = JSON.parse(globalThis.__nativePathSetGoal(id, blueprint.key, target.groupId, target.x, target.y, target.speed === undefined ? NaN : target.speed));
               if (r.fired === 'set') fireGoal(presentMaybe(targetView(r), targetView(r)));
             };
             operations.clearGoal = function () {
@@ -584,7 +592,9 @@ pub fn host_api_script_entity_filter() -> &'static str {
               // The effective rate: the per-order override, else the config
               // speed lambda (the walker's rate source). The lambda's result
               // is a number expression wrapper OR a raw number (the sim-entry
-              // shim's number.of is the identity) — unwrap both.
+              // shim's number.of is the identity) — unwrap both. The f64 rate
+              // expression converts to the i64 Q16 units/tick domain by
+              // ROUNDING (the Math.round below — decision 21).
               var st = routeState();
               var rate;
               if (st.speed_override) {
