@@ -466,6 +466,158 @@ pub fn tick(
 }
 
 // ---------------------------------------------------------------------------
+// The swept clamp (CCD): the step segment's slab test over the expanded
+// footprints (spec §9 — no tunneling)
+// ---------------------------------------------------------------------------
+
+/// The swept-clamp ENTRY parameter: the standard slab test of the step
+/// segment `cur -> next` (the CHORD of the tick step — the straight
+/// segment between the two i64 integer-world-unit positions, NOT the
+/// polyline arc; near bends the clamped point can sit slightly off the
+/// route, self-correcting because the next tick re-derives `cur` from
+/// `position_at(progress)`) against each EXPANDED candidate AABB (the
+/// static's footprint AABB inflated by the mover's half-extents — the
+/// Minkowski sum of the contact footprints). Returns `min` over the
+/// candidates' clamp parameters, or None when no rect clamps this step.
+///
+/// A rect clamps in one of two ways:
+///
+/// 1. FORWARD ENTRY (0 < t < 1) whose slab span still holds t = 1 (the
+///    step END lies inside OR ON the rect — `tmax >= 1`): the unclamped
+///    end would land the mover's footprint in overlap with (or touching)
+///    the static, so the step stops at the entry point (exact touching on
+///    the expanded boundary). A chord that ENTERS and EXITS before the
+///    step ends (the corner clip of a taut resolved route bending at the
+///    inflated footprint's corner — tmax < 1 with a forward entry) leaves
+///    no end overlap to prevent: the written position lands clear, exactly
+///    as the pre-CCD march did, and is NOT clamped.
+///
+/// 2. DOORSTEP HOLD (t = 0): the segment STARTS exactly on a rect face
+///    (tmin == 0) and the chord TRAVERSES the rect face-to-face — it
+///    exits through the OPPOSITE face of the same axis (tmax <= 1, the
+///    exit axis == the entry axis) while the other axis runs strictly
+///    through the rect's span (a parallel axis lies strictly inside the
+///    slab; a moving axis starts strictly inside it). The unclamped step
+///    would carry the mover PAST the far face in one tick — and the §3b
+///    pipeline is blind to exact touching (its rect_overlap is strict),
+///    so without this hold the mover would fly over the static. The step
+///    instead HOLDS at `cur` (t = 0 — the bridge pools no progress and
+///    stays unarrived): the bump/queue doorstep hold of design §2, owned
+///    by the sweep (NOT the pipeline) at exact touching, repeated every
+///    tick while the static holds; the release path is unchanged (once
+///    the static clears or the route re-resolves, the next advance steps
+///    on).
+///
+///   The hold is deliberately NARROW so the tangent glide survives: a
+///   chord running ALONG a face (the other axis parallel and exactly on
+///   the slab boundary — e.g. sliding along the bottom face) is not a
+///   traversal and advances (the base may pool progress; the §3b slide
+///   owns the normal clamp). A chord starting on a face but exiting
+///   through a DIFFERENT axis (a diagonal escape off the corner band)
+///   also advances — its end lands clear.
+///
+///   A segment starting strictly INSIDE a rect (tmin < 0 — penetrated) is
+///   NOT a clamp: the §3b tick pipeline sees the strict overlap (its
+///   rect_overlap) and owns the hold (freeze / normal-clamped slide)
+///   from there. A segment on a face whose end lands inside or on the
+///   rect (tmin == 0, tmax >= 1 — a short step into the rect) is likewise
+///   left to the base step + the pipeline's slide, which clamps the
+///   written position back onto the face.
+pub fn swept_clamp_entry(cur: (i64, i64), next: (i64, i64), rects: &[Aabb]) -> Option<f64> {
+    let (dx, dy) = (next.0 - cur.0, next.1 - cur.1);
+    let mut best: Option<f64> = None;
+    for r in rects {
+        // Per-axis slab intervals; an axis-parallel segment whose coordinate
+        // lies outside the slab MISSES the rect entirely. The per-axis
+        // entry/exit pairs feed the t = 0 face classification below.
+        let mut slab = [(f64::NEG_INFINITY, f64::INFINITY); 2];
+        let mut missed = false;
+        for (i, (c, d, lo, hi)) in [
+            (cur.0, dx, r.min_x, r.max_x),
+            (cur.1, dy, r.min_y, r.max_y),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if d == 0 {
+                if c < lo || c > hi {
+                    missed = true;
+                    break;
+                }
+                // Parallel and within the slab: the axis contributes no
+                // constraint (its entry/exit stay +/- infinity).
+            } else {
+                let a = (lo - c) as f64 / d as f64;
+                let b = (hi - c) as f64 / d as f64;
+                slab[i] = if a <= b { (a, b) } else { (b, a) };
+            }
+        }
+        if missed {
+            continue;
+        }
+        let tmin = slab[0].0.max(slab[1].0);
+        let tmax = slab[0].1.min(slab[1].1);
+        // 1) A forward entry (0, 1) clamps while the span still holds the
+        // step END (tmax >= 1): the unclamped end lands inside or on the
+        // rect. Entry < 0 is the §3b-owned inside case; a chord that exits
+        // before the end (tmax < 1 with a forward entry) is the taut
+        // route's transient corner clip — no end overlap to prevent.
+        if tmin > 0.0 && tmin < 1.0 && tmax >= 1.0 {
+            best = Some(best.map_or(tmin, |b: f64| b.min(tmin)));
+            continue;
+        }
+        // 2) The doorstep hold: the segment starts exactly on a face
+        // (tmin == 0) and traverses the rect face-to-face within the step
+        // (tmax <= 1, the exit falling on the SAME axis as the entry) while
+        // the other axis runs strictly through the span — the unclamped
+        // step would fly past the far face (the pipeline is blind to exact
+        // touching), so HOLD at cur. tmax <= 1 (not < 1) also closes the
+        // exact seam of a face-to-EXACT-far-face chord: landing touching
+        // the far face is pipeline-blind too.
+        if tmin == 0.0 && tmax <= 1.0 {
+            for entry in [0usize, 1] {
+                let other = 1 - entry;
+                // The entry axis binds tmin at exactly 0 AND the exit
+                // (tmax) falls on the same axis: a face-to-face traversal.
+                if slab[entry].0 != 0.0 || slab[entry].1 != tmax {
+                    continue;
+                }
+                // The other axis runs strictly through the span: a parallel
+                // axis must lie strictly INSIDE the slab (the chord skims
+                // the rect's interior band); a moving axis must start
+                // strictly inside it (an entry of 0 on it too would be the
+                // corner/edge tangent — the glide case, left to the base
+                // step + the §3b slide).
+                let through = if slab[other].0 == f64::NEG_INFINITY {
+                    let (c, lo, hi) = if other == 0 {
+                        (cur.0, r.min_x, r.max_x)
+                    } else {
+                        (cur.1, r.min_y, r.max_y)
+                    };
+                    lo < c && c < hi
+                } else {
+                    slab[other].0 < 0.0
+                };
+                if through {
+                    best = Some(best.map_or(0.0, |b: f64| b.min(0.0)));
+                    break;
+                }
+            }
+        }
+    }
+    best
+}
+
+/// The clamped step point: `cur + t·(next − cur)`, ROUNDED to integer
+/// world units (decision 21 — half away from zero, matching `area::unit`).
+pub fn swept_clamp_point(cur: (i64, i64), next: (i64, i64), t: f64) -> (i64, i64) {
+    (
+        cur.0 + super::area::unit(t * (next.0 - cur.0) as f64),
+        cur.1 + super::area::unit(t * (next.1 - cur.1) as f64),
+    )
+}
+
+// ---------------------------------------------------------------------------
 // Occupancy candidates + the world union
 // ---------------------------------------------------------------------------
 
@@ -775,6 +927,163 @@ mod tests {
         assert!(alive_ticks >= 2, "the contact survives several touching ticks: {}", alive_ticks);
         assert!(touching_held, "the slide keeps the normal clamped to touching");
         assert!(dropped_with_rejoin, "the tangent prune records the rejoin leg");
+    }
+
+    // -- swept clamp (CCD): the slab-test pins (spec §9) -----------------------
+
+    /// The expanded-rect footprint of a 32x32 static at (cx, cy) against a
+    /// mover with half-extents (16, 16): the Minkowski-sum AABB.
+    fn expanded_static(cx: i64, cy: i64) -> Aabb {
+        Aabb { min_x: cx - 16 - 16, min_y: cy - 16 - 16, max_x: cx + 16 + 16, max_y: cy + 16 + 16 }
+    }
+
+    #[test]
+    fn tunnel_stop_clamps_at_the_expanded_boundary_then_holds() {
+        // The tunnel-stop pin: a mover at (0, 0) steps +x with speed 103
+        // across a 32x32 static at (100, 0) (half-extents 16 each; the step
+        // 103 EXCEEDS the 64-unit overlap window — without the sweep it
+        // tunnels). The sweep clamps EXACTLY at x = 68 (the expanded-rect
+        // boundary: 100 - 16 - 16).
+        let rect = expanded_static(100, 0);
+        let t = swept_clamp_entry((0, 0), (103, 0), &[rect]).unwrap();
+        assert_eq!(swept_clamp_point((0, 0), (103, 0), t), (68, 0));
+        // Next tick — THE FLY-OVER PIN: the mover rests ON the boundary
+        // (exact touching) and steps 103 again: the chord (68,0) -> (171,0)
+        // starts on the near face (tmin == 0), exits the FAR face (x = 132
+        // at t ~= 0.62, tmax < 1) through the SAME axis, with the y axis
+        // running strictly through the span — a face-to-face traversal the
+        // unclamped step would carry PAST the patch (landing at 171 with
+        // the pipeline blind to the exact touching). The sweep HOLDS at
+        // t = 0: the clamped point is `cur` itself (68, 0), never 171.
+        let t2 = swept_clamp_entry((68, 0), (171, 0), &[rect]).unwrap();
+        assert_eq!(t2, 0.0, "the boundary re-clamp is a t = 0 hold, not None");
+        assert_eq!(swept_clamp_point((68, 0), (171, 0), t2), (68, 0), "the hold rests at cur");
+    }
+
+    #[test]
+    fn face_to_exact_far_face_holds() {
+        // The exact-seam pin: a chord from the near face to EXACTLY the
+        // far face (tmin == 0, same-axis exit at tmax == 1) — landing
+        // touching the far face is pipeline-blind (strict overlap), so the
+        // hold branch (`tmax <= 1.0`) HOLDS at cur instead of carrying the
+        // mover across and leaving it touching the far face.
+        let rect = expanded_static(100, 0);
+        let t = swept_clamp_entry((68, 0), (132, 0), &[rect]).unwrap();
+        assert_eq!(t, 0.0, "face-to-exact-far-face is a t = 0 hold");
+        assert_eq!(swept_clamp_point((68, 0), (132, 0), t), (68, 0));
+    }
+
+    #[test]
+    fn diagonal_corner_entry_is_deterministic_min_over_faces() {
+        // The diagonal-approach pin, ASYMMETRIC so the face selection is
+        // actually contested: a step (120, 50) toward the expanded rect
+        // 80..120 x 40..60 — the x-face (x = 80) is crossed at t = 2/3,
+        // the y-face (y = 40) at t = 0.8; the x-face crossing sits at
+        // (80, 33.3), OUTSIDE the rect's y span, so it is NOT an entry.
+        // The entry is the binding max — the y-face at t = 0.8 — and the
+        // clamped point (96, 40) lies on that face within its span. A
+        // selection picking the earlier face (or the corner) would land
+        // (80, 33) — off the rect — so the pin contests the choice.
+        let rect = Aabb { min_x: 80, min_y: 40, max_x: 120, max_y: 60 };
+        let t = swept_clamp_entry((0, 0), (120, 50), &[rect]).unwrap();
+        assert!((t - 0.8).abs() < 1e-12, "entry t = {}, expected 0.8", t);
+        assert_eq!(swept_clamp_point((0, 0), (120, 50), t), (96, 40));
+        // The symmetric corner case (45° onto the corner (80, 40): both
+        // faces coincide at t = 0.8) stays deterministic too.
+        let t = swept_clamp_entry((0, 0), (100, 50), &[rect]).unwrap();
+        assert!((t - 0.8).abs() < 1e-12, "corner entry t = {}, expected 0.8", t);
+        assert_eq!(swept_clamp_point((0, 0), (100, 50), t), (80, 40));
+    }
+
+    #[test]
+    fn end_exactly_on_the_far_face_still_clamps() {
+        // The MINOR-2 boundary pin: `tmax >= 1.0` (not `> 1.0`) — a chord
+        // whose end lands EXACTLY on the far face (x = 132, touching, not
+        // strict overlap) still clamps at the near-face entry: the chord's
+        // interior traversed the rect, and a `> 1.0` test would let the
+        // step tunnel to the far face (the pipeline is blind to the exact
+        // touching it leaves behind).
+        let rect = expanded_static(100, 0);
+        let t = swept_clamp_entry((0, 0), (132, 0), &[rect]).unwrap();
+        assert!((t - 68.0 / 132.0).abs() < 1e-12, "entry t = {}, expected 68/132", t);
+        assert_eq!(swept_clamp_point((0, 0), (132, 0), t), (68, 0));
+    }
+
+    #[test]
+    fn oblique_step_clamps_the_normal_and_keeps_the_tangent() {
+        // The glide pin: an oblique step (103, 10) onto the x-face of the
+        // static — the slab entry clamps the NORMAL component (x holds the
+        // boundary 68 exactly) while the TANGENT component keeps its
+        // progress (y = round(68/103 * 10) = 7): the glide emerges from
+        // the per-tick normal clamp, the face slide being the pipeline's.
+        let rect = expanded_static(100, 0);
+        let t = swept_clamp_entry((0, 0), (103, 10), &[rect]).unwrap();
+        assert_eq!(swept_clamp_point((0, 0), (103, 10), t), (68, 7));
+    }
+
+    #[test]
+    fn empty_corridor_never_clamps() {
+        // No statics in the corridor: no clamp (the march/detour pins are
+        // unchanged by the sweep).
+        assert_eq!(swept_clamp_entry((0, 0), (103, 0), &[]), None);
+        // A static whose entry lies beyond the step (t >= 1) does not clamp.
+        let far = expanded_static(216, 0);
+        assert_eq!(swept_clamp_entry((0, 0), (103, 0), &[far]), None);
+        // A segment starting strictly INSIDE a rect (entry <= 0) is not a
+        // clamp — the §3b pipeline owns the inside case.
+        let around = expanded_static(100, 0);
+        assert_eq!(swept_clamp_entry((100, 0), (203, 0), &[around]), None);
+        // Axis-parallel steps beside the rect (the slab misses on the other
+        // axis) do not clamp either.
+        assert_eq!(swept_clamp_entry((0, 64), (103, 64), &[around]), None);
+        // The t = 0 hold is NARROW (the glide survives):
+        // - a chord running ALONG a face (the other axis parallel and
+        //   exactly on the slab boundary — sliding along the bottom face
+        //   y = -32) is not a traversal: it advances (the base may pool
+        //   progress; the §3b slide owns the normal clamp).
+        assert_eq!(swept_clamp_entry((68, -32), (171, -32), &[around]), None);
+        // - a chord starting on a face but exiting through a DIFFERENT
+        //   axis (a diagonal escape off the corner band, end clear) also
+        //   advances.
+        assert_eq!(swept_clamp_entry((68, 30), (171, 40), &[around]), None);
+        // - a segment on a face whose short step lands INSIDE the rect
+        //   (tmin == 0, tmax >= 1) is not a sweep clamp: the base steps
+        //   in and the §3b pipeline's slide clamps the written position
+        //   back onto the face.
+        assert_eq!(swept_clamp_entry((68, 0), (98, 0), &[around]), None);
+    }
+
+    #[test]
+    fn goal_on_patch_lands_on_the_doorstep_never_inside() {
+        // The goal-on-patch doorstep pin (the Ecocide rest-on-patch re-pin
+        // geometry): the final leg from (2101, 2929) toward the goal
+        // (2142, 2973) enters the 64x64 expanded rect 2110..2174 x
+        // 2941..3005 through its TOP face (y = 2941 — the y slab enters
+        // first); the clamp lands on the boundary touch, never inside.
+        let rect = Aabb { min_x: 2110, min_y: 2941, max_x: 2174, max_y: 3005 };
+        let cur = (2101, 2929);
+        let next = (2142, 2973);
+        let t = swept_clamp_entry(cur, next, &[rect]).unwrap();
+        let p = swept_clamp_point(cur, next, t);
+        assert_eq!(p.1, 2941, "the doorstep lands on the expanded-rect boundary");
+        assert!(p.0 >= 2110 && p.0 <= 2174, "the touch lies within the face span: {:?}", p);
+        assert_ne!(p, next, "the step must not reach the goal-on-patch cell");
+    }
+
+    #[test]
+    fn corner_clipping_chord_does_not_clamp_the_taut_detour() {
+        // The detour pin (the GdUnit path-around test): the taut route
+        // bends at the expanded-rect corner (2110, 3005); the step chord
+        // crossing the bend CLIPS the corner — it enters the left face at
+        // t ~= 0.633 and EXITS the bottom face at t ~= 0.663, before the
+        // step ends — while its end lands OUTSIDE the rect. No overlap to
+        // prevent, no clamp (the pre-CCD march landing is unchanged).
+        let rect = Aabb { min_x: 2110, min_y: 2941, max_x: 2174, max_y: 3005 };
+        assert_eq!(swept_clamp_entry((2072, 2950), (2132, 3033), &[rect]), None);
+        // The same corner approached so the step ENDS inside the rect
+        // (the footprint would overlap) DOES clamp.
+        let t = swept_clamp_entry((2072, 2950), (2112, 2952), &[rect]).unwrap();
+        assert!(t > 0.0 && t < 1.0);
     }
 
     // -- isStatic gating -----------------------------------------------------------

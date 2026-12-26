@@ -413,14 +413,85 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                 if !cleared {
                     // Step one tick: pool `speed` world units of path into
                     // the Q16 arc progress (sub-unit residue carried per
-                    // segment).
-                    progress = progress.wrapping_add(speed_q16);
+                    // segment). The step segment (cur -> next) is SWEPT
+                    // against the footprint-inflated static candidates
+                    // (the swept clamp / CCD, spec §9): a forward entry
+                    // t in (0, 1) whose rect still holds the step END
+                    // (the unclamped end would land inside or ON the
+                    // footprint) stops the step exactly on the expanded
+                    // boundary (no tunneling at tick speeds beyond the
+                    // overlap window; the taut route's transient corner
+                    // clips — chords entering AND exiting before the end —
+                    // are left alone). A segment starting exactly on a face
+                    // that traverses the rect face-to-face HOLDS at t = 0
+                    // (the doorstep hold — the §3b pipeline is blind to
+                    // exact touching, so the sweep owns that hold; a
+                    // tangent glide along a face is NOT a traversal and
+                    // advances). The §3b tick pipeline then resolves the
+                    // encounter from the contact point (tangent glide /
+                    // hold-until-clear). NOTE: the sweep tests the
+                    // cur->next CHORD (the straight step segment), not the
+                    // polyline ARC — near a bend the written position can
+                    // leave the route for one tick; it is self-correcting
+                    // because `cur` is re-derived from position_at(progress)
+                    // on the next tick and §3b uses the base, never the
+                    // written point.
+                    let cur = position_at(&polyline, progress);
+                    let unclamped_progress = progress.wrapping_add(speed_q16);
+                    let next = position_at(&polyline, unclamped_progress);
                     let total = polyline_arc_q16(&polyline);
-                    let mut stepped = position_at(&polyline, progress);
+                    // The advancing id IS a mover participant (the driver's
+                    // filter selects the mover itself into `movers`); the
+                    // (0, 0) fallback is an unreachable defensive default,
+                    // not a silent under-inflation path.
+                    debug_assert!(
+                        movers.iter().any(|m| m.id == id),
+                        "the advancing entity is a collision participant"
+                    );
+                    let self_half = movers
+                        .iter()
+                        .find(|m| m.id == id)
+                        .map(|m| m.half)
+                        .unwrap_or((0, 0));
+                    let rects: Vec<area::Aabb> = occupancy_candidates(&movers, &id)
+                        .iter()
+                        .filter(|m| !m.moving)
+                        .filter_map(|m| m.aabb())
+                        .map(|a| area::Aabb {
+                            min_x: a.min_x - self_half.0,
+                            min_y: a.min_y - self_half.1,
+                            max_x: a.max_x + self_half.0,
+                            max_y: a.max_y + self_half.1,
+                        })
+                        .collect();
+                    let mut stepped = next;
+                    if let Some(t) = collision::swept_clamp_entry(cur, next, &rects) {
+                        // Clamp or doorstep hold (t = 0): the step stops at
+                        // the contact point (exact touching on the expanded
+                        // boundary; t = 0 holds at `cur` — no progress is
+                        // pooled and the route stays UNARRIVED while the
+                        // static holds the doorstep). The route stays
+                        // active — arrival fires only once the patch clears
+                        // (or the goal is reachable unobstructed).
+                        progress = progress.wrapping_add(area::unit(t * speed_q16 as f64));
+                        stepped = collision::swept_clamp_point(cur, next, t);
+                    } else {
+                        progress = unclamped_progress;
+                    }
+                    // Arrival — computed for BOTH branches so the intent is
+                    // explicit: the t = 0 hold stalls progress at the
+                    // doorstep (never arriving while the blocker holds) and
+                    // the forward clamp stops short of the route end, so in
+                    // practice arrival fires on the unclamped step only;
+                    // the uniform check keeps the Q16 residue semantics
+                    // honest should a clamped progress ever reach `total`.
                     arrived = progress >= total;
                     if !arrived {
                         // Decision 15: a next position outside the world
                         // clamps to the nearest point of the world union.
+                        // The clamped step point lies on the cur-next chord,
+                        // so the world clamp is harmless there too — apply
+                        // it for safety.
                         if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
                             stepped = q;
                         }
@@ -1645,5 +1716,79 @@ mod tests {
         assert_eq!(entities["group"].members("board").unwrap(), ["token", "missing"]);
         assert_eq!(memberships(&entities, "token"), vec![("group".into(), "board".into())]);
         assert!(!entities.contains_key("missing"));
+    }
+
+    /// The runtime-level reproduction of the Ecocide rest-on-patch re-pin:
+    /// the faithful scene (the 10k world rectangle [0,10000]^2 as the map
+    /// group, the MCV 32x32 at (0,0), the 12 resource goldens as static
+    /// 32x32 footprints, speed 103, the goal on resource-0's own cell)
+    /// walked with the module's move-schedule semantics — the first tick
+    /// consumes the pending slot (setGoal + advance), later ticks advance
+    /// only while the route is ACTIVE (the schedule dies on arrival).
+    /// The tail matches the C# pin exactly: tick 36 swept-clamps onto the
+    /// expanded-rect TOP FACE touch (2112, 2941), tick 37 glides to
+    /// (2120, 2941) (the base step arrives there and clears; the written
+    /// position is the normal-clamped slide), and the schedule dies — the
+    /// MCV rests TOUCHING the patch from tick 38 on, never entering the
+    /// patch cell.
+    #[test]
+    fn rest_on_patch_reaches_the_doorstep_at_the_runtime_level() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            const GOLDENS = [[2142,2973],[2015,3634],[3562,6547],[6085,6098],[7932,4870],[5843,8059],[4869,3104],[2802,9250],[4692,6616],[6721,8030],[9353,7425],[6207,1255]];
+            host.setEntity({id: host.string.of('map'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('mcv'), numberMap: {x: 0, y: 0}});
+            GOLDENS.forEach((g, i) => host.setEntity({id: host.string.of('resource-' + i), numberMap: {x: g[0], y: g[1]}}));
+            globalThis.board = globalThis.__areaFactory.create().fromBoundingPoints([[0,0],[10000,0],[10000,10000],[0,10000]]);
+            globalThis.footArea = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            function areaOf(e) {
+              return e.id.isContainingExactly(host.string.of('map')).ifTrue(() => [globalThis.board])
+                .or(() => [globalThis.footArea]);
+            }
+            function isStaticOf(e) {
+              return e.id.isContainingExactly(host.string.of('mcv')).ifTrue(() => host.condition.of(false))
+                .or(() => e.id.isContainingExactly(host.string.of('map')).ifTrue(() => host.condition.of(false))
+                  .or(() => host.condition.of(true)));
+            }
+            const filters = [{ filters: [(e) => e.id.isContainingExactly(host.string.of('map'))] },
+              { filters: [(e) => e.id.isContainingExactly(host.string.of('mcv'))] }];
+            GOLDENS.forEach((g, i) => filters.push({ filters: [(e) => e.id.isContainingExactly(host.string.of('resource-' + i))] }));
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
+              entities: { or: filters },
+              speed: () => host.number.of(103),
+              collision: { getArea: areaOf, isStatic: isStaticOf },
+            });
+            globalThis.mut = __entityProxy('mcv', true);
+            globalThis.hist = [];
+        "#)).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#" {
+            let view = mut.withEffectExtensions({}, [bp]).extensions.route;
+            view.setGoal({groupId: 'map', x: 2142, y: 2973});
+            for (let t = 0; t < 39; t++) {
+                let e = __readEntity('mcv');
+                hist.push(t + ': ' + e.numberMap.x + ',' + e.numberMap.y);
+                // The module's move schedule: the first tick consumes the
+                // pending slot (setGoal + advance unconditionally); later
+                // ticks advance only while the route is ACTIVE
+                // (reoccurAfterMs sees active() absent and dies).
+                if (t === 0 || globalThis.__condToBool(view.active().isPresent())) view.advance();
+            }
+        }"#)).unwrap();
+        let hist: Vec<String> = ctx.with(|ctx| ctx.eval("globalThis.hist").unwrap());
+        // The march landings (the C# pin's first entries) and the clamped
+        // tail: (2112, 2941) tick 36, (2120, 2941) ticks 37-38 (the glide
+        // slide, then the dead schedule — no further advance).
+        assert_eq!(hist[0], "0: 0,0");
+        assert_eq!(hist[1], "1: 60,84");
+        assert_eq!(hist[35], "35: 2101,2929");
+        assert_eq!(hist[36], "36: 2112,2941", "the swept clamp touches the doorstep");
+        assert_eq!(hist[37], "37: 2120,2941", "the glide slide writes the touching face");
+        assert_eq!(hist[38], "38: 2120,2941", "the dead schedule never advances");
     }
 }
