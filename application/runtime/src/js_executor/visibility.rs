@@ -7,11 +7,15 @@
 //! segment-visibility tests are exact integer cross products (i128 products,
 //! exact while |coord| < ~3e9); the Dijkstra weights are integer square roots
 //! of the squared distance (Q16-scaled, the same integer units as the arc
-//! stepping); the world clamp is an integer segment projection. There are NO
-//! floats inside the math and NO epsilon nudges — integer touching is exact
-//! (the f64 EPS intersection band is retired). The precision knob is the
-//! DECLARATION scale: raw integer units; bigger play area / collision shapes
-//! ⇒ more precision.
+//! stepping); the world clamp is an integer segment projection; the
+//! world-coverage clip (`segment_in_world`) compares REDUCED RATIONAL
+//! interval bounds — its cross-product comparisons are exact while
+//! |coord| <~ 1.2e9, the NARROWEST exactness scale in the module (the
+//! `ratio_cmp` debug assert enforces a conservative bound inside it). There are NO floats inside the math
+//! and NO epsilon nudges — integer touching is exact (the f64 EPS
+//! intersection band is retired). The precision knob is the DECLARATION
+//! scale: raw integer units; bigger play area / collision shapes ⇒ more
+//! precision.
 //!
 //! Nodes are the obstacle polygon vertices (the LIVE static areas, world
 //! translated, read at resolve time) plus the start and the goal; edges are
@@ -38,17 +42,30 @@
 //! to the rectangle clamp), the minimum over areas, replacing the cell
 //! `clamp_to_world`.
 //!
+//! WORLD-AWARE EDGES (the anti-flatten hardening): every planner EDGE —
+//! start/goal leg OR obstacle-vertex leg — is usable only when the segment
+//! is FULLY COVERED by the world union (`segment_in_world`, the exact
+//! rational coverage test). A footprint-inflated obstacle near the world
+//! edge therefore detours IN-WORLD instead of routing through its
+//! out-of-world detour corners, which the per-tick clamp would flatten and
+//! the walker would slide along the world edge over the obstacle. The
+//! `clamp_to_world` stays as the per-tick SAFETY NET (the documented
+//! transient corner clip / integer rounding) — the route no longer leaves
+//! the world, so it stops flattening detours.
+//!
 //! Caching (decision 19): the visibility graph is keyed by the world
 //! generation counter (`crate::state::collision::world_generation`) — entity
 //! add/remove, area register/change and x/y writes on non-moving participants
 //! bump it; a stale route force-re-resolves on the next advance (the walker
 //! checks `RouteState::gen`). The isStatic verdict is per-mover, so the same
 //! generation may serve different obstacle sets: a geometric fingerprint of
-//! the obstacle vertices (plus the world bounding box) guards the cache
-//! against those shifts.
+//! the obstacle vertices (plus the world bounding box AND the world's own
+//! vertices — coverage depends on the world SHAPE, so the bbox alone is no
+//! longer a sufficient world proxy) guards the cache against those shifts.
 //!
 //! The narrow-phase counters (`NARROW_TESTS`) track the resolver's
-//! segment-vs-edge intersection tests; the broad phase culls obstacle groups
+//! segment-vs-edge intersection tests AND the world-coverage clip's
+//! per-edge tests (`clip_piece`); the broad phase culls obstacle groups
 //! whose pieces all miss the world union's bounding box, so the resolver's
 //! computation does not grow with out-of-world / far entities (perf pin).
 
@@ -139,9 +156,12 @@ pub struct VgGraph {
     pub nodes: Vec<(i64, i64)>,
     /// Visibility adjacency: `adj[i]` lists the nodes visible from `i`.
     pub adj: Vec<Vec<usize>>,
-    /// The cache fingerprint: the obstacle vertex list followed by the world
-    /// union's bounding-box corners (the broad phase culls against it, so the
-    /// same obstacle set under a different world is a different graph).
+    /// The cache fingerprint: the obstacle vertex list, the world union's
+    /// bounding-box corners (the broad phase culls against it) and the
+    /// world's own vertices in deterministic group/piece/vertex order —
+    /// edge coverage depends on the world SHAPE, so a world-shape change
+    /// invalidates the cached graph (the bbox alone is no longer a
+    /// sufficient world proxy).
     fingerprint: Vec<(i64, i64)>,
 }
 
@@ -186,6 +206,13 @@ fn graph_for(obstacles: &[Vec<Poly>], world: &[Vec<Poly>], generation: u64) -> V
         fingerprint.push((bbox.min_x, bbox.min_y));
         fingerprint.push((bbox.max_x, bbox.max_y));
     }
+    // The world SHAPE (every vertex, deterministic group/piece/vertex
+    // order): edge coverage is a shape test, not a bbox test.
+    for group in world {
+        for piece in group {
+            fingerprint.extend(piece.pts.iter().copied());
+        }
+    }
     if let Some(cached) = VG_CACHE.lock().unwrap().as_ref() {
         if cached.generation == generation && cached.fingerprint == fingerprint {
             return cached.clone();
@@ -211,7 +238,11 @@ fn graph_for(obstacles: &[Vec<Poly>], world: &[Vec<Poly>], generation: u64) -> V
     let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in 0..n {
         for j in i + 1..n {
-            if segment_visible(nodes[i], nodes[j], &kept) {
+            // The edge is world-aware: visible AND fully covered by the
+            // world union (an out-of-world detour leg is unusable).
+            if segment_visible(nodes[i], nodes[j], &kept)
+                && segment_in_world(world, nodes[i], nodes[j])
+            {
                 adj[i].push(j);
                 adj[j].push(i);
             }
@@ -337,6 +368,171 @@ fn segment_aabb(p1: (i64, i64), p2: (i64, i64)) -> Aabb {
         max_x: p1.0.max(p2.0),
         max_y: p1.1.max(p2.1),
     }
+}
+
+// ---------------------------------------------------------------------------
+// World coverage of a segment (exact rational Cyrus-Beck, decision 21)
+// ---------------------------------------------------------------------------
+
+/// The gcd of two i128 magnitudes.
+fn gcd_i128(a: i128, b: i128) -> i128 {
+    let (mut a, mut b) = (a.abs(), b.abs());
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
+
+/// A REDUCED rational t-bound `(num, den)` with `den > 0` — the Cyrus-Beck
+/// interval bound. The gcd reduction keeps the cross-interval comparison
+/// products (`a*d` vs `c*b`) as small as possible. SCALE BOUND: at the
+/// declared |coord| < C scale the UNREDUCED numerators and denominators
+/// run to 8C^2 (an edge vector crossed with a segment vector, both
+/// components <= 2C), so the `ratio_cmp` products run to 64C^4 — exact
+/// while 64C^4 < 2^127, i.e. |coord| <~ 1.2e9: NARROWER than the
+/// single-cross tests' ~3e9 scale (the `ratio_cmp` debug assert pins the
+/// bound). The Ecocide declaration scale (a 10000-unit world) leaves
+/// ~20 orders of product headroom (~5 orders of coordinate headroom).
+fn rational(num: i128, den: i128) -> (i128, i128) {
+    debug_assert!(den > 0);
+    if num == 0 {
+        return (0, 1);
+    }
+    let g = gcd_i128(num, den);
+    (num / g, den / g)
+}
+
+/// Exact rational comparison `a` vs `b` (denominators > 0): the cross
+/// products `a.num * b.den` vs `b.num * a.den` in i128 (no floats, no
+/// epsilons — integer touching is exact). The debug assert enforces a
+/// CONSERVATIVE 2^63 operand bound (|coord| <= 2^30), tighter than the
+/// ~1.2e9 exactness scale of `rational` above, so the products (<= 2^126)
+/// always fit i128 and the `wrapping_mul` never wraps in practice; the
+/// assert fires before the true ~1.2e9 wrap point.
+fn ratio_cmp(a: (i128, i128), b: (i128, i128)) -> std::cmp::Ordering {
+    debug_assert!(
+        a.0.unsigned_abs() <= (1i128 as u128) << 63
+            && b.1.unsigned_abs() <= (1i128 as u128) << 63
+            && b.0.unsigned_abs() <= (1i128 as u128) << 63
+            && a.1.unsigned_abs() <= (1i128 as u128) << 63,
+        "rational comparison operand exceeds the conservative 2^63 bound (declaration scale beyond ~1.07e9)"
+    );
+    let lhs = (a.0 as i128).wrapping_mul(b.1 as i128);
+    let rhs = (b.0 as i128).wrapping_mul(a.1 as i128);
+    lhs.cmp(&rhs)
+}
+
+/// `a <= b` for reduced rationals.
+fn ratio_le(a: (i128, i128), b: (i128, i128)) -> bool {
+    ratio_cmp(a, b) != std::cmp::Ordering::Greater
+}
+
+/// `a >= b` for reduced rationals.
+fn ratio_ge(a: (i128, i128), b: (i128, i128)) -> bool {
+    ratio_cmp(a, b) != std::cmp::Ordering::Less
+}
+
+/// The parameter interval [lo, hi] subset of [0, 1] that ONE convex CCW
+/// piece covers along the segment p1 -> p2 — the exact rational Cyrus-Beck
+/// clip. For each CCW edge (a, b) the inside test is
+/// `cross(b - a, p1 + t*d - a) >= 0`, i.e. `c0 + t*c1 >= 0` with
+/// `c0 = cross(b - a, p1 - a)` and `c1 = cross(b - a, d)` (i128, exact).
+/// `c1 == 0`: `c0 < 0` misses the piece entirely, else the edge imposes no
+/// constraint. `c1 > 0` raises the lower bound (`t >= -c0/c1`); `c1 < 0`
+/// lowers the upper bound (`t <= -c0/c1`). The bounds are reduced rationals
+/// (see `rational`); the interval is dropped when `lo > hi`.
+fn clip_piece(piece: &Poly, p1: (i64, i64), p2: (i64, i64)) -> Option<((i128, i128), (i128, i128))> {
+    let (dx, dy) = ((p2.0 - p1.0) as i128, (p2.1 - p1.1) as i128);
+    let mut lo = (0i128, 1i128);
+    let mut hi = (1i128, 1i128);
+    let n = piece.pts.len();
+    for i in 0..n {
+        NARROW_TESTS.fetch_add(1, Ordering::SeqCst);
+        let a = piece.pts[i];
+        let b = piece.pts[(i + 1) % n];
+        let (ex, ey) = ((b.0 - a.0) as i128, (b.1 - a.1) as i128);
+        let c0 = ex * ((p1.1 - a.1) as i128) - ey * ((p1.0 - a.0) as i128);
+        let c1 = ex * dy - ey * dx;
+        if c1 == 0 {
+            if c0 < 0 {
+                // Parallel and outside the edge half-plane: the piece misses
+                // the segment entirely.
+                return None;
+            }
+            // Parallel and inside (or on the edge line): no constraint.
+        } else if c1 > 0 {
+            let cand = rational(-c0, c1);
+            if ratio_cmp(cand, lo) == std::cmp::Ordering::Greater {
+                lo = cand;
+            }
+        } else {
+            // c1 < 0: t <= -c0/c1 == c0/(-c1) (den > 0).
+            let cand = rational(c0, -c1);
+            if ratio_cmp(cand, hi) == std::cmp::Ordering::Less {
+                hi = cand;
+            }
+        }
+        if ratio_cmp(lo, hi) == std::cmp::Ordering::Greater {
+            return None;
+        }
+    }
+    Some((lo, hi))
+}
+
+/// EXACT world-coverage test for a planner edge (decision 15 hardening):
+/// the segment p1 -> p2 is usable when the per-piece Cyrus-Beck intervals
+/// (above) merge — TOUCHING intervals merge (a point-gap is covered) — into
+/// a SINGLE span reaching [0, 1]. An out-of-world stretch of the segment
+/// leaves a gap, so a detour leg the world does not fully cover is
+/// UNUSABLE: the out-of-world detour corners of a footprint-inflated
+/// obstacle near the world edge become unreachable and the route detours
+/// in-world; `clamp_to_world` stays the per-tick safety net.
+///
+/// Degenerate `p1 == p2` reduces to `world_contains`. No floats, no
+/// epsilons: the bounds are reduced rationals in i128 (see `rational`).
+pub fn segment_in_world(world: &[Vec<Poly>], p1: (i64, i64), p2: (i64, i64)) -> bool {
+    if p1 == p2 {
+        return world_contains(world, p1.0, p1.1);
+    }
+    let seg = segment_aabb(p1, p2);
+    let mut ivs: Vec<((i128, i128), (i128, i128))> = Vec::new();
+    for group in world {
+        for piece in group {
+            // Broad phase: the piece AABB vs the segment box.
+            if !piece.aabb.overlaps(&seg) {
+                continue;
+            }
+            if let Some(iv) = clip_piece(piece, p1, p2) {
+                ivs.push(iv);
+            }
+        }
+    }
+    if ivs.is_empty() {
+        return false;
+    }
+    ivs.sort_by(|a, b| ratio_cmp(a.0, b.0));
+    let zero = (0i128, 1i128);
+    let one = (1i128, 1i128);
+    let mut run = ivs[0];
+    for (lo, hi) in ivs.iter().skip(1) {
+        if ratio_cmp(*lo, run.1) != std::cmp::Ordering::Greater {
+            // Touching or overlapping: merge (a point-gap is covered).
+            if ratio_cmp(*hi, run.1) == std::cmp::Ordering::Greater {
+                run.1 = *hi;
+            }
+        } else {
+            // A gap: the running span cannot reach [0, 1] past it unless it
+            // already did — a gap INSIDE the span means the segment leaves
+            // the world and the coverage restarts here.
+            if ratio_le(run.0, zero) && ratio_ge(run.1, one) {
+                return true;
+            }
+            run = (*lo, *hi);
+        }
+    }
+    ratio_le(run.0, zero) && ratio_ge(run.1, one)
 }
 
 // ---------------------------------------------------------------------------
@@ -485,14 +681,20 @@ pub fn resolve_route(
         if a < offset || b < offset {
             // A start/goal endpoint: the containing polygon's vertices are
             // visible from within; everything else needs segment visibility.
-            if (a < offset && inside_vertices(a).contains(&b))
-                || (b < offset && inside_vertices(b).contains(&a))
-            {
-                return true;
+            // EVERY non-cached leg is world-aware (decision 15 hardening):
+            // the segment must be fully covered by the world union, so an
+            // out-of-world leg (e.g. a detour corner below the world edge)
+            // is unusable and the route detours in-world.
+            let inside_leg = (a < offset && inside_vertices(a).contains(&b))
+                || (b < offset && inside_vertices(b).contains(&a));
+            if inside_leg {
+                return segment_in_world(world, nodes[a], nodes[b]);
             }
-            return segment_visible(nodes[a], nodes[b], obstacles);
+            return segment_visible(nodes[a], nodes[b], obstacles)
+                && segment_in_world(world, nodes[a], nodes[b]);
         }
-        // Both obstacle vertices: the cached graph adjacency (symmetric).
+        // Both obstacle vertices: the cached graph adjacency (symmetric);
+        // the world-coverage check is inherited from the graph build.
         graph.adj[a - offset].contains(&(b - offset))
     };
 
@@ -910,5 +1112,113 @@ mod tests {
         assert_eq!(route_next_delta(&poly, 0, (0, 0)), (1, 0));
         assert_eq!(route_next_delta(&poly, Q16, (1, 0)), (0, 1));
         assert_eq!(route_next_delta(&[(0, 0)], 0, (0, 0)), (0, 0));
+    }
+
+    // ---- the edge-patch anti-flatten pins (decision 15 hardening) ----
+
+    /// The edge-patch scene (the anti-flatten repro): world rect
+    /// [0,10000]^2, the MCV 32x32 (half-extents 16), a 32x32 resource
+    /// patch at (2142,0) straddling the y=0 world edge. The footprint-
+    /// inflated obstacle (the Minkowski sum with the half-extents 16,16)
+    /// is the rect x 2110..2174, y -32..32 — its BOTTOM corners sit
+    /// OUTSIDE the world rect, the exact geometry the old planner routed
+    /// through (the taut detour corner (2110,-32) / (2174,-32) is below
+    /// the edge; the per-tick clamp flattened it and the walker slid along
+    /// the world edge over the patch).
+    fn edge_patch_obstacle() -> Vec<Vec<Poly>> {
+        let patch =
+            area::make_area(&[(2126, -16), (2158, -16), (2158, 16), (2126, 16)]).unwrap();
+        vec![area::inflated(&patch.pieces, 16, 16)]
+    }
+
+    /// Goal BEYOND the patch (2400, 0): every waypoint must lie inside the
+    /// walkable rect (no out-of-world detour corners), and the detour goes
+    /// OVER the top: [(0,0), (2110,32), (2174,32), (2400,0)]. The two
+    /// TOP corners carry the taut in-world route — the direct lane
+    /// (0,0)->(2400,0) properly crosses the inflated right edge; the
+    /// (0,0)->(2174,32) hypotenuse hop properly crosses the inflated LEFT
+    /// edge (at y = 32*2110/2174 ~ 31.06, inside the edge span); the
+    /// (2110,32)->(2400,0) chord properly crosses the RIGHT edge; the
+    /// (2110,32)->(2174,32) top-edge graze and the (2174,32)->(2400,0)
+    /// corner exit survive. The BOTTOM corners (2110,-32)/(2174,-32) are
+    /// unreachable (their legs leave the world) — EXACT integer pin.
+    #[test]
+    fn edge_patch_detour_routes_over_the_top_never_through_the_world_edge() {
+        let _guard = crate::state::test_lock();
+        let world = leaked(world_rect(0, 0, 10000, 10000));
+        let obs = leaked(edge_patch_obstacle());
+        let route = resolve_route((0, 0), (2400, 0), &obs, world);
+        for &(x, y) in &route {
+            assert!(world_contains(world, x, y), "waypoint ({}, {}) outside the world: {:?}", x, y, route);
+            assert!(y >= 0, "a waypoint sits below the world edge: {:?}", route);
+        }
+        assert_path(&route, &[(0, 0), (2110, 32), (2174, 32), (2400, 0)]);
+    }
+
+    /// Goal ON the patch (2142, 0) — the harvest pattern: the goal is
+    /// strictly inside the inflated footprint, so it connects to the
+    /// containing polygon's vertices (visible from within) and lands on
+    /// the goal exactly (goal-overrides-occupancy). The entry leg bends at
+    /// the TOP-LEFT corner (2110, 32) — the bottom corners
+    /// (2110,-32)/(2174,-32) are NOT used (their legs leave the world);
+    /// every waypoint is in-world. EXACT integer pin.
+    #[test]
+    fn edge_patch_goal_on_the_patch_lands_via_the_top_corner() {
+        let _guard = crate::state::test_lock();
+        let world = leaked(world_rect(0, 0, 10000, 10000));
+        let obs = leaked(edge_patch_obstacle());
+        let route = resolve_route((0, 0), (2142, 0), &obs, world);
+        for &(x, y) in &route {
+            assert!(world_contains(world, x, y), "waypoint ({}, {}) outside the world: {:?}", x, y, route);
+            assert!(y >= 0, "a waypoint sits below the world edge: {:?}", route);
+        }
+        assert_path(&route, &[(0, 0), (2110, 32), (2142, 0)]);
+    }
+
+    /// The `segment_in_world` unit pins: the EXACT rational coverage test
+    /// (decision 21 convention — no floats, no epsilons; integer touching
+    /// is exact).
+    #[test]
+    fn segment_in_world_covers_exactly() {
+        let _guard = crate::state::test_lock();
+        let world = leaked(world_rect(0, 0, 10000, 10000));
+        // Fully inside.
+        assert!(segment_in_world(world, (100, 100), (200, 200)));
+        // Crossing the world edge (one endpoint out): the coverage leaves
+        // the world — unusable.
+        assert!(!segment_in_world(world, (100, 100), (100, -50)));
+        // A lane straddling the edge is not covered either.
+        assert!(!segment_in_world(world, (-5, 0), (15, 0)));
+        // Degenerate point: inside / outside (world_contains).
+        assert!(segment_in_world(world, (5000, 5000), (5000, 5000)));
+        assert!(!segment_in_world(world, (15000, 5000), (15000, 5000)));
+        // Boundary-touching: the lane ALONG the bottom edge (y = 0) is
+        // covered — grazing the boundary (on-edge counts as inside).
+        assert!(segment_in_world(world, (0, 0), (10000, 0)));
+    }
+
+    /// The concave L-world pins: the coverage MERGES touching intervals
+    /// (a point-gap is covered) but a genuine pocket GAP is not.
+    #[test]
+    fn segment_in_world_l_world_pocket_gap() {
+        let _guard = crate::state::test_lock();
+        let l = area::make_area(&[
+            (0, 0),
+            (8, 0),
+            (8, 2),
+            (2, 2),
+            (2, 8),
+            (0, 8),
+        ]).unwrap();
+        let lworld = leaked(vec![l.pieces]);
+        // Inside the body (the vertical arm x 0..2).
+        assert!(segment_in_world(lworld, (1, 1), (1, 7)));
+        // Exiting the body into the pocket gap (the cut-out quadrant
+        // x 2..8, y 2..8) and re-entering the other arm: the coverage has
+        // a GAP across the pocket interior — unusable.
+        assert!(!segment_in_world(lworld, (1, 5), (5, 1)));
+        // Grazing the inner corner (2, 2): the two arms touch exactly at
+        // the corner point — the intervals TOUCH and merge — covered.
+        assert!(segment_in_world(lworld, (1, 3), (3, 1)));
     }
 }

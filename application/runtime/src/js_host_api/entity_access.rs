@@ -489,9 +489,14 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     if !arrived {
                         // Decision 15: a next position outside the world
                         // clamps to the nearest point of the world union.
-                        // The clamped step point lies on the cur-next chord,
-                        // so the world clamp is harmless there too — apply
-                        // it for safety.
+                        // The route is WORLD-AWARE now (the planner only
+                        // uses edges the world union fully covers — the
+                        // anti-flatten hardening), so this clamp is the
+                        // per-tick SAFETY NET for the documented transient
+                        // corner clip (a chord cutting a bend) and integer
+                        // rounding — not the primary guard. The clamped
+                        // step point lies on the cur-next chord, so the
+                        // world clamp is harmless there too.
                         if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
                             stepped = q;
                         }
@@ -1790,5 +1795,205 @@ mod tests {
         assert_eq!(hist[36], "36: 2112,2941", "the swept clamp touches the doorstep");
         assert_eq!(hist[37], "37: 2120,2941", "the glide slide writes the touching face");
         assert_eq!(hist[38], "38: 2120,2941", "the dead schedule never advances");
+    }
+
+    // ---- the edge-patch anti-flatten walker pins (decision 15 hardening) ----
+
+    /// The faithful edge-patch scene for the walker-level anti-flatten
+    /// pins: the board world rect [0,10000]^2 (the Ecocide map), the MCV
+    /// 32x32 at (0,0), ONE 32x32 resource patch at (2142, 0) straddling
+    /// the y=0 world edge, speed 103 — walked with the module's
+    /// move-schedule semantics: tick 0 consumes the pending slot
+    /// (setGoal + advance), later ticks advance only while the route is
+    /// ACTIVE (the schedule dies on arrival). The patch straddles the
+    /// world edge: its footprint is (2126..2158) x (-16..16) and the
+    /// footprint-inflated planner obstacle is the rect x 2110..2174,
+    /// y -32..32 whose BOTTOM corners sit outside the world.
+    fn walk_edge_patch(ctx: &rquickjs::Context, goal_x: i64, goal_y: i64, ticks: usize) -> Vec<String> {
+        crate::state::clear_state();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('map'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('mcv'), numberMap: {x: 0, y: 0}});
+            host.setEntity({id: host.string.of('resource-0'), numberMap: {x: 2142, y: 0}});
+            globalThis.board = globalThis.__areaFactory.create().fromBoundingPoints([[0,0],[10000,0],[10000,10000],[0,10000]]);
+            globalThis.footArea = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            function areaOf(e) {
+              return e.id.isContainingExactly(host.string.of('map')).ifTrue(() => [globalThis.board])
+                .or(() => [globalThis.footArea]);
+            }
+            function isStaticOf(e) {
+              return e.id.isContainingExactly(host.string.of('mcv')).ifTrue(() => host.condition.of(false))
+                .or(() => e.id.isContainingExactly(host.string.of('map')).ifTrue(() => host.condition.of(false))
+                  .or(() => host.condition.of(true)));
+            }
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
+              entities: { or: [
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('map'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('mcv'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('resource-0'))] },
+              ] },
+              speed: () => host.number.of(103),
+              collision: { getArea: areaOf, isStatic: isStaticOf },
+            });
+            globalThis.mut = __entityProxy('mcv', true);
+            globalThis.hist = [];
+        "#)).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(format!(" {{
+            let view = mut.withEffectExtensions({{}}, [bp]).extensions.route;
+            view.setGoal({{groupId: 'map', x: {goal_x}, y: {goal_y}}});
+            for (let t = 0; t < {ticks}; t++) {{
+                let e = __readEntity('mcv');
+                hist.push(t + ': ' + e.numberMap.x + ',' + e.numberMap.y);
+                // The module's move schedule: the first tick consumes the
+                // pending slot (setGoal + advance unconditionally); later
+                // ticks advance only while the route is ACTIVE (the
+                // reoccurAfterMs sees active() absent and dies).
+                if (t === 0 || globalThis.__condToBool(view.active().isPresent())) view.advance();
+            }}
+        }}", goal_x = goal_x, goal_y = goal_y, ticks = ticks).as_str()))
+        .unwrap();
+        ctx.with(|ctx| ctx.eval("globalThis.hist").unwrap())
+    }
+
+    /// The hist entries ("t: x,y") into integer positions.
+    fn hist_pos(hist: &[String]) -> Vec<(i64, i64)> {
+        hist.iter()
+            .map(|h| {
+                let (_, pos) = h.split_once(": ").unwrap();
+                let (x, y) = pos.split_once(',').unwrap();
+                (x.parse().unwrap(), y.parse().unwrap())
+            })
+            .collect()
+    }
+
+    /// The strict-overlap probe: the footprint (p ± 16) vs the patch
+    /// footprint interior (2126..2158) x (-16..16) — positive-area overlap
+    /// on BOTH axes (the §3b rect_overlap convention: exact touching is
+    /// NOT overlap).
+    fn overlaps_patch_interior(p: (i64, i64)) -> bool {
+        let ox = (p.0 + 16).min(2158) - (p.0 - 16).max(2126);
+        let oy = (p.1 + 16).min(16) - (p.1 - 16).max(-16);
+        ox > 0 && oy > 0
+    }
+
+    /// The anti-flatten walker pin (goal BEYOND the edge patch): the
+    /// world-aware route [(0,0),(2110,32),(2174,32),(2400,0)] keeps EVERY
+    /// written position inside the walkable rect — the old planner's
+    /// out-of-world detour corners flattened onto the world boundary and
+    /// the MCV slid along the y=0 edge OVER the patch. The tail: tick 21
+    /// swept-clamps onto the (2110,31) touch before the top corner, tick
+    /// 22 exits the corner over the top (2212,27), tick 23 marches on
+    /// (2314,12), tick 24 lands the goal (2400,0) and the schedule dies.
+    #[test]
+    fn edge_patch_detour_never_flattens_or_slides_over() {
+        let _guard = crate::state::test_lock();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        let hist = walk_edge_patch(&ctx, 2400, 0, 40);
+        let pos = hist_pos(&hist);
+        // (a) anti-flatten: EVERY written position inside the world rect
+        //     (the out-of-world flatten writes are gone).
+        for &(x, y) in &pos {
+            assert!(
+                x >= 0 && x <= 10000 && y >= 0 && y <= 10000,
+                "written position ({}, {}) outside the world rect: {:?}",
+                x, y, hist
+            );
+        }
+        // (b) never slides over the patch: no footprint (p ± 16) STRICTLY
+        //     overlaps the patch footprint interior (2126..2158 x -16..16)
+        //     with positive-area overlap on BOTH axes.
+        for &(x, y) in &pos {
+            assert!(
+                !overlaps_patch_interior((x, y)),
+                "footprint at ({}, {}) overlaps the patch interior: {:?}",
+                x, y, hist
+            );
+        }
+        // (c) it detours OVER the top: the march clears the patch's x-span
+        //     above the patch's top edge (y = 16) — the observed max
+        //     written y near the patch is 31 (the swept-clamp touch at
+        //     (2110,31)), then (2212,27) past the patch.
+        assert!(
+            pos.iter().any(|&(x, y)| x >= 2110 && y >= 27),
+            "no over-the-top excursion: {:?}",
+            hist
+        );
+        // (d) arrives exactly at (2400,0) and the schedule dies (the tail
+        //     is stable).
+        assert_eq!(hist[20], "20: 2060,31");
+        assert_eq!(hist[21], "21: 2110,31", "the swept clamp touches before the top corner");
+        assert_eq!(hist[22], "22: 2212,27", "the corner exit marches over the top");
+        assert_eq!(hist[23], "23: 2314,12");
+        assert_eq!(hist[24], "24: 2400,0", "the arrival landing");
+        for t in 25..40 {
+            assert_eq!(hist[t], format!("{}: 2400,0", t), "the dead schedule never advances");
+        }
+    }
+
+    /// The doorstep-rest walker pin (goal ON the edge patch — the harvest
+    /// pattern): the world-aware route [(0,0),(2110,32),(2142,0)] never
+    /// writes y < 0 and never strictly enters the patch interior. Tick 21
+    /// swept-clamps onto the expanded-rect LEFT FACE touch (2110,12);
+    /// tick 22 the base step arrives at the goal (2142,0) but the §3b
+    /// glide contact with the static patch slides the written position to
+    /// the touching face (2119,32) and the route clears (arrived); the
+    /// schedule dies and the MCV rests TOUCHING the patch's top face from
+    /// tick 22 on — the footprint bottom edge y = 16 sits exactly on the
+    /// patch top edge with face overlap along x 2126..2135 (the
+    /// mid-map pin's "rests TOUCHING" convention) — never sliding
+    /// over/onto the patch.
+    #[test]
+    fn edge_patch_goal_rests_at_the_doorstep() {
+        let _guard = crate::state::test_lock();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        let hist = walk_edge_patch(&ctx, 2142, 0, 40);
+        let pos = hist_pos(&hist);
+        // Never writes outside the world rect (the flatten is gone).
+        for &(x, y) in &pos {
+            assert!(
+                x >= 0 && x <= 10000 && y >= 0 && y <= 10000,
+                "written position ({}, {}) outside the world rect: {:?}",
+                x, y, hist
+            );
+        }
+        // Never STRICTLY overlaps the patch footprint interior — including
+        // the final touching rest (2119,32): the footprint bottom edge sits
+        // ON the patch top edge (touching is not overlap, the §3b
+        // rect_overlap convention), so the strict-overlap probe is false
+        // for EVERY written position.
+        for &(x, y) in &pos {
+            assert!(
+                !overlaps_patch_interior((x, y)),
+                "footprint at ({}, {}) overlaps the patch interior: {:?}",
+                x, y, hist
+            );
+        }
+        // The observed tail: tick 21 the swept clamp touches the left
+        // face; tick 22 the glide slide writes the touching face and the
+        // route clears; the dead schedule never advances.
+        assert_eq!(hist[20], "20: 2060,31");
+        assert_eq!(hist[21], "21: 2110,12", "the swept clamp touches the left face");
+        assert_eq!(hist[22], "22: 2119,32", "the glide slide writes the touching face");
+        for t in 23..40 {
+            assert_eq!(hist[t], format!("{}: 2119,32", t), "the dead schedule never advances");
+        }
+        // The final rest TOUCHES the patch's top face (the mid-map pin's
+        // "rests TOUCHING" convention): the footprint bottom edge (fy - 16
+        // = 16, pinned by the exact position above) sits exactly on the
+        // patch top edge with face overlap along x — and the footprint
+        // NEVER strictly contains the patch.
+        let (fx, fy) = pos[pos.len() - 1];
+        assert_eq!((fx, fy), (2119, 32), "the touching rest position");
+        assert!(
+            (fx + 16).min(2158) - (fx - 16).max(2126) > 0,
+            "the rest overlaps the patch along a face (footprint bottom edge fy - 16 = 16 sits on the patch top edge)"
+        );
     }
 }
