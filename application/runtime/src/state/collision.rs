@@ -617,6 +617,74 @@ pub fn swept_clamp_point(cur: (i64, i64), next: (i64, i64), t: f64) -> (i64, i64
     )
 }
 
+/// The ARRIVAL LANDING guard (the rest-on-patch corner pin): the last
+/// TOUCHING point on the step chord `cur -> next` whose footprint lies
+/// clear of every expanded rect — the doorstep landing for a step that
+/// ARRIVES (progress >= total) while its unclamped end lands strictly
+/// INSIDE an expanded footprint.
+///
+/// Why the sweep alone misses it: the corner-start chord (the step starts
+/// exactly on the expanded rect's corner — `tmin == 0` on BOTH axes, the
+/// march's forward clamp landing the mover on the corner the tick before
+/// the final step) traverses the rect face-diagonally: the forward-entry
+/// branch needs `tmin > 0`, the doorstep hold needs `tmax <= 1`, and the
+/// documented "short step into the rect" escape (tmin == 0, tmax > 1 —
+/// the base steps in and the §3b slide clamps the written position back
+/// onto the face) only holds while the route STAYS ACTIVE: a subsequent
+/// advance runs the pipeline and the slide corrects the overlap. When the
+/// very step that steps in ALSO arrives, the route clears, the move
+/// schedule dies (reoccurAfterMs sees active() absent) and no further
+/// advance ever runs — the overlapping write would rest FOREVER (the
+/// live "MCV resting on the resource patch" report: the goal-on-patch
+/// click whose penultimate step clamped onto the expanded rect's corner).
+///
+/// The guard pulls the landing back along the chord to the largest safe
+/// t: the step end when it lies clear, else the latest rect ENTRY in
+/// (0, 1) (the chord's exit from the overlap interval containing the
+/// end — the boundary touch), else `cur` (the touching start). The
+/// second pass falls back to `cur` when the max entry still lands inside
+/// ANOTHER rect (overlapping rects can chain); `cur` itself overlapping
+/// (a re-resolved walk starting inside) is returned unchanged — no
+/// backtracking.
+///
+/// EXACT integer overlap: the mover footprint (p ± half) strictly
+/// overlaps the static footprint iff the CENTER p lies strictly INSIDE
+/// the footprint-inflated (expanded) rect (the Minkowski sum) — touching
+/// (p on the rect boundary) is NOT overlap, the §3b rect_overlap
+/// convention.
+pub fn arrival_landing(cur: (i64, i64), next: (i64, i64), rects: &[Aabb]) -> (i64, i64) {
+    let overlaps = |p: (i64, i64)| {
+        rects
+            .iter()
+            .any(|r| p.0 > r.min_x && p.0 < r.max_x && p.1 > r.min_y && p.1 < r.max_y)
+    };
+    if !overlaps(next) {
+        return next;
+    }
+    let mut best = 0.0f64;
+    for r in rects {
+        for (c, d, lo) in [
+            (cur.0, next.0 - cur.0, r.min_x),
+            (cur.0, next.0 - cur.0, r.max_x),
+            (cur.1, next.1 - cur.1, r.min_y),
+            (cur.1, next.1 - cur.1, r.max_y),
+        ] {
+            if d == 0 {
+                continue;
+            }
+            let t = (lo - c) as f64 / d as f64;
+            if t > best && t < 1.0 {
+                best = t;
+            }
+        }
+    }
+    let p = swept_clamp_point(cur, next, best);
+    if overlaps(p) && best > 0.0 {
+        return cur;
+    }
+    p
+}
+
 // ---------------------------------------------------------------------------
 // Occupancy candidates + the world union
 // ---------------------------------------------------------------------------
@@ -1084,6 +1152,38 @@ mod tests {
         // (the footprint would overlap) DOES clamp.
         let t = swept_clamp_entry((2072, 2950), (2112, 2952), &[rect]).unwrap();
         assert!(t > 0.0 && t < 1.0);
+    }
+
+    // -- the arrival landing guard (the rest-on-patch corner pin) -----------------
+
+    #[test]
+    fn arrival_landing_guard_pins() {
+        // The live-game rect: the footprint-inflated 32x32 patch at
+        // (1285, 1532) against the mover's half-extents (16, 16).
+        let rect = Aabb { min_x: 1253, min_y: 1500, max_x: 1317, max_y: 1564 };
+        // The corner-start chord (THE bug): cur exactly on the expanded
+        // rect's corner, the end strictly inside (the goal on the patch
+        // center) — the landing holds at the touching start (t = 0).
+        assert_eq!(
+            arrival_landing((1253, 1500), (1285, 1532), &[rect]),
+            (1253, 1500),
+            "the corner-start arrival rests at the touching corner"
+        );
+        // A clear end is returned UNCHANGED (the guard is a no-op on the
+        // clean arrivals — the march-to-destination pins are untouched).
+        assert_eq!(arrival_landing((1200, 1400), (103, 0), &[rect]), (103, 0));
+        // A forward-entry chord clamps at the ENTRY (the boundary touch),
+        // not the start: (1200,1400) -> (1285,1532) enters through the
+        // y-face at t = 100/132 — the landing (1264, 1500) sits on the
+        // bottom face, clear of the rect interior.
+        let p = arrival_landing((1200, 1400), (1285, 1532), &[rect]);
+        assert_eq!(p.1, 1500, "the landing sits on the entry face: {:?}", p);
+        assert!(p.0 >= 1253 && p.0 <= 1317, "the touch lies within the face span: {:?}", p);
+        // A start already strictly inside (a re-resolved walk from
+        // within): no backtracking — the start is returned unchanged.
+        assert_eq!(arrival_landing((1285, 1532), (1300, 1540), &[rect]), (1285, 1532));
+        // No rects: the end is returned unchanged.
+        assert_eq!(arrival_landing((0, 0), (103, 103), &[]), (103, 103));
     }
 
     // -- isStatic gating -----------------------------------------------------------

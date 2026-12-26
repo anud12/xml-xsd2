@@ -486,7 +486,27 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     // the uniform check keeps the Q16 residue semantics
                     // honest should a clamped progress ever reach `total`.
                     arrived = progress >= total;
-                    if !arrived {
+                    if arrived {
+                        // The ARRIVAL LANDING guard (the rest-on-patch
+                        // corner pin — collision::arrival_landing): a step
+                        // that ARRIVES while its unclamped end lands
+                        // strictly inside an expanded footprint would rest
+                        // the mover OVERLAPPING the static — the dead
+                        // schedule (arrival clears the route, reoccurAfterMs
+                        // sees active() absent) never advances again, so
+                        // the §3b slide can never correct the write. The
+                        // sweep misses exactly this chord: the corner-start
+                        // step (cur on the expanded rect's corner — the
+                        // penultimate forward clamp landing the mover there,
+                        // tmin == 0 on both axes) traversing into the rect
+                        // (tmax > 1 — the "short step" escape that assumes a
+                        // subsequent advance). Pull the landing back along
+                        // the chord to the last touching point: the goal-on-
+                        // patch click then rests on the doorstep instead of
+                        // the patch. No-op for clean arrivals (the end lies
+                        // clear) and for clamped landings (on the boundary).
+                        stepped = collision::arrival_landing(cur, stepped, &rects);
+                    } else if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
                         // Decision 15: a next position outside the world
                         // clamps to the nearest point of the world union.
                         // The route is WORLD-AWARE now (the planner only
@@ -497,9 +517,7 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                         // rounding — not the primary guard. The clamped
                         // step point lies on the cur-next chord, so the
                         // world clamp is harmless there too.
-                        if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
-                            stepped = q;
-                        }
+                        stepped = q;
                     }
                     pos = stepped;
                     let route = entity.route_get_mut("module", &key);
@@ -1995,5 +2013,190 @@ mod tests {
             (fx + 16).min(2158) - (fx - 16).max(2126) > 0,
             "the rest overlaps the patch along a face (footprint bottom edge fy - 16 = 16 sits on the patch top edge)"
         );
+    }
+
+    // ---- the rest-on-patch corner pins (the live "MCV rests ON the
+    // patch" report — the arrival landing guard) ----
+
+    /// Generalized walker: patch at (px, py), goal (gx, gy), spawn (0,0).
+    /// The module's move-schedule semantics: tick 0 consumes the pending
+    /// slot (setGoal + advance unconditionally); later ticks advance only
+    /// while the route is ACTIVE (the schedule dies on arrival).
+    fn walk_patch_at(ctx: &rquickjs::Context, px: i64, py: i64, gx: i64, gy: i64, ticks: usize) -> Vec<String> {
+        crate::state::clear_state();
+        ctx.with(|ctx| ctx.eval::<(), _>(format!(r#"
+            host.setEntity({{id: host.string.of('map'), entityListMap: {{members: []}}}});
+            host.setEntity({{id: host.string.of('mcv'), numberMap: {{x: 0, y: 0}}}});
+            host.setEntity({{id: host.string.of('resource-0'), numberMap: {{x: {px}, y: {py}}}}});
+            globalThis.board = globalThis.__areaFactory.create().fromBoundingPoints([[0,0],[10000,0],[10000,10000],[0,10000]]);
+            globalThis.footArea = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            function areaOf(e) {{
+              return e.id.isContainingExactly(host.string.of('map')).ifTrue(() => [globalThis.board])
+                .or(() => [globalThis.footArea]);
+            }}
+            function isStaticOf(e) {{
+              return e.id.isContainingExactly(host.string.of('mcv')).ifTrue(() => host.condition.of(false))
+                .or(() => e.id.isContainingExactly(host.string.of('map')).ifTrue(() => host.condition.of(false))
+                  .or(() => host.condition.of(true)));
+            }}
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({{
+              key: 'route', initial: {{x: 0, y: 0}},
+              entities: {{ or: [
+                {{ filters: [(e) => e.id.isContainingExactly(host.string.of('map'))] }},
+                {{ filters: [(e) => e.id.isContainingExactly(host.string.of('mcv'))] }},
+                {{ filters: [(e) => e.id.isContainingExactly(host.string.of('resource-0'))] }},
+              ] }},
+              speed: () => host.number.of(103),
+              collision: {{ getArea: areaOf, isStatic: isStaticOf }},
+            }});
+            globalThis.mut = __entityProxy('mcv', true);
+            globalThis.hist = [];
+        "#, px = px, py = py).as_str())).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(format!(" {{
+            let view = mut.withEffectExtensions({{}}, [bp]).extensions.route;
+            view.setGoal({{groupId: 'map', x: {gx}, y: {gy}}});
+            for (let t = 0; t < {ticks}; t++) {{
+                let e = __readEntity('mcv');
+                hist.push(t + ': ' + e.numberMap.x + ',' + e.numberMap.y);
+                if (t === 0 || globalThis.__condToBool(view.active().isPresent())) view.advance();
+            }}
+        }}", gx = gx, gy = gy, ticks = ticks).as_str())).unwrap();
+        ctx.with(|ctx| ctx.eval("globalThis.hist").unwrap())
+    }
+
+    /// Strict-overlap probe for a patch at (px, py): footprint p±16 vs the
+    /// patch footprint (px±16, py±16) — positive-area overlap on BOTH axes.
+    fn overlaps_at(p: (i64, i64), px: i64, py: i64) -> bool {
+        let ox = (p.0 + 16).min(px + 16) - (p.0 - 16).max(px - 16);
+        let oy = (p.1 + 16).min(py + 16) - (p.1 - 16).max(py - 16);
+        ox > 0 && oy > 0
+    }
+
+    /// The corner-start arrival pin (THE live-game rest-on-patch bug):
+    /// a goal-on-patch click whose penultimate march step forward-clamps
+    /// onto the expanded rect's CORNER (1253,1500) / (2089,2089) — the
+    /// final step's chord then starts exactly on the corner (tmin == 0 on
+    /// both axes) and traverses into the rect (tmax > 1): swept_clamp_entry
+    /// misses it (forward entry needs tmin > 0; the doorstep hold needs
+    /// tmax <= 1) and the "short step" escape assumes a SUBSEQUENT advance
+    /// — but the step ALSO arrives, the route clears, the schedule dies and
+    /// the overlapping write (the patch center) would rest forever. The
+    /// arrival landing guard pulls the landing back to the touching start:
+    /// the MCV rests TOUCHING the patch's corner, never on it.
+    #[test]
+    fn corner_start_arrival_never_rests_over_the_patch() {
+        let _guard = crate::state::test_lock();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        for &(px, py, corner) in &[
+            (1285, 1532, (1253, 1500)),
+            (2121, 2121, (2089, 2089)),
+        ] {
+            let hist = walk_patch_at(&ctx, px, py, px, py, 60);
+            let pos = hist_pos(&hist);
+            // No written position EVER strictly overlaps the patch
+            // footprint (the pre-fix bug rested at the center for every
+            // tick from the arrival on).
+            for &(x, y) in &pos {
+                assert!(
+                    !overlaps_at((x, y), px, py),
+                    "footprint at ({}, {}) overlaps the patch ({}, {}): {:?}",
+                    x, y, px, py, hist
+                );
+            }
+            // The exact tail: the march clamps onto the expanded rect's
+            // corner, the guarded arrival lands on the SAME touching
+            // corner, and the dead schedule never advances.
+            let n = pos.len();
+            assert_eq!(pos[n - 2], corner, "the penultimate step clamps onto the corner");
+            assert_eq!(pos[n - 1], corner, "the guarded arrival rests at the touching corner");
+            for t in n - 3..n - 1 {
+                assert!(
+                    pos[t] == corner || pos[t].0 < corner.0 || pos[t].1 < corner.1,
+                    "the march approaches the corner: {:?}",
+                    pos[t]
+                );
+            }
+        }
+    }
+
+    /// The geometry sweep: the harvest click (goal ON the patch center,
+    /// plus marker-sized offsets) from the spawn across approach angles
+    /// and distances — NO written position ever strictly overlaps the
+    /// patch footprint (the pre-fix bug: 41 of the 200 scenarios rested
+    /// the MCV overlapping the patch when the penultimate clamp landed on
+    /// the expanded rect's corner).
+    #[test]
+    fn harvested_goal_geometry_sweep_never_overlaps() {
+        let _guard = crate::state::test_lock();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        let mut failures = 0u32;
+        let mut total = 0u32;
+        for &(dist, ang) in &[
+            (2000, 10), (2000, 20), (2000, 30), (2000, 40), (2000, 45), (2000, 50), (2000, 60), (2000, 80),
+            (3000, 15), (3000, 30), (3000, 45), (3000, 60), (3000, 75),
+            (120, 20), (120, 45), (120, 70), (97, 45), (200, 30), (400, 60), (1000, 45),
+        ] {
+            let rad = (ang as f64).to_radians();
+            let px = (dist as f64 * rad.cos()) as i64;
+            let py = (dist as f64 * rad.sin()) as i64;
+            for &(ox, oy) in &[(0, 0), (10, 0), (0, 10), (-10, 10), (26, 26), (-26, 26), (26, -26), (-26, -26), (40, 0), (0, 40)] {
+                let gx = px + ox;
+                let gy = py + oy;
+                let hist = walk_patch_at(&ctx, px, py, gx, gy, 80);
+                let pos = hist_pos(&hist);
+                total += 1;
+                if let Some(&p) = pos.iter().find(|&&p| overlaps_at(p, px, py)) {
+                    failures += 1;
+                    println!("OVERLAP patch=({},{}) goal=({},{}) at {:?}", px, py, gx, gy, p);
+                }
+            }
+        }
+        println!("sweep: {} scenarios, {} overlap failures", total, failures);
+        assert_eq!(failures, 0, "{} overlap failures", failures);
+    }
+
+    /// The pinned-seed goldens: every resource-0..11 position with the
+    /// harvest click (goal on the center) rests the MCV TOUCHING the
+    /// patch's doorstep (a face/corner touch, never inside) — the exact
+    /// tail pins of the C# EcocideModuleTests golden walk.
+    #[test]
+    fn golden_patch_goals_rest_at_the_doorstep() {
+        let _guard = crate::state::test_lock();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        let goldens = [(2142, 2973), (2015, 3634), (3562, 6547), (6085, 6098),
+            (7932, 4870), (5843, 8059), (4869, 3104), (2802, 9250),
+            (4692, 6616), (6721, 8030), (9353, 7425), (6207, 1255)];
+        for &(px, py) in &goldens {
+            let hist = walk_patch_at(&ctx, px, py, px, py, 120);
+            let pos = hist_pos(&hist);
+            for &(x, y) in &pos {
+                assert!(
+                    !overlaps_at((x, y), px, py),
+                    "footprint at ({}, {}) overlaps the golden patch ({}, {}): {:?}",
+                    x, y, px, py, hist
+                );
+            }
+            // The rest TOUCHES: the final position's footprint and the
+            // patch footprint share a face (or corner) — the separation
+            // on one axis is exactly the touching distance (32), never
+            // less on BOTH.
+            let (fx, fy) = pos[pos.len() - 1];
+            let dx = (fx - px).abs();
+            let dy = (fy - py).abs();
+            assert!(
+                dx >= 32 || dy >= 32,
+                "the golden rest ({}, {}) does not touch the patch ({}, {})",
+                fx, fy, px, py
+            );
+        }
     }
 }
