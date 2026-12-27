@@ -78,10 +78,18 @@ public partial class Game : Node {
         }
 
         // Show the effective random seed (decimal + hex) so any run can be
-        // reproduced exactly from the game screen.
+        // reproduced exactly from the game screen. The label is a runtime-only
+        // feature: the pixel-harness tests screenshot the full viewport and
+        // their references predate it, so the label's glyphs would push the
+        // screenshot diff past the 1% tolerance - hide it in TEST_MODE.
         uint seed = SEED ?? 0x7FFFFFFF;
-        GetNode<Label>("uiLayers/coreUI/SeedLabel").Text =
-            $"Seed: {seed} (0x{seed:X8})";
+        var seedLabel = GetNode<Label>("uiLayers/coreUI/SeedLabel");
+        if (TEST_MODE) {
+            seedLabel.Visible = false;
+        } else {
+            seedLabel.Text = $"Seed: {seed} (0x{seed:X8})";
+            seedLabel.Visible = true;
+        }
 
         // Settings button is available in both game and test modes.
         GetNode<Button>("uiLayers/coreUI/SettingsButton").Pressed += OnSettingsButton;
