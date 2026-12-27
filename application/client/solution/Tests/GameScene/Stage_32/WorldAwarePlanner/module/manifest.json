@@ -1,0 +1,6 @@
+{
+  "id": "stage-32-world-aware-planner",
+  "name": "stage-32-world-aware-planner",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

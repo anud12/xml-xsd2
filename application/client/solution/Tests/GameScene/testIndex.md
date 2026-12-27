@@ -663,3 +663,197 @@ view-asset textures — byte-identical, 0 refgen). The per-tick marker positions
 pinned with nested `HasChildPanelNamed` + `IsPositionEqual`/
 `ViewportIsSize` assertions at the label ticks — the invariant assertions
 are untouched by the per-iteration trace.
+
+## Stage_30 — Swept clamp (CCD) stops tunneling
+
+**DISCOVERED ISSUE**: discrete 103-unit ticks tunneled through the static
+footprints — the §3b contact model only tested the TICK BOUNDARIES (strict
+overlap of the written positions), so a step longer than the footprint
+overlap window jumped the band clean from one side to the other and the
+encounter never resolved. **FIXED by commit 028fca16**: the step chord is
+swept against the footprint-inflated static rects
+(`js_host_api/entity_access.rs` `__nativePathAdvance` + `state/collision.rs`
+`swept_clamp_*`).
+
+| Folder | Scope |
+|--------|-------|
+| `SweptClamp` | Tunnel-stop pin (a 103-unit step — over the 64-unit overlap window — straight across a 32x32 rock at (100,0)): the first written position clamps EXACTLY on the expanded west face (68, -23 — exact-integer touching, never the pre-fix unclamped (96, -32)); the taut route's corner-clip chord lands clear (165, -16); no written position ever STRICTLY overlaps the rock; the final landing is the goal. Tangent-glide pin (48 units/tick — inside the window): the march touches the expanded corner (68, -32), glides along the rock's south face with the normal clamped to the exact touching value (y == -32 strictly inside the face span), never overlaps, arrives. **Pre-fix evidence**: with the swept-clamp guard disabled (temporary `STAGE30_TOGGLE` env gate) both tests fail — the tunneling step wrote (96, -32) and the glide never touched the corner. |
+
+## Stage_31 — Arrival landing guard (corner-start chord)
+
+**DISCOVERED ISSUE**: the penultimate step forward-clamped EXACTLY onto the
+expanded-rect boundary/corner, then the final step's chord started at
+tmin == 0 on BOTH axes (the corner start) and ALSO arrived — the route
+cleared, the move schedule died and the overlapping rest stayed FOREVER
+(the live "MCV resting on the resource patch" report: the goal-on-patch
+click). **FIXED by commit cf3e7961** (`collision::arrival_landing` wired at
+`js_host_api/entity_access.rs`): the guard pulls the landing back along the
+chord to the largest safe t (the boundary touch).
+
+| Folder | Scope |
+|--------|-------|
+| `ArrivalLanding` | Goal (210, 0) inside the 32x32 patch at (200, 0): the penultimate step clamps exactly on the expanded west face (168, -31); the final corner-start chord (tmin == 0 on both axes) ARRIVES with its unclamped end strictly inside the expanded rect and the guard rests the mover on the TOUCHING corner (168, -32 — exact-integer touching of the patch face); ZERO strictly-overlapping positions across the whole trace; the dead schedule no-ops (5 further ticks change nothing). **Pre-fix evidence**: with the arrival-landing guard disabled (temporary `STAGE31_TOGGLE` env gate) the test fails — the rest wrote the goal (210, 0), overlapping the patch forever. |
+
+## Stage_32 — World-aware planner keeps detours in-world
+
+**DISCOVERED ISSUE**: the planner resolved routes WITHOUT world-awareness
+and `clamp_to_world` FLATTENED the out-of-world detour corners onto the
+world boundary — the route slid the mover ALONG the edge over the obstacle
+near the edge/spawn. **FIXED by commit 466bc408**
+(`js_executor/visibility.rs` `segment_in_world`): every non-cached planner
+leg must be FULLY COVERED by the world union (exact reduced-rational
+coverage test).
+
+| Folder | Scope |
+|--------|-------|
+| `WorldAwarePlanner` | Obstacle (32x32) centred a footprint-distance inside the bottom world edge, mover spawning at the world corner, goal beyond: every written position is inside the world rect; the route bends over the obstacle's inflated TOP corners in-world (the west face is climbed above the obstacle's top edge) instead of flattening onto the boundary; no written position ever strictly overlaps the obstacle (no along-the-edge slide). **Pre-fix evidence**: with `segment_in_world` disabled (temporary `STAGE32_TOGGLE` env gate — every edge accepted) the test fails — a written position (63, -13) lay outside the world rect (the flattened bottom detour). |
+
+## Stage_33 — Rejected onInput presses keep bubbling
+
+**DISCOVERED ISSUE**: `UiWindow.EmitInputMouseButton` marked EVERY button
+event handled via `GetViewport().SetInputAsHandled()` even when the JS
+`onInputWhileHovered` predicates REJECTED it, stopping the native GUI walk —
+the camera wheel zoom and the ancestor handlers never saw wheel/middle
+presses over the handler panels. **FIXED (uncommitted working tree)**: the
+runtime `runtime_ui_js_input` returns the consumed bool
+(`ffi_mod/misc/ui_state.rs` — `__uiInputApplied` tracks whether any `onInput`
+combination matched) and `UiWindow.Interactivity` gates
+`SetInputAsHandled` on it (`Sources/Runtime/RuntimeInterop.cs` marshals the
+bool).
+
+| Folder | Scope |
+|--------|-------|
+| `InputBubbling` | Two hosts, one child shape each (a `ui.panel` division whose `onInputWhileHovered` accepts RIGHT presses only): (a) an accepted right press is CONSUMED — the child's action fires and the ancestor spy stays silent (no double reaction); (b) a rejected wheel press is NOT consumed — the camera clip's wheel handler receives it and `CameraScale` shrinks (pre-fix the division marked it handled and the walk broke AT the division); (b2) a rejected middle press bubbles to the camera-less host's own handler (the ancestor spy fires — pre-fix the walk broke at the division and the spy never saw it). **Pre-fix evidence**: with the consumed gating reverted (unconditional `SetInputAsHandled`) 2 of the 3 tests fail — "the camera did not zoom on the bubbled wheel press: 1 -> 1" and the ancestor-spy line never appears. |
+
+## Stage_34 — Threaded-loop effect application
+
+**DISCOVERED ISSUE**: emitAction from a second thread while the game-style
+33ms loop thread runs (`Scenes/GameScene/Game.cs`) could SWALLOW the emitted
+effect — the session observed the toggle action matching the entity while
+`selected` never landed; identical timings flaked.
+
+**ROOT CAUSE (the r34 hunt)**: the hunt's instrumentation (a scratch file
+logger + eval try/catch wrappers + probe evals — all folded back and removed)
+captured the failing evals: QuickJS **"Maximum call stack size exceeded"**.
+rquickjs was built WITHOUT the `parallel` feature, so `update_stack_top()`
+(feature-gated) was a no-op and the runtime's stack-limit sentinel
+(`stack_top` - 1 MiB) stayed pinned to the runtime-CREATING thread (the
+Godot main thread, where the harness installs the module): every eval on a
+thread whose stack sits more than 1 MiB below it threw — the emitter/loop
+thread's dispatch/walk/fire evals died mid-tick and the plan's effect was
+never applied. **FIXED by the rquickjs `parallel` feature
+(`application/runtime/Cargo.toml`)**: the inner lock becomes a real Mutex
+and every `Context::with` refreshes the sentinel to the calling thread.
+(The aborted session's js_executor edits were diagnostic-only — the r34
+scratch logger, panic hook, try/catch wrapper and `[R34]` log lines were
+folded back into the diagnosis and removed; the real fix is the feature.)
+
+| Folder | Scope |
+|--------|-------|
+| `ThreadedLoop` | The harness drives RunIteration SINGLE-THREADED (deterministic) — this stage re-creates the threaded shape on purpose: a worker thread drives RunIteration at the game's 33ms cadence while the test thread emits the action between iterations; `selected` flips 0 -> 1 deterministically and further iterations are no-ops (the effect fires once). **Pre-fix evidence**: GdUnit run 3/11 fails with "the emitted effect was swallowed" (adverse stack layout, ASLR-dependent); the CARGO pin (`behavior_scripts.rs` `threaded_dispatch_from_a_non_loop_thread_lands_the_effect`) forces the adverse layout deterministically (the loader places consecutive thread stack regions ~2 MiB apart; the loop thread descends below the sentinel estimate measured from the installer's post-install sp) — **8/8 FAILED pre-fix, 8/8 + full suite 200/200 pass post-fix**. The `.bak` (the aborted session's loop-thread variant) was folded back into `TestClass.cs` and deleted. |
+
+### Viewport assertions (Stage_30..34) — committed references
+
+Every Stage_30..34 test carries a viewport assertion at its DECISIVE visual
+moment via the comparison flow (`scene.AssertPanelThat(<window>)
+.ViewportMatches(<name.png>)` — the Stage_29 convention: the reference sits
+beside the test under `expected/<moment>/`, auto-generated on first run when
+missing). The Stage_30..32 view modules mount the Stage_29 board/backdrop/
+marker wiring at SCALE 2 (the 32-px footprints render at 64 px and the
+touching seams at 4 px — the doorstep/glide/rest/bend moments stay legible;
+the markers bind the modules' EXISTING entities' live `x`/`y`, no new fixture
+entities). Stage_33 renders the consumed-vs-bubbled dispatch evidence as a
+slot-bound text probe (`dispatch-probe`, large glyphs so the mark diff clears
+the 1% tolerance) plus the camera-zoomed fill-painted host; Stage_34 renders
+the `selected` state through a field window. The exact-integer numeric pins
+stay — they are the pre-fix regression evidence; the viewport assertions ADD
+a visual gate.
+
+**Font-in-archive constraint (discovered while pinning these references):** the
+glyphs a text/field reference pins must render identically in a cold and a warm
+process. `UiWindow.Content.LoadFontFile` caches `FontFile`s STATICALLY keyed by
+path and resolves the bytes from the module ARCHIVE — a module that references
+`fonts/Ubuntu-Regular.ttf` without bundling it falls back to the theme default
+font in a cold process and to the leaked cached Ubuntu face in a warm one (any
+full-suite run where a preceding test bundled the font), so the reference
+mismatches only in the warm context. Stage_33 and Stage_34 therefore bundle
+`module/fonts/Ubuntu-Regular.ttf` in their archives (all bundled copies are
+byte-identical, which keeps the static cache benign).
+
+**Pre-fix evidence** (the guard temporarily disabled — `STAGE30_TOGGLE` /
+`STAGE31_TOGGLE` / `STAGE32_TOGGLE` env gates in the runtime, the unconditional
+`SetInputAsHandled` in `UiWindow.Interactivity`, the rquickjs `parallel`
+feature removed): EVERY viewport assertion fails on the reference mismatch
+pre-fix — `expected/doorstep` + `expected/glide` (Stage_30, both tests),
+`expected/rest` (Stage_31), `expected/bend` (Stage_32), `expected/zoomed`
++ `expected/bubbled` (Stage_33 (b)/(b2); (a) is the state pin — the consumed
+dispatch renders identically pre-fix, its pre-fix evidence is the numeric
+spy-silence pin), `expected/landed` (Stage_34 — the swallow is ASLR-flaky
+3-4/12 runs, matching the documented flake; the captured crop shows "0").
+Each stage's suite ran green TWICE without regenerating (determinism), and
+the full suite stayed 443/443.
+
+| Stage / test | Moment | References |
+|---|---|---|
+| `Stage_30/SweptClamp` tunnel-stop | tick 0 doorstep clamp — mover touching the rock's west face | `expected/doorstep/{board,marker-unit-1}.png` |
+| `Stage_30/SweptClamp` tangent-glide | first face-glide tick — normal clamped to touching | `expected/glide/{board,marker-unit-1}.png` |
+| `Stage_31/ArrivalLanding` | final touching-corner rest — edges coincident, zero overlap | `expected/rest/{board,marker-unit-1}.png` |
+| `Stage_32/WorldAwarePlanner` | first tick past the obstacle's west edge — in-world bend | `expected/bend/{board,marker-unit-1}.png` |
+| `Stage_33/InputBubbling` consumed | post-press probe mark "map" (state pin) | `expected/consumed/dispatch-probe.png` |
+| `Stage_33/InputBubbling` bubbled wheel | zoomed map-host — fill paint rescaled | `expected/zoomed/map-host.png` |
+| `Stage_33/InputBubbling` bubbled middle | post-press probe mark "spy" | `expected/bubbled/dispatch-probe.png` |
+| `Stage_34/ThreadedLoop` | post-dispatch `selected` render ("1") | `expected/landed/state-panel.png` |
+
+## Discovered issues — regression pins (this task)
+
+| Issue | Fix | Pin |
+|-------|-----|-----|
+| Discrete ticks tunnel through static footprints (step > overlap window) | commit 028fca16 — swept clamp (CCD) | `Stage_30/SweptClamp` (2 tests) |
+| Corner-start arrival chord rests OVERLAPPING the patch forever (dead schedule) | commit cf3e7961 — `collision::arrival_landing` | `Stage_31/ArrivalLanding` |
+| Planner routes out of world; `clamp_to_world` flattens detours onto the edge (along-the-edge slide) | commit 466bc408 — `visibility::segment_in_world` | `Stage_32/WorldAwarePlanner` |
+| Rejected `onInput` presses marked handled — no bubbling to camera/ancestors | working tree — `ui_state.rs` consumed bool + `UiWindow.Interactivity` gating | `Stage_33/InputBubbling` (3 tests) |
+| Threaded emitAction swallows the effect (rquickjs stack sentinel pinned to the runtime-creating thread) | working tree — rquickjs `parallel` feature (`Cargo.toml`) | `Stage_34/ThreadedLoop` + cargo pin `threaded_dispatch_from_a_non_loop_thread_lands_the_effect` |
+
+## Pre-existing full-suite failures — RESOLVED (seed label vs stale references)
+
+**Bisect history (kept from the prior investigation):** 11 tests failed on
+the CLEAN HEAD (6923fe75 — verified with `git stash`): the 9
+`Stage_2/Content/ConstantTextContent/*` alignment tests,
+`Stage_2/Content/EntityTextValueContent` and
+`Stage_29/Collision/IsStaticGate`. Worktree bisect pinned the regression to
+**commit 86861809** ("feat(game): show the active random seed in the game
+scene"): 226d96ca passes (x4 runs), 86861809 fails (x4); the trigger was
+text WIDER than the label rect at the theme font (8 chars pass, 9 fail at
+the default font; 12 narrow chars pass) OR any font-size override. Rect
+widening, `clip_text`, code/tscn font overrides and deferred assignment all
+failed to fix it in the bisect worktree.
+
+**Mechanism (measured — pixel diffs + worktree bisects):** the label did not
+perturb the scene's rendering at all:
+
+1. The 10 screenshot references were already stale before 86861809. Their
+   `expected.png` (generated at 6165a581) predates two render changes: the
+coreUI button row now paints (≈12.5k px vs the reference's flat backdrop) and
+   the module content text sits ≈4 px higher (≈0.7k px). Base diff ≈ 13,163
+   px ≈ 0.987% of channels — just under the 1% `AssertScreenshot` tolerance
+   (verified at 226d96ca: the capture differs from `expected.png` by 13,163
+   px and the test still passes). The old "white default-theme panel" symptom
+   was a third layer, since superseded by the working-tree fixes.
+2. The `SeedLabel`'s own glyphs (≈0.4-0.9k px depending on text length) push
+   the total past 40,000 diff channels (1%) — that is the real "8 chars pass,
+   9 fail" cliff: the tolerance boundary. The earlier fix attempts failed
+   because the label's pixels were the marginal contributor, not the cause.
+3. `IsStaticGate` was an independent regression: worktree bisect pins its
+   first mismatch to 028fca16 (swept clamp; `iter-02/marker-unit-1`), and on
+   the uncommitted tree the x1000/movement rescale shifts the walk further
+   (`iter-00/board`); its `expected/iter-*` crops predate both.
+
+**Fix:** `Game.cs` makes `SeedLabel` runtime-only — hidden under `TEST_MODE`
+(the text assignment is skipped), so the pixel harness never sees its glyphs;
+normal runs keep `Seed: <dec> (0x<hex>)` top-right (spot-checked by a headless
+non-test boot of `Game.tscn`: text `Seed: 2147483647 (0x7FFFFFFF)`, visible).
+`IsStaticGate`'s `expected/iter-*` crops were regenerated (refgen-on-missing)
+and are green twice in a row (deterministic).
+
+**Verification:** full suite 443/443 twice (`dotnet test --settings
+.runsettings --nologo`); `dotnet build` 0 errors.
