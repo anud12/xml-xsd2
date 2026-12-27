@@ -325,3 +325,207 @@ pub fn dispatch_action_in_sim_for(action_name: &str, actor: &str) -> Result<()> 
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// Stage_34 cargo pin — the threaded-dispatch race (the r34 hunt's outcome).
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod threaded_dispatch_tests {
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::sync::{Arc, Mutex};
+
+    static PIN_FILES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+    fn toggle_module() -> HashMap<String, String> {
+        let mut files = HashMap::new();
+        files.insert("index.js".to_string(), r#"
+export default (hostApi) => {
+  const { string, number } = hostApi.runtime;
+  hostApi.runtime.setEntity({ id: string.of("unit-1"), numberMap: { selected: number.of(0) } });
+  const toggle = hostApi.runtime.setEffect({
+    name: string.of("toggle-selected"),
+    prepare: (ctx, input) => input,
+    apply: (ctx) => {
+      ctx.getMutableEntityBy({ filters: [(e) => e.id.isContainingExactly(string.of("unit-1"))] }).forEach((entity) => {
+        entity.number_map.put("selected", (current) => current.map((v) => v.sum(number.of(1))));
+      });
+    },
+  });
+  hostApi.runtime.setAction({
+    name: string.of("toggle-select"),
+    apply: (ctx) => { ctx.emitEffect(toggle, {}); },
+  });
+};
+"#.to_string());
+        files.insert("manifest.json".to_string(),
+            r#"{"entry":"index.js","name":"r34-pin","version":"1.0.0","id":"r34-pin"}"#.to_string());
+        files
+    }
+
+    fn selected() -> f64 {
+        crate::state::entity_map().lock().unwrap()
+            .get("unit-1").and_then(|e| e.number_map.get("selected"))
+            .copied().unwrap_or(-1.0)
+    }
+
+    /// One loop-thread iteration: the RunIteration js stages (behavior
+    /// machine, plan walker, pending effects).
+    fn iterate(total: i64) {
+        let f = PIN_FILES.lock().unwrap().clone().unwrap_or_default();
+        let _ = super::process_behavior_machine(total);
+        crate::js_executor::active_plans::process_active_plans(total);
+        let _ = crate::js_executor::process_pending_effects(&f, total);
+    }
+
+    /// Approximate the current thread's stack pointer (the quickjs sentinel
+    /// uses `_AddressOfReturnAddress` / the frame address; a black-boxed
+    /// local's address tracks it within a few hundred bytes).
+    fn sp_now() -> usize {
+        let x = std::hint::black_box(0u8);
+        std::hint::black_box(&x) as *const u8 as usize
+    }
+
+    /// Descend the CALLING thread's stack in ~512-byte frames until the sp
+    /// drops below `limit` (or the depth cap runs out), then run `f` at the
+    /// DEEPEST frame — the eval must happen at the descended sp, not after
+    /// the descent unwinds.
+    #[inline(never)]
+    fn descend_below<R>(depth: usize, limit: usize, f: impl Fn() -> R) -> R {
+        let chunk = std::hint::black_box([0u8; 512]);
+        if sp_now() < limit || depth == 0 {
+            return f();
+        }
+        let r = descend_below(depth - 1, limit, f);
+        // Touch this frame's chunk AFTER the recursive call so the frame
+        // (and its 512-byte chunk) stays alive across the whole descent.
+        std::hint::black_box(chunk[0]);
+        r
+    }
+
+    /// DISCOVERED ISSUE (Stage_34): emitAction from a non-loop thread while
+    /// the game-style loop thread runs could SWALLOW the emitted effect. The
+    /// hunt's diagnosis ("the emitter thread's dispatch eval threw an
+    /// Exception under concurrency with the running loop") was right about
+    /// the symptom but not the cause: the failure was QuickJS's "Maximum
+    /// call stack size exceeded". rquickjs was built WITHOUT the "parallel"
+    /// feature, so `update_stack_top()` (feature-gated) was a no-op and the
+    /// runtime's stack-limit sentinel (`stack_top` - 1 MiB) stayed pinned to
+    /// the runtime-CREATING thread: every eval on a thread whose stack sits
+    /// more than 1 MiB below it threw — the loop's dispatch/walk/fire evals
+    /// died mid-tick and the plan's effect was never applied (the live
+    /// "toggle never lands" flake). FIXED by the rquickjs "parallel" feature
+    /// (Cargo.toml): the inner lock becomes a real Mutex and every
+    /// `Context::with` refreshes the sentinel to the calling thread.
+    ///
+    /// PIN: the loader places consecutive thread stack regions ~2 MB apart
+    /// (measured, stable in-process), so the loop thread (64 MB stack,
+    /// spawned first) sits ~2 MB BELOW the installer/dispatcher thread (2
+    /// MB stack, spawned second) — while the sentinel is pinned to the
+    /// installer pre-fix. The loop thread descends below the sentinel
+    /// estimate (measured from the installer's post-install sp) before
+    /// driving the iterations, so pre-fix every loop eval throws and the
+    /// parked plan's effect is swallowed (`selected` stuck at 0); post-fix
+    /// the sentinel follows the calling thread and the effect applies
+    /// exactly once.
+    #[test]
+    fn threaded_dispatch_from_a_non_loop_thread_lands_the_effect() {
+        let _g = crate::state::test_lock();
+        crate::state::clear_state();
+        crate::state::elapsed_time_units().store(0, Ordering::SeqCst);
+        crate::js_executor::sim_ctx::reset();
+        let f = toggle_module();
+        *PIN_FILES.lock().unwrap() = Some(f.clone());
+
+        let installed = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
+
+        // The game-style loop thread (Scenes/GameScene/Game.cs shape):
+        // spawned FIRST (64 MB stack). It waits for the installer's
+        // sentinel estimate, descends below it, then drives the
+        // RunIteration js stages once the install flips the flag.
+        let (tx_a, rx_a) = mpsc::channel();
+        let (tx_sent, rx_sent) = mpsc::channel();
+        let (i_flag, s_flag) = (installed.clone(), stop.clone());
+        let loop_handle = std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let _ = tx_a.send(sp_now());
+                let limit = rx_sent.recv().unwrap();
+                // Measure this thread's frame size (same function shape),
+                // then cap the descent so it fits the 64 MB stack with a
+                // 20% margin.
+                let a = sp_now();
+                let b = descend_below(64, 0, sp_now);
+                let frame = ((a - b) / 64).max(1);
+                let cap = ((64usize << 20) * 8 / 10) / frame;
+                descend_below(cap, limit, || {
+                    while !s_flag.load(Ordering::SeqCst) {
+                        if i_flag.load(Ordering::SeqCst) {
+                            crate::state::add_elapsed_time_units(1);
+                            let total = crate::state::get_elapsed_time_units();
+                            iterate(total);
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(1));
+                    }
+                })
+            })
+            .unwrap();
+        let _loop_sp = rx_a.recv().unwrap();
+
+        // The installer/dispatcher: spawned SECOND (2 MB stack — the loader
+        // places it ~2 MB above the loop thread's region). It installs the
+        // module (becoming the runtime creator — the sentinel anchor
+        // pre-fix), reports its post-install sp, then dispatches the action
+        // from outside the loop.
+        let (tx_d, rx_d) = mpsc::channel();
+        let (tx_go, rx_go) = mpsc::channel();
+        let dispatcher = std::thread::Builder::new()
+            .stack_size(2 << 20)
+            .spawn(move || {
+                crate::module::process_module(&f, &mut Vec::new());
+                crate::js_executor::sim_ctx::install(&f).unwrap();
+                installed.store(true, Ordering::SeqCst);
+                let _ = tx_d.send(sp_now());
+                let _ = rx_go.recv();
+                super::dispatch_action_in_sim_for("toggle-select", "")
+            })
+            .unwrap();
+        let d_sp = rx_d.recv().unwrap();
+
+        // The sentinel estimate: d_sp - JS_DEFAULT_STACK_SIZE (1 MiB) with
+        // a 256 KiB margin. d_sp is measured after the install unwound
+        // (shallower than the runtime's stack_top), so the estimate stays
+        // at or below the real limit — the loop's descent below it is
+        // below the real sentinel too.
+        let limit = d_sp - (1 << 20) - (256 << 10);
+        let _ = tx_sent.send(limit);
+        let _ = tx_go.send(());
+        let dispatched = dispatcher.join().unwrap();
+        assert!(dispatched.is_ok(), "the dispatch must not fail");
+
+        // Let the loop drain, then stop it.
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        stop.store(true, Ordering::SeqCst);
+        loop_handle.join().unwrap();
+
+        // The harness workaround's flush: one single-threaded iteration.
+        crate::state::add_elapsed_time_units(1);
+        let total = crate::state::get_elapsed_time_units();
+        iterate(total);
+
+        assert_eq!(selected(), 1.0,
+            "the emitted effect was swallowed: 'selected' never landed after \
+             the threaded emit (the rquickjs stack-sentinel race)");
+
+        // The effect fires once: further iterations are no-ops.
+        for _ in 0..3 {
+            crate::state::add_elapsed_time_units(1);
+            let total = crate::state::get_elapsed_time_units();
+            iterate(total);
+        }
+        assert_eq!(selected(), 1.0, "the effect must fire exactly once");
+
+        crate::js_executor::sim_ctx::reset();
+    }
+}
