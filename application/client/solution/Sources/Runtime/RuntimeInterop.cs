@@ -474,7 +474,7 @@ public static class RuntimeInterop
     }
 
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
-    private static extern void runtime_ui_js_input(
+    private static extern bool runtime_ui_js_input(
         [MarshalAs(UnmanagedType.LPStr)] string id, int col, int row,
         [MarshalAs(UnmanagedType.LPStr)] string inputJson);
 
@@ -482,11 +482,14 @@ public static class RuntimeInterop
     /// a JS function (the sim context keeps the handler; `col`/`row` are the
     /// resolved cursor cell the handler's `ctx.input.cursor` reports;
     /// `inputJson` describes the triggering input delivered as the handler's
-    /// `ctx.input`).
-    public static void UiJsInput(string id, int col, int row, string inputJson)
+    /// `ctx.input`). Returns whether the handler CONSUMED the event (at
+    /// least one `onInput` combination matched) — the caller marks a Godot
+    /// event handled only on a consumed dispatch, so rejected buttons keep
+    /// bubbling up the native GUI walk.
+    public static bool UiJsInput(string id, int col, int row, string inputJson)
     {
-        runtime_ui_js_input(id, col, row, inputJson);
         DeltaPending = true;
+        return runtime_ui_js_input(id, col, row, inputJson);
     }
 
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]

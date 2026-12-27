@@ -135,47 +135,62 @@ fn cstr_json_object_checked(p: *const c_char) -> Option<String> {
 /// surface (`__uiInputSurface`): every field is a runtime expression, and
 /// `onInput` exposes the entity-filter-style combination entry point. The
 /// resolved grid cell is attached as `ctx.input.cursor` (`col`/`row`).
+/// Returns whether the handler CONSUMED the event: true iff at least one
+/// `onInput` combination matched (its `execute` callback ran). The C# side
+/// marks a Godot event handled only on a consumed dispatch, so a rejected
+/// button (e.g. a wheel press over a right-click-only map panel) keeps
+/// bubbling up the native GUI walk — the camera clip's wheel zoom and the
+/// ancestor handlers still see it.
 #[no_mangle]
-pub extern "C" fn runtime_ui_js_input(id: *const c_char, col: i32, row: i32, input_json: *const c_char) {
-    if id.is_null() { return; }
-    let Some(ctx) = crate::js_executor::sim_ctx::ctx() else { return; };
-    let Ok(id) = unsafe { CStr::from_ptr(id) }.to_str() else { return; };
+pub extern "C" fn runtime_ui_js_input(id: *const c_char, col: i32, row: i32, input_json: *const c_char) -> bool {
+    if id.is_null() { return false; }
+    let Some(ctx) = crate::js_executor::sim_ctx::ctx() else { return false; };
+    let Ok(id) = unsafe { CStr::from_ptr(id) }.to_str() else { return false; };
     let id_json = serde_json::to_string(id).unwrap_or_else(|_| "\"\"".to_string());
     // A malformed or non-object descriptor is rejected outright: the old
     // fallback ({"type":"InputEventMouseButton"}) turned it into a valid
     // left-press, fabricating an event the client never sent.
     let Some(input) = cstr_json_object_checked(input_json) else {
         runtime_log!("ui: js input rejected: input descriptor is not a JSON object");
-        return;
+        return false;
     };
     let script = format!(
         "(function(){{\
          globalThis.__uiClickEmissions = [];\
+         globalThis.__uiInputApplied = false;\
          var h = (globalThis.__uiInputHandlers || {{}})[{id_json}];\
-         if (typeof h !== 'function') return '[]';\
+         if (typeof h !== 'function') return JSON.stringify({{ emissions: [], applied: false }});\
          var input = {input};\
          input.cursor = {{ getX: function(){{ return {col}; }}, getY: function(){{ return {row}; }} }};\
          var inputSurface = globalThis.__uiInputSurface ? globalThis.__uiInputSurface(input) : input;\
          var ctx = {{\
            {EMIT_ACTION_JS},\
            input: inputSurface,\
-           onInput: function (combination) {{ return globalThis.__uiInputEvaluate(inputSurface, combination); }}\
+           onInput: function (combination) {{\
+             var g = globalThis.__uiInputEvaluate(inputSurface, combination);\
+             return {{ execute: function (cb) {{ var r = g.execute(cb); if (r) globalThis.__uiInputApplied = true; return r; }} }};\
+           }}\
          }};\
          h(ctx);\
-         return JSON.stringify(globalThis.__uiClickEmissions);\
+         return JSON.stringify({{ emissions: globalThis.__uiClickEmissions, applied: globalThis.__uiInputApplied }});\
        }})()"
     );
     let raw = match crate::js_executor::sim_ctx::sim_with(ctx, |c| c.eval::<String, _>(script)) {
         Ok(raw) => raw,
         Err(e) => {
             runtime_log!("ui: js input handler failed: {:?}", e);
-            return;
+            return false;
         }
     };
-    let Ok(emissions) = serde_json::from_str::<Vec<serde_json::Value>>(&raw) else {
+    let Ok(payload) = serde_json::from_str::<serde_json::Value>(&raw) else {
         runtime_log!("ui: js input emitted a malformed payload: {:?}", raw);
-        return;
+        return false;
     };
+    let Some(emissions) = payload.get("emissions").and_then(|e| e.as_array()) else {
+        runtime_log!("ui: js input payload has no emissions array: {:?}", raw);
+        return false;
+    };
+    let applied = payload.get("applied").and_then(|a| a.as_bool()).unwrap_or(false);
     for em in emissions {
         let Some(name) = em.get("name").and_then(|n| n.as_str()) else { continue; };
         let mut pairs: Vec<(String, serde_json::Value)> = Vec::new();
@@ -187,6 +202,7 @@ pub extern "C" fn runtime_ui_js_input(id: *const c_char, col: i32, row: i32, inp
         let Some(c_name) = CString::new(name).ok() else { continue; };
         crate::ffi_mod::debug::runtime_debug_simulate_action_args(c_name.as_ptr(), &pairs);
     }
+    applied
 }
 
 /// Run a UI handler script in the sim context and parse the collected

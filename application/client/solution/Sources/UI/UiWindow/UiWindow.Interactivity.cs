@@ -241,9 +241,17 @@ public partial class UiWindow
         if (_onInputJs)
         {
             var (col, row) = ResolveCursorCell(localPos);
-            RuntimeInterop.UiJsInput(_nodeId, col, row, json);
+            // The JS form's predicates decide consumption: only a consumed
+            // dispatch stops the native GUI walk, so a rejected button (e.g.
+            // a wheel press over a right-click-only map panel) keeps bubbling
+            // to the ancestors — the camera clip's wheel zoom and host
+            // handlers still receive it.
+            bool consumed = RuntimeInterop.UiJsInput(_nodeId, col, row, json);
             if (mb.Pressed)
                 UiTraceability.RecordClick(_nodeId, globalPos);
+            if (consumed)
+                GetViewport().SetInputAsHandled();
+            return consumed;
         }
         else if (_onInputAction != null)
         {
