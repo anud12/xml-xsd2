@@ -175,8 +175,8 @@ export default (hostApi) => {
         panel: {
           x: handle.number_map.get("x").map((g) => g.multiply(SCALE)).orElse(number.of(0)),
           y: handle.number_map.get("y").map((g) => g.multiply(SCALE)).orElse(number.of(0)),
-          width: 96,
-          height: 96,
+          width: hostApi.runtime.number.of(96),
+          height: hostApi.runtime.number.of(96),
           background: fill,
         },
       },
@@ -189,8 +189,8 @@ export default (hostApi) => {
         panel: {
           x: handle.number_map.get("moveGoalX").map((g) => g.multiply(SCALE)).orElse(number.of(PARK_X)),
           y: handle.number_map.get("moveGoalY").map((g) => g.multiply(SCALE)).orElse(number.of(parkY)),
-          width: 96,
-          height: 96,
+          width: hostApi.runtime.number.of(96),
+          height: hostApi.runtime.number.of(96),
           background: goalFill,
         },
       },
@@ -206,8 +206,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(0),
         y: number.of(0),
-        width: 1000,
-        height: 1000,
+        width: hostApi.runtime.number.of(1000),
+        height: hostApi.runtime.number.of(1000),
         background: solid(solidAnim("view-backdrop-tex", "view_backdrop.png")),
       },
     },
@@ -222,8 +222,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(60),
         y: number.of(60),
-        width: 480,
-        height: 480,
+        width: hostApi.runtime.number.of(480),
+        height: hostApi.runtime.number.of(480),
         background: solid(solidAnim("view-board-tex", "view_board.png")),
       },
     },

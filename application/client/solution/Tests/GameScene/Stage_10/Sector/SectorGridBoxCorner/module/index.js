@@ -62,8 +62,8 @@ export default (hostApi) => {
       cellSize: 40,
       cellGap: 8,
       panel: {
-        width: 700,
-        height: 400,
+        width: hostApi.runtime.number.of(700),
+        height: hostApi.runtime.number.of(400),
         x: number.of(200),
         y: number.of(200),
         background: {

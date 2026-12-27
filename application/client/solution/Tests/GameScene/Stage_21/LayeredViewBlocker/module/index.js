@@ -107,13 +107,13 @@ export default ({ ui, runtime }) => {
           ui.window(
             "member-cell",
             {
-              panel: { x, y, width: CELL, height: CELL },
+              panel: { x, y, width: number.of(CELL), height: number.of(CELL) },
             },
             [
               ui.window(
                 "member-marker",
                 {
-                  panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+                  panel: { width: runtime.number.of(10), height: runtime.number.of(10), background: { animation: memberAnim, fill } },
                 },
                 [],
               ),
@@ -125,7 +125,7 @@ export default ({ ui, runtime }) => {
           ui.window(
             "$$gridEmpty:" + col + ":" + row,
             {
-              panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+              panel: { x, y, width: number.of(CELL), height: number.of(CELL), background: { animation: tileAnim, fill } },
             },
             [],
           ),
@@ -141,8 +141,8 @@ export default ({ ui, runtime }) => {
       panel: {
         x: number.of(20),
         y: number.of(20),
-        width: 240,
-        height: 180,
+        width: runtime.number.of(240),
+        height: runtime.number.of(180),
         background: "window-bg.png",
       },
     },
@@ -175,8 +175,8 @@ export default ({ ui, runtime }) => {
           panel: {
             x: number.of(30),
             y: number.of(40),
-            width: 80,
-            height: 60,
+            width: runtime.number.of(80),
+            height: runtime.number.of(60),
             background: "window-bg.png",
             onInputWhileHovered: (ctx) =>
               ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
@@ -194,7 +194,7 @@ export default ({ ui, runtime }) => {
       ui.window(
         "members",
         {
-          panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
+          panel: { x: number.of(40), y: number.of(30), width: runtime.number.of(120), height: runtime.number.of(90) },
         },
         memberCells,
       ),

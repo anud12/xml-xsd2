@@ -54,8 +54,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(10),
         y: number.of(80),
-        width: 700,
-        height: 500,
+        width: hostApi.runtime.number.of(700),
+        height: hostApi.runtime.number.of(500),
       },
     },
     [
@@ -71,7 +71,7 @@ export default (hostApi) => {
         },
         (entity) =>
           [hostApi.ui.window(String(entity.id), {}, [
-            hostApi.ui.window(String(entity.id) + "-marker", { panel: { width: 140, height: 200 } }),
+            hostApi.ui.window(String(entity.id) + "-marker", { panel: { width: hostApi.runtime.number.of(140), height: hostApi.runtime.number.of(200) } }),
           ])],
       ),
     ],
@@ -83,8 +83,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(10),
         y: number.of(600),
-        width: 700,
-        height: 500,
+        width: hostApi.runtime.number.of(700),
+        height: hostApi.runtime.number.of(500),
       },
     },
     [
@@ -100,7 +100,7 @@ export default (hostApi) => {
         },
         (entity) =>
           [hostApi.ui.window(String(entity.id), {}, [
-            hostApi.ui.window(String(entity.id) + "-marker", { panel: { width: 140, height: 200 } }),
+            hostApi.ui.window(String(entity.id) + "-marker", { panel: { width: hostApi.runtime.number.of(140), height: hostApi.runtime.number.of(200) } }),
           ])],
       ),
     ],

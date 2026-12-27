@@ -4,8 +4,8 @@ export default (hostApi) => {
     "small",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
       },
     },
     [],
@@ -15,8 +15,8 @@ export default (hostApi) => {
     "wide",
     {
       panel: {
-        width: 200,
-        height: 50,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(50),
         x: hostApi.runtime.number.of(250),
       },
     },
@@ -27,8 +27,8 @@ export default (hostApi) => {
     "tall",
     {
       panel: {
-        width: 50,
-        height: 200,
+        width: hostApi.runtime.number.of(50),
+        height: hostApi.runtime.number.of(200),
         x: hostApi.runtime.number.of(500),
       },
     },

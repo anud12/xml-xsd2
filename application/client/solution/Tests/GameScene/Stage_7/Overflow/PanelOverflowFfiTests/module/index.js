@@ -29,13 +29,13 @@ export default (hostApi) => {
   hostApi.ui.window(
     "show-host",
     {
-      panel: { x: number.of(20), y: number.of(20), width: 120, height: 60 },
+      panel: { x: number.of(20), y: number.of(20), width: hostApi.runtime.number.of(120), height: hostApi.runtime.number.of(60) },
     },
     [
       hostApi.ui.entityList(
         "show-list",
         { group: inv, list: "members", vertical: false },
-        (entity) => [hostApi.ui.window(entity.id + "-s", { panel: { width: 40, height: 40 } })],
+        (entity) => [hostApi.ui.window(entity.id + "-s", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } })],
       ),
     ],
   )
@@ -47,8 +47,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(100),
-        width: 120,
-        height: 60,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(60),
         layout: "row",
         overflow: {
           width: "scroll",
@@ -69,7 +69,7 @@ export default (hostApi) => {
           list: "members",
           vertical: false,
         },
-        (entity) => [hostApi.ui.window(entity.id + "-h", { panel: { width: 40, height: 40 } })],
+        (entity) => [hostApi.ui.window(entity.id + "-h", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } })],
       ),
     ],
   )
@@ -81,8 +81,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(180),
-        width: 60,
-        height: 100,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(100),
         overflow: {
           width: "show",
           height: "scroll",
@@ -96,7 +96,7 @@ export default (hostApi) => {
     },
     [
       hostApi.ui.entityList("vscroll-list", { group: inv, list: "members" }, (entity) => [
-        hostApi.ui.window(entity.id + "-v", { panel: { width: 40, height: 40 } }),
+        hostApi.ui.window(entity.id + "-v", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } }),
       ]),
     ],
   )
@@ -108,8 +108,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(300),
-        width: 120,
-        height: 100,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(100),
         layout: "row",
         overflow: {
           width: "scroll",
@@ -126,7 +126,7 @@ export default (hostApi) => {
       hostApi.ui.entityList(
         "both-list",
         { group: inv, list: "members", vertical: false },
-        (entity) => [hostApi.ui.window(entity.id + "-b", { panel: { width: 40, height: 40 } })],
+        (entity) => [hostApi.ui.window(entity.id + "-b", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } })],
       ),
     ],
   )
@@ -140,8 +140,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(400),
-        width: 120,
-        height: 60,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(60),
         layout: "row",
         overflow: {
           width: "scroll",
@@ -158,7 +158,7 @@ export default (hostApi) => {
       hostApi.ui.entityList(
         "win-overflow-list",
         { group: inv, list: "members", vertical: false },
-        (entity) => [hostApi.ui.window(entity.id + "-w", { panel: { width: 40, height: 40 } })],
+        (entity) => [hostApi.ui.window(entity.id + "-w", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } })],
       ),
     ],
   )
@@ -168,15 +168,15 @@ export default (hostApi) => {
   hostApi.ui.window(
     "panel-overflow-host",
     {
-      panel: { x: number.of(20), y: number.of(480), width: 120, height: 60 },
+      panel: { x: number.of(20), y: number.of(480), width: hostApi.runtime.number.of(120), height: hostApi.runtime.number.of(60) },
     },
     [
       hostApi.ui.panel(
         "panel-overflow",
         {
           panel: {
-            width: 120,
-            height: 60,
+            width: hostApi.runtime.number.of(120),
+            height: hostApi.runtime.number.of(60),
             layout: "row",
             overflow: {
               width: "scroll",
@@ -190,9 +190,9 @@ export default (hostApi) => {
           },
         },
         [
-          hostApi.ui.window("panel-overflow-item-a", { panel: { width: 40, height: 40 } }),
-          hostApi.ui.window("panel-overflow-item-b", { panel: { width: 40, height: 40 } }),
-          hostApi.ui.window("panel-overflow-item-c", { panel: { width: 40, height: 40 } }),
+          hostApi.ui.window("panel-overflow-item-a", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } }),
+          hostApi.ui.window("panel-overflow-item-b", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } }),
+          hostApi.ui.window("panel-overflow-item-c", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } }),
         ],
       ),
     ],

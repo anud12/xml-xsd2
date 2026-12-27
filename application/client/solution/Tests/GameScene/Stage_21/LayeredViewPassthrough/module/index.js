@@ -149,8 +149,8 @@ export default ({ ui, runtime }) => {
               panel: {
                 x,
                 y,
-                width: CELL,
-                height: CELL,
+                width: number.of(CELL),
+                height: number.of(CELL),
                 // Upper interactive item: declared child window onInputWhileHovered (works,
                 // unlike ctx.add item onInputWhileHovered); must still respond on direct
                 // clicks at later checkpoints.
@@ -164,7 +164,7 @@ export default ({ ui, runtime }) => {
               ui.window(
                 "member-marker",
                 {
-                  panel: { width: 10, height: 10, background: { animation: memberAnim, fill } },
+                  panel: { width: runtime.number.of(10), height: runtime.number.of(10), background: { animation: memberAnim, fill } },
                 },
                 [],
               ),
@@ -176,7 +176,7 @@ export default ({ ui, runtime }) => {
           ui.window(
             "$$gridEmpty:" + col + ":" + row,
             {
-              panel: { x, y, width: CELL, height: CELL, background: { animation: tileAnim, fill } },
+              panel: { x, y, width: number.of(CELL), height: number.of(CELL), background: { animation: tileAnim, fill } },
             },
             [],
           ),
@@ -192,8 +192,8 @@ export default ({ ui, runtime }) => {
       panel: {
         x: number.of(20),
         y: number.of(20),
-        width: 240,
-        height: 180,
+        width: runtime.number.of(240),
+        height: runtime.number.of(180),
         background: "window-bg.png",
       },
     },
@@ -226,7 +226,7 @@ export default ({ ui, runtime }) => {
       ui.window(
         "members",
         {
-          panel: { x: number.of(40), y: number.of(30), width: 120, height: 90 },
+          panel: { x: number.of(40), y: number.of(30), width: runtime.number.of(120), height: runtime.number.of(90) },
         },
         memberCells,
       ),

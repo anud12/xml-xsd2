@@ -79,8 +79,8 @@ export default (hostApi) => {
     "andWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(0),
         y: number.of(0),
         onInputWhileHovered: (ctx) => {
@@ -104,8 +104,8 @@ export default (hostApi) => {
     "orWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(60),
         y: number.of(0),
         onInputWhileHovered: (ctx) => {
@@ -128,8 +128,8 @@ export default (hostApi) => {
     "notWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(0),
         y: number.of(60),
         onInputWhileHovered: (ctx) => {
@@ -151,8 +151,8 @@ export default (hostApi) => {
     "nestWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(60),
         y: number.of(60),
         onInputWhileHovered: (ctx) => {
@@ -176,8 +176,8 @@ export default (hostApi) => {
     "filtersWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(0),
         y: number.of(120),
         onInputWhileHovered: (ctx) => {
@@ -198,8 +198,8 @@ export default (hostApi) => {
     "filtersPairWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(60),
         y: number.of(120),
         onInputWhileHovered: (ctx) => {
@@ -222,8 +222,8 @@ export default (hostApi) => {
     "emptyOrWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(0),
         y: number.of(180),
         onInputWhileHovered: (ctx) => {
@@ -241,8 +241,8 @@ export default (hostApi) => {
     "emptyAndWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(60),
         y: number.of(180),
         onInputWhileHovered: (ctx) => {
@@ -260,8 +260,8 @@ export default (hostApi) => {
     "emptyFiltersWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(120),
         y: number.of(180),
         onInputWhileHovered: (ctx) => {
@@ -280,8 +280,8 @@ export default (hostApi) => {
     "notCompoundWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(0),
         y: number.of(240),
         onInputWhileHovered: (ctx) => {
@@ -308,8 +308,8 @@ export default (hostApi) => {
     "deepNestWin",
     {
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         x: number.of(60),
         y: number.of(240),
         onInputWhileHovered: (ctx) => {

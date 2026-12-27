@@ -38,8 +38,8 @@ export default (hostApi) => {
   const childPanel = (id) =>
     hostApi.ui.panel(id, {
       panel: {
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         background: {
           animation: fillTex,
           fill: /** @type {const} */ ({ width: "stretch", height: "stretch" }),
@@ -77,8 +77,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(500),
         y: number.of(100),
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         onInputWhileHovered: (ctx) => {
           ctx.emitSetter(dispatch.setters.mark, "spy")
           ctx.emitAction(spyPlain)
@@ -93,8 +93,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(100),
         y: number.of(100),
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         onInputWhileHovered: (ctx) => {
           ctx.emitSetter(dispatch.setters.mark, "spy")
           ctx.emitAction(spyPress)
@@ -115,8 +115,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(700),
         y: number.of(500),
-        width: 250,
-        height: 80,
+        width: hostApi.runtime.number.of(250),
+        height: hostApi.runtime.number.of(80),
       },
     },
     [hostApi.ui.field("dispatch-label", { value: dispatch.state.label }, probeFont)],

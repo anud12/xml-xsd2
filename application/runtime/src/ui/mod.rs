@@ -378,13 +378,14 @@ fn resolve_progress_values(snapshot: &mut [UiNode]) {
     }
 }
 
-/// Resolve expression-driven panel positions. The JS host registers each
-/// declared `panel.x`/`panel.y` NumberReadOnlyExpression at declaration time
+/// Resolve expression-driven panel positions and sizes. The JS host registers
+/// each declared `panel.x`/`panel.y`/`panel.width`/`panel.height`
+/// NumberReadOnlyExpression at declaration time
 /// (host.js `panelPosExprs`) and keeps the declaration-time number in the
 /// serialized panel as the fallback geometry. Every tick the engine asks the
 /// host to re-evaluate the registered expressions against live entity state
 /// (`__uiHost.evalAllPanelPos`) and stamps the resolved numbers into
-/// `panel.x`/`panel.y`, so the C# host reads plain numbers (`UiWindow.
+/// `panel.x`/`panel.y`/`panel.width`/`panel.height`, so the C# host reads plain numbers (`UiWindow.
 /// PositionWithin` unchanged). Nodes without a registered expression keep
 /// their declared geometry; a throwing or non-finite expression is omitted by
 /// the host, leaving the declared value in place. Container-view resolution
@@ -418,7 +419,7 @@ fn resolve_panel_positions(snapshot: &mut [UiNode]) {
         let Some(panel) = obj.get_mut("panel").and_then(|p| p.as_object_mut()) else {
             continue;
         };
-        for key in ["x", "y"] {
+        for key in ["x", "y", "width", "height"] {
             if let Some(v) = res.get(key).and_then(|v| v.as_f64()) {
                 panel.insert(key.into(), num_json(v));
             }
@@ -1257,7 +1258,8 @@ export default (hostApi) => {
     // --- Expression-driven panel position (panel.x/y NumberExpressions) ---
 
     /// End-to-end through the JS host: declared NumberReadOnlyExpression
-    /// axes are re-evaluated every tick and stamped into panel.x/y. Static
+    /// axes are re-evaluated every tick and stamped into panel.x/y/width/height.
+    /// Static
     /// `number.of` positions stick; entity-bound reads track the entity's
     /// number map across ticks; a missing field falls back to the `.orElse`
     /// default.
@@ -1267,9 +1269,9 @@ export default (hostApi) => {
         crate::state::clear_state();
         install_module(r#"export default (hostApi) => {
           const { number, string } = hostApi.runtime;
-          const hero = hostApi.runtime.setEntity({ id: string.of('hero'), numberMap: { px: number.of(10), py: number.of(20) } });
+          const hero = hostApi.runtime.setEntity({ id: string.of('hero'), numberMap: { px: number.of(10), py: number.of(20), w: number.of(30) } });
           hostApi.ui.window('static-win', { panel: { x: number.of(100), y: number.of(200), width: 10, height: 10 } }, []);
-          hostApi.ui.window('bound-win', { panel: { x: hero.number_map.get('px').orElse(number.of(0)), y: hero.number_map.get('py').orElse(number.of(0)), width: 10, height: 10 } }, []);
+          hostApi.ui.window('bound-win', { panel: { x: hero.number_map.get('px').orElse(number.of(0)), y: hero.number_map.get('py').orElse(number.of(0)), width: hero.number_map.get('w').orElse(number.of(30)), height: 20 } }, []);
         };"#);
         tick();
         let panel_of = |id: &str| -> serde_json::Value {
@@ -1284,11 +1286,16 @@ export default (hostApi) => {
         let bound = panel_of("bound-win");
         assert_eq!(bound["x"], 10.0);
         assert_eq!(bound["y"], 20.0);
+        assert_eq!(bound["width"], 30.0, "width reads the entity field");
+        assert_eq!(bound["height"], 20.0, "raw height freezes as static geometry");
         set_entity_number("hero", "px", 55.0);
+        set_entity_number("hero", "w", 75.0);
         tick();
         let bound = panel_of("bound-win");
         assert_eq!(bound["x"], 55.0, "x tracks the entity field across ticks");
         assert_eq!(bound["y"], 20.0);
+        assert_eq!(bound["width"], 75.0, "width tracks the entity field across ticks");
+        assert_eq!(bound["height"], 20.0, "raw height stays frozen");
     }
 
     /// Throwing / non-expression axes fall back to the declared or default

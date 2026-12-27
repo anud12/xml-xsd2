@@ -19,16 +19,16 @@ export default (hostApi) => {
     "nested",
     {
       panel: {
-        width: 200,
-        height: 60,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(60),
         layout: "row",
       },
     },
     [
       hostApi.ui.panel("x", {
         panel: {
-          width: 100,
-          height: 60,
+          width: hostApi.runtime.number.of(100),
+          height: hostApi.runtime.number.of(60),
           background: {
             animation: red,
             fill: { width: "stretch", height: "stretch" },
@@ -39,16 +39,16 @@ export default (hostApi) => {
         "stats",
         {
           panel: {
-            width: 100,
-            height: 60,
+            width: hostApi.runtime.number.of(100),
+            height: hostApi.runtime.number.of(60),
             layout: "column",
           },
         },
         [
           hostApi.ui.panel("y", {
             panel: {
-              width: 100,
-              height: 30,
+              width: hostApi.runtime.number.of(100),
+              height: hostApi.runtime.number.of(30),
               background: {
                 animation: green,
                 fill: { width: "stretch", height: "stretch" },
@@ -57,8 +57,8 @@ export default (hostApi) => {
           }),
           hostApi.ui.panel("z", {
             panel: {
-              width: 100,
-              height: 30,
+              width: hostApi.runtime.number.of(100),
+              height: hostApi.runtime.number.of(30),
               background: {
                 animation: blue,
                 fill: { width: "stretch", height: "stretch" },

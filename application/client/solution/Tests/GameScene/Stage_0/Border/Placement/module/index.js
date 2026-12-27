@@ -19,8 +19,8 @@ export default (hostApi) => {
         panel: {
           x: config.x,
           y: hostApi.runtime.number.of(40),
-          width: 100,
-          height: 100,
+          width: hostApi.runtime.number.of(100),
+          height: hostApi.runtime.number.of(100),
           ...(config.title ? { title: { name: config.title, background: { animation: background, fill: { width: "stretch", height: "stretch" } } } } : {}),
           background: { animation: background, fill: { width: "stretch", height: "stretch" } },
           border: {
@@ -31,7 +31,7 @@ export default (hostApi) => {
           },
         },
       },
-      [hostApi.ui.panel(`${config.id}-child`, { panel: { width: 1, height: 1 } }, [])],
+      [hostApi.ui.panel(`${config.id}-child`, { panel: { width: hostApi.runtime.number.of(1), height: hostApi.runtime.number.of(1) } }, [])],
     )
   }
 }

@@ -60,8 +60,8 @@ export default (hostApi) => {
 
   hostApi.ui.window("badge", {
     panel: {
-      width: 60,
-      height: 60,
+      width: hostApi.runtime.number.of(60),
+      height: hostApi.runtime.number.of(60),
       x: number.of(10),
       y: number.of(10),
       background: { animation: tex2, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },

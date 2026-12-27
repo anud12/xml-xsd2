@@ -24,8 +24,8 @@ export default (hostApi) => {
     "resizable-h",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(100),
         y: hostApi.runtime.number.of(100),
         border: {
@@ -46,8 +46,8 @@ export default (hostApi) => {
     "resizable-v",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(400),
         y: hostApi.runtime.number.of(100),
         border: {
@@ -68,8 +68,8 @@ export default (hostApi) => {
     "resizable-both",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(700),
         y: hostApi.runtime.number.of(100),
         border: {
@@ -92,8 +92,8 @@ export default (hostApi) => {
     "resizable-h-free",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(100),
         y: hostApi.runtime.number.of(300),
         border: {
@@ -114,8 +114,8 @@ export default (hostApi) => {
     "resizable-v-free",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(400),
         y: hostApi.runtime.number.of(300),
         border: {
@@ -136,8 +136,8 @@ export default (hostApi) => {
     "resizable-both-free",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(700),
         y: hostApi.runtime.number.of(300),
         border: {

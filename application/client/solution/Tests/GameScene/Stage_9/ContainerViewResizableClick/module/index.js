@@ -45,8 +45,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(10),
         y: number.of(10),
-        width: 400,
-        height: 200,
+        width: hostApi.runtime.number.of(400),
+        height: hostApi.runtime.number.of(200),
         border: {
           placement: "inside",
           width: 3,
@@ -81,8 +81,8 @@ export default (hostApi) => {
           hostApi.ui.window(String(entity.id), {}, [
             hostApi.ui.window(String(entity.id) + "-marker", {
               panel: {
-                width: 10,
-                height: 10,
+                width: hostApi.runtime.number.of(10),
+                height: hostApi.runtime.number.of(10),
               },
             }),
           ]),

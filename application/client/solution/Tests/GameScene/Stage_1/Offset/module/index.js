@@ -8,8 +8,8 @@ export default (hostApi) => {
     "top",
     {
       panel: {
-        width: 10,
-        height: 10,
+        width: hostApi.runtime.number.of(10),
+        height: hostApi.runtime.number.of(10),
         x: hostApi.runtime.number.of(495),
         y: hostApi.runtime.number.of(395),
         background: {
@@ -24,8 +24,8 @@ export default (hostApi) => {
     "left",
     {
       panel: {
-        width: 10,
-        height: 10,
+        width: hostApi.runtime.number.of(10),
+        height: hostApi.runtime.number.of(10),
         x: hostApi.runtime.number.of(395),
         y: hostApi.runtime.number.of(495),
         background: {
@@ -40,8 +40,8 @@ export default (hostApi) => {
     "bottom",
     {
       panel: {
-        width: 10,
-        height: 10,
+        width: hostApi.runtime.number.of(10),
+        height: hostApi.runtime.number.of(10),
         x: hostApi.runtime.number.of(495),
         y: hostApi.runtime.number.of(595),
         background: {
@@ -56,8 +56,8 @@ export default (hostApi) => {
     "right",
     {
       panel: {
-        width: 10,
-        height: 10,
+        width: hostApi.runtime.number.of(10),
+        height: hostApi.runtime.number.of(10),
         x: hostApi.runtime.number.of(595),
         y: hostApi.runtime.number.of(495),
         background: {

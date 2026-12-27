@@ -4,8 +4,8 @@ export default (hostApi) => {
     "base",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
       },
     },
     [],
@@ -15,8 +15,8 @@ export default (hostApi) => {
     "offset",
     {
       panel: {
-        width: 50,
-        height: 50,
+        width: hostApi.runtime.number.of(50),
+        height: hostApi.runtime.number.of(50),
         x: hostApi.runtime.number.of(20),
         y: hostApi.runtime.number.of(30),
       },
@@ -28,8 +28,8 @@ export default (hostApi) => {
     "tl",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         anchor: "top-left",
       },
     },
@@ -40,8 +40,8 @@ export default (hostApi) => {
     "br",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         anchor: "bottom-right",
       },
     },
@@ -52,8 +52,8 @@ export default (hostApi) => {
     "bl",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         anchor: "bottom-left",
       },
     },
@@ -64,8 +64,8 @@ export default (hostApi) => {
     "tr",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         anchor: "top-right",
       },
     },

@@ -33,8 +33,8 @@ export default (hostApi) => {
     "list-panel",
     {
       panel: {
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         anchor: "center",
         align: "center",
         background: {
@@ -49,8 +49,8 @@ export default (hostApi) => {
           entity.id,
           {
             panel: {
-              width: 50,
-              height: 50,
+              width: hostApi.runtime.number.of(50),
+              height: hostApi.runtime.number.of(50),
               background: {
                 animation: texture2,
                 fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

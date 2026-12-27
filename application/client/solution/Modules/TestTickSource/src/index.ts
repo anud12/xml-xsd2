@@ -80,7 +80,7 @@ const entry: ModuleEntrypoint = (hostApi) => {
   });
 
   hostApi.ui.setScreen({screen: {anchorChild: "center"}}, hostApi.ui.window("mcv-map-view", {
-    panel: {width: MAP_WIDTH, height: MAP_HEIGHT, anchorChild: "center"},
+    panel: {width: number.of(MAP_WIDTH), height: number.of(MAP_HEIGHT), anchorChild: "center"},
     camera: {
       edgePan: true,
       pan: true,
@@ -118,8 +118,8 @@ const entry: ModuleEntrypoint = (hostApi) => {
       window: () => ({
         options: {
           panel: {
-            width: 190,
-            height: 110,
+            width: number.of(190),
+            height: number.of(110),
             title: {
               name: "MCV cell",
               background: {animation: titleCellTex, fill: {width: "stretch", height: "stretch"}}
@@ -160,8 +160,8 @@ const entry: ModuleEntrypoint = (hostApi) => {
       }
     },
     panel: {
-      width: 280,
-      height: 140,
+      width: number.of(280),
+      height: number.of(140),
       border: {
         width: 50,
         placement: "inside",
@@ -191,12 +191,12 @@ const entry: ModuleEntrypoint = (hostApi) => {
   }, [
     hostApi.ui.panel("mcv-portrait", {
       panel: {
-        width: 80, height: 80,
+        width: number.of(80), height: number.of(80),
         background: {animation: portrait, fill: {width: "fit", height: "stretch", keepAspectRatio: true}},
       },
     }),
     hostApi.ui.panel("mcv-values", {
-      panel: {width: 180, height: 110, layout: "column"},
+      panel: {width: number.of(180), height: number.of(110), layout: "column"},
     }, [
       hostApi.ui.panel("mcv-speed-row", {panel: {layout: "row"}}, [
         hostApi.ui.text("mcv-speed-label", "Movement Speed: "),
@@ -207,7 +207,7 @@ const entry: ModuleEntrypoint = (hostApi) => {
         hostApi.ui.field("mcv-resource-value", {entity: mcv, map: "number", name: "resource", fallback: "0"}),
       ]),
       hostApi.ui.progress("mcv-resource", {
-        panel: {width: 140, height: 24},
+        panel: {width: number.of(140), height: number.of(24)},
         progress: {
           fill: "assets/resource-fill.png",
           track: "assets/resource-track.png",

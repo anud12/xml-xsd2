@@ -15,8 +15,8 @@ export default (hostApi) => {
     "host",
     {
       panel: {
-        width: 220,
-        height: 140,
+        width: hostApi.runtime.number.of(220),
+        height: hostApi.runtime.number.of(140),
         x: hostApi.runtime.number.of(20),
         y: hostApi.runtime.number.of(20),
       },
@@ -26,8 +26,8 @@ export default (hostApi) => {
         "click-panel",
         {
           panel: {
-            width: 90,
-            height: 50,
+            width: hostApi.runtime.number.of(90),
+            height: hostApi.runtime.number.of(50),
             x: hostApi.runtime.number.of(15),
             y: hostApi.runtime.number.of(15),
             onInputWhileHovered: (ctx) => {

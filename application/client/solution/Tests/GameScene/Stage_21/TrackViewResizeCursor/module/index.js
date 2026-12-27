@@ -24,10 +24,10 @@ export default ({ ui, runtime }) => {
         ),
       ],
     )
-  ui.window("cursor-window", { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: 100, height: 80 } }, [
+  ui.window("cursor-window", { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: runtime.number.of(100), height: runtime.number.of(80) } }, [
     view("resizable-tracks", true),
   ])
-  ui.window("fixed-window", { panel: { x: runtime.number.of(300), y: runtime.number.of(100), width: 100, height: 80 } }, [
+  ui.window("fixed-window", { panel: { x: runtime.number.of(300), y: runtime.number.of(100), width: runtime.number.of(100), height: runtime.number.of(80) } }, [
     view("fixed-tracks", false),
   ])
 }

@@ -26,8 +26,8 @@ export default (hostApi) => {
     "board",
     {
       panel: {
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         layout: {
           columns: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
           rows: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
@@ -54,8 +54,8 @@ export default (hostApi) => {
     "cursorBoard",
     {
       panel: {
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         x: number.of(320),
         y: number.of(0),
         layout: {

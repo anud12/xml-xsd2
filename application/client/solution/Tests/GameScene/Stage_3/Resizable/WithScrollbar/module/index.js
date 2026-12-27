@@ -38,8 +38,8 @@ export default (hostApi) => {
       id,
       {
         panel: {
-          width: 192,
-          height: 40,
+          width: hostApi.runtime.number.of(192),
+          height: hostApi.runtime.number.of(40),
           background: { animation: item, fill: { width: "stretch", height: "stretch" } },
         },
       },
@@ -52,8 +52,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(100),
         y: number.of(100),
-        width: 200,
-        height: 200,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(200),
         layout: "column",
         border: {
           placement: "inside",

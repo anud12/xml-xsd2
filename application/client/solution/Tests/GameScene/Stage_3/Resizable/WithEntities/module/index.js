@@ -36,8 +36,8 @@ export default (hostApi) => {
     "resizable-entities",
     {
       panel: {
-        width: 200,
-        height: 200,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(200),
         x: number.of(350),
         y: number.of(100),
         border: {
@@ -55,8 +55,8 @@ export default (hostApi) => {
           entity.id,
           {
             panel: {
-              width: 60,
-              height: 20,
+              width: hostApi.runtime.number.of(60),
+              height: hostApi.runtime.number.of(20),
               background: { animation: itemTexture, fill: { width: "stretch", height: "stretch" } },
             },
           },

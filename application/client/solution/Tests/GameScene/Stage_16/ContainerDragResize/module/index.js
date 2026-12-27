@@ -168,8 +168,8 @@ export default (hostApi) => {
         panel: {
           x,
           y: number.of(100),
-          width: 220,
-          height: 300,
+          width: hostApi.runtime.number.of(220),
+          height: hostApi.runtime.number.of(300),
           border: {
             placement: "inside",
             width: 3,
@@ -189,8 +189,8 @@ export default (hostApi) => {
             entity.id,
             {
               panel: {
-                width: 200,
-                height: 60,
+                width: hostApi.runtime.number.of(200),
+                height: hostApi.runtime.number.of(60),
                 background: { animation: itemBg, fill: { width: "stretch", height: "stretch" } },
                 draggable: LAND.draggable({
                   payload: { entityId: entity.id, sourceContainerId: groupId },

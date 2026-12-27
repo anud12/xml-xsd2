@@ -15,8 +15,8 @@ export default ({ ui, runtime }) => {
       panel: {
         x: number.of(100),
         y: number.of(100),
-        width: 299,
-        height: 194,
+        width: runtime.number.of(299),
+        height: runtime.number.of(194),
         overflow: {
           width: "scroll",
           height: "scroll",

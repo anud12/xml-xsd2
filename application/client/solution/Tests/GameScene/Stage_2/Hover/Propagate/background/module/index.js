@@ -12,8 +12,8 @@ export default (hostApi) => {
     "hoverParent",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -31,8 +31,8 @@ export default (hostApi) => {
         "inner",
         {
           panel: {
-            width: 30,
-            height: 30,
+            width: hostApi.runtime.number.of(30),
+            height: hostApi.runtime.number.of(30),
             x: hostApi.runtime.number.of(20),
             y: hostApi.runtime.number.of(20),
           },

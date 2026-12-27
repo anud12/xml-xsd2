@@ -81,8 +81,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(200),
         y: number.of(450),
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         anchor: "center",
         align: "center",
         background: {
@@ -106,8 +106,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(700),
         y: number.of(450),
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         anchor: "center",
         align: "center",
         background: {

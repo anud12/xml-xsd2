@@ -107,7 +107,7 @@ export default (hostApi) => {
   // Viewport readouts for both units.
   hostApi.ui.window(
     "hx1",
-    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10) } },
+    { panel: { width: hostApi.runtime.number.of(80), height: hostApi.runtime.number.of(40), x: number.of(10), y: number.of(10) } },
     [
       hostApi.ui.field("hx1-value", {
         entity: unit1,
@@ -119,7 +119,7 @@ export default (hostApi) => {
   )
   hostApi.ui.window(
     "hy1",
-    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10) } },
+    { panel: { width: hostApi.runtime.number.of(80), height: hostApi.runtime.number.of(40), x: number.of(100), y: number.of(10) } },
     [
       hostApi.ui.field("hy1-value", {
         entity: unit1,
@@ -131,7 +131,7 @@ export default (hostApi) => {
   )
   hostApi.ui.window(
     "hx2",
-    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(60) } },
+    { panel: { width: hostApi.runtime.number.of(80), height: hostApi.runtime.number.of(40), x: number.of(10), y: number.of(60) } },
     [
       hostApi.ui.field("hx2-value", {
         entity: unit2,
@@ -143,7 +143,7 @@ export default (hostApi) => {
   )
   hostApi.ui.window(
     "hy2",
-    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(60) } },
+    { panel: { width: hostApi.runtime.number.of(80), height: hostApi.runtime.number.of(40), x: number.of(100), y: number.of(60) } },
     [
       hostApi.ui.field("hy2-value", {
         entity: unit2,
@@ -159,8 +159,8 @@ export default (hostApi) => {
     "cmd1",
     {
       panel: {
-        width: 120,
-        height: 40,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(40),
         x: number.of(10),
         y: number.of(110),
         onInputWhileHovered: (ctx) =>
@@ -175,8 +175,8 @@ export default (hostApi) => {
     "cmd2",
     {
       panel: {
-        width: 120,
-        height: 40,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(40),
         x: number.of(10),
         y: number.of(160),
         onInputWhileHovered: (ctx) =>
@@ -201,8 +201,8 @@ export default (hostApi) => {
     "probe",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: number.of(300),
         y: number.of(300),
         background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },

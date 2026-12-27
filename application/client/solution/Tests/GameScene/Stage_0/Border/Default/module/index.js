@@ -6,8 +6,8 @@ export default (hostApi) => {
   })
   hostApi.ui.window("default", {
     panel: {
-      width: 120,
-      height: 120,
+      width: hostApi.runtime.number.of(120),
+      height: hostApi.runtime.number.of(120),
       border: { placement: "inside", width: 1, texture: { animation: border, fill: { width: "stretch", height: "stretch" } } },
     },
   })

@@ -281,8 +281,18 @@ export type UiPanelOptions = {
     x?: NumberReadOnlyExpression;
     /** Panel y position; same semantics as {@link UiPanelOptions.panel.x}. */
     y?: NumberReadOnlyExpression;
-    width?: number;
-    height?: number;
+    /**
+     * Panel width in window-local logical units, as a
+     * NumberReadOnlyExpression (e.g. `number.of(10)` or an entity-bound read
+     * such as `hero.number_map.get("w").orElse(number.of(10))`). The engine
+     * evaluates the expression every tick and stamps the resolved number into
+     * the panel's geometry. Static geometry is written as `number.of(n)`;
+     * a missing or throwing expression falls back to the declared or default
+     * value; a user drag-resize wins until the window is recreated.
+     */
+    width?: NumberReadOnlyExpression;
+    /** Panel height; same semantics as {@link UiPanelOptions.panel.width}. */
+    height?: NumberReadOnlyExpression;
     anchor?: "top-left" | "top" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom" | "bottom-right" | { x?: number; y?: number };
     /** Anchor the first declared child window by matching its corresponding
      * point to this parent's point (e.g. center subtracts half its size).
@@ -615,8 +625,10 @@ export type UiProgressOptions = UiPanelOptions & {
  * `panel` (host-validated as positive). Each item's `panel.areaOutline` declares
  * the polygons to draw; the engine translates them into view-local space.
  */
-export type UiAreaOutlineViewOptions = UiPanelOptions & {
-  panel: UiPanelOptions["panel"] & { width: number; height: number };
+export type UiAreaOutlineViewOptions = Omit<UiPanelOptions, "panel"> & {
+  /** The view's total width/height are engine-stamped concrete geometry: raw
+   * numbers, not expressions (every call site sizes the view statically). */
+  panel: Omit<UiPanelOptions["panel"], "width" | "height"> & { width: number; height: number };
   group: string | EntityReadOnlyExpression;
   list: string;
 };
@@ -638,7 +650,7 @@ export type UiTrackContextApi = {
 };
 /** A division nested under a window; its explicit width and height define the view size. */
 export type UiTrackViewOptions = {
-  panel: Omit<UiPanelOptions["panel"], "x" | "y" | "anchor" | "position" | "pinnable" | "anchorChild" | "resize"> & { width: number; height: number; resize?: boolean; overflow?: UiOverflow };
+  panel: Omit<UiPanelOptions["panel"], "x" | "y" | "width" | "height" | "anchor" | "position" | "pinnable" | "anchorChild" | "resize"> & { width: number; height: number; resize?: boolean; overflow?: UiOverflow };
   trackView?: {
     columns?: UiTrackAxisFunction;
     rows?: UiTrackAxisFunction;

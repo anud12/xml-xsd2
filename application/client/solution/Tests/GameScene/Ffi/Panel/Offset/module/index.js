@@ -11,8 +11,8 @@ export default (hostApi) => {
     panel: {
       x: number.of(0),
       y: number.of(-100),
-      width: 10,
-      height: 10,
+      width: hostApi.runtime.number.of(10),
+      height: hostApi.runtime.number.of(10),
       background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },
   })
@@ -20,8 +20,8 @@ export default (hostApi) => {
     panel: {
       x: number.of(-100),
       y: number.of(0),
-      width: 10,
-      height: 10,
+      width: hostApi.runtime.number.of(10),
+      height: hostApi.runtime.number.of(10),
       background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },
   })
@@ -29,8 +29,8 @@ export default (hostApi) => {
     panel: {
       x: number.of(0),
       y: number.of(100),
-      width: 10,
-      height: 10,
+      width: hostApi.runtime.number.of(10),
+      height: hostApi.runtime.number.of(10),
       background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },
   })
@@ -38,8 +38,8 @@ export default (hostApi) => {
     panel: {
       x: number.of(100),
       y: number.of(0),
-      width: 10,
-      height: 10,
+      width: hostApi.runtime.number.of(10),
+      height: hostApi.runtime.number.of(10),
       background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },
   })

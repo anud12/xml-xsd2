@@ -49,8 +49,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(100),
         y: number.of(100),
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         border: {
           placement: "inside",
           width: 3,
@@ -75,8 +75,8 @@ export default (hostApi) => {
           entity.id,
           {
             panel: {
-              width: 240,
-              height: 20,
+              width: hostApi.runtime.number.of(240),
+              height: hostApi.runtime.number.of(20),
               background: { animation: item, fill: { width: "stretch", height: "stretch" } },
             },
           },

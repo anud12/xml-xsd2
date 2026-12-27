@@ -25,8 +25,8 @@ export default (hostApi) => {
         background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
       },
       panel: {
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         position: {
           link: {
             target: "target",
@@ -47,8 +47,8 @@ export default (hostApi) => {
         background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
       },
       panel: {
-        width: 40,
-        height: 40,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(40),
         position: { cursor: { offset: { x: 10, y: 10 } } },
       },
     },
@@ -56,7 +56,7 @@ export default (hostApi) => {
   )
   hostApi.ui.window(
     "parent",
-    { panel: { x: number.of(450), y: number.of(100), width: 180, height: 160 } },
+    { panel: { x: number.of(450), y: number.of(100), width: hostApi.runtime.number.of(180), height: hostApi.runtime.number.of(160) } },
     [
       hostApi.ui.window(
         "missing",
@@ -66,8 +66,8 @@ export default (hostApi) => {
             background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
           },
           panel: {
-            width: 30,
-            height: 30,
+            width: hostApi.runtime.number.of(30),
+            height: hostApi.runtime.number.of(30),
             position: {
               link: { target: "absent", offset: { x: 12, y: 14 } },
             },
@@ -84,8 +84,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(300),
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         onInputWhileHovered: (ctx) => {
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             target.x += 30
@@ -102,8 +102,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(100),
         y: number.of(300),
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         onInputWhileHovered: (ctx) => {
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             target.width += 40

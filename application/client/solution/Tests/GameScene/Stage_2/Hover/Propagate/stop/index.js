@@ -45,8 +45,8 @@ export default (hostApi) => {
     "parent",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -61,8 +61,8 @@ export default (hostApi) => {
         "child",
         {
           panel: {
-            width: 20,
-            height: 20,
+            width: hostApi.runtime.number.of(20),
+            height: hostApi.runtime.number.of(20),
             x: number.of(40),
             y: number.of(40),
             onHover: {

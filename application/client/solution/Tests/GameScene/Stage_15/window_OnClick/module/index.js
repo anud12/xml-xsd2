@@ -12,8 +12,8 @@ export default (hostApi) => {
     "buy-btn",
     {
       panel: {
-        width: 120,
-        height: 60,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(60),
         x: hostApi.runtime.number.of(20),
         y: hostApi.runtime.number.of(20),
         onInputWhileHovered: (ctx) => {

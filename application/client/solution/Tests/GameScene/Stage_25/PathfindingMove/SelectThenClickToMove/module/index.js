@@ -164,8 +164,8 @@ export default (hostApi) => {
     "field",
     {
       panel: {
-        width: 270,
-        height: 270,
+        width: hostApi.runtime.number.of(270),
+        height: hostApi.runtime.number.of(270),
         x: number.of(300),
         y: number.of(60),
         background: {
@@ -214,8 +214,8 @@ export default (hostApi) => {
             hostApi.ui.window(id + "-cell", { panel: {} }, [
               hostApi.ui.panel(id + "-marker", {
                 panel: {
-                  width: 27,
-                  height: 27,
+                  width: hostApi.runtime.number.of(27),
+                  height: hostApi.runtime.number.of(27),
                   // The background composes over the selection slot: the ringed
                   // sprite renders while this unit is the slot's selection.
                   background: () =>
@@ -249,8 +249,8 @@ export default (hostApi) => {
     "probe",
     {
       panel: {
-        width: 260,
-        height: 160,
+        width: hostApi.runtime.number.of(260),
+        height: hostApi.runtime.number.of(160),
         x: number.of(20),
         y: number.of(420),
         layout: "column",

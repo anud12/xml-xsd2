@@ -26,7 +26,7 @@ export default (hostApi) => {
   hostApi.runtime.emitEvent(tick, {});
 
   hostApi.ui.window("value-window", {
-    panel: { x: number.of(100), y: number.of(100), width: 120, height: 40 },
+    panel: { x: number.of(100), y: number.of(100), width: hostApi.runtime.number.of(120), height: hostApi.runtime.number.of(40) },
   }, [
     hostApi.ui.field("value-field", { entity: game, map: "number", name: "property", fallback: "0" }, font),
   ]);

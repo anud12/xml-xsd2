@@ -32,8 +32,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(10),
         y: number.of(10),
-        width: 200,
-        height: 300,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(300),
       },
     },
     [
@@ -42,8 +42,8 @@ export default (hostApi) => {
           entity.id,
           {
             panel: {
-              width: 180,
-              height: 40,
+              width: hostApi.runtime.number.of(180),
+              height: hostApi.runtime.number.of(40),
               layout: "column",
             },
           },

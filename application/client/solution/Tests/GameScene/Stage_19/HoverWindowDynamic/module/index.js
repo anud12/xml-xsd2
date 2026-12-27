@@ -19,8 +19,8 @@ export default (hostApi) => {
               background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
             },
             panel: {
-              width: 60,
-              height: 40,
+              width: hostApi.runtime.number.of(60),
+              height: hostApi.runtime.number.of(40),
               position: { cursor: { offset: { x: 12, y: 12 } } },
             },
           },
@@ -34,8 +34,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(400),
         y: number.of(100),
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         onInputWhileHovered: (ctx) => {
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             panel.height = panel.height === 100 ? 101 : 100
@@ -51,8 +51,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(300),
         y: number.of(100),
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         onInputWhileHovered: (ctx) => {
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             if (panel.onHover.window) delete panel.onHover.window

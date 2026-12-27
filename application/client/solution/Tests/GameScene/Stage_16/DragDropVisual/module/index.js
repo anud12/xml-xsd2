@@ -156,8 +156,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(150),
-        width: 300,
-        height: 100,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(100),
         background: { animation: panelBg, fill: { width: "stretch", height: "stretch" } },
         draggable: LAND.draggable({
           payload: { entityId: 1, sourceContainerId: "lands" },
@@ -177,8 +177,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(340),
         y: number.of(150),
-        width: 300,
-        height: 100,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(100),
         background: { animation: panelBg, fill: { width: "stretch", height: "stretch" } },
         droppable: LAND.droppable(),
       },

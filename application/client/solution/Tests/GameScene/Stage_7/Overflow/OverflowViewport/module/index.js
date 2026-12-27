@@ -49,8 +49,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(400),
         y: number.of(450),
-        width: 120,
-        height: 60,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(60),
         layout: "row",
         overflow: {
           width: "scroll",
@@ -77,8 +77,8 @@ export default (hostApi) => {
           return [
             hostApi.ui.window(entity.id + "-h", {
               panel: {
-                width: 40,
-                height: 40,
+                width: hostApi.runtime.number.of(40),
+                height: hostApi.runtime.number.of(40),
                 background: { animation: tex, fill: { width: "stretch", height: "stretch" } },
               },
             }),
@@ -98,8 +98,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(600),
         y: number.of(450),
-        width: 140,
-        height: 70,
+        width: hostApi.runtime.number.of(140),
+        height: hostApi.runtime.number.of(70),
         layout: "row",
         overflow: {
           width: "scroll",
@@ -126,8 +126,8 @@ export default (hostApi) => {
           return [
             hostApi.ui.window(entity.id + "-w", {
               panel: {
-                width: 40,
-                height: 40,
+                width: hostApi.runtime.number.of(40),
+                height: hostApi.runtime.number.of(40),
                 background: { animation: tex, fill: { width: "stretch", height: "stretch" } },
               },
             }),
@@ -145,8 +145,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(400),
         y: number.of(560),
-        width: 60,
-        height: 120,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(120),
         overflow: {
           width: "show",
           height: "scroll",
@@ -171,8 +171,8 @@ export default (hostApi) => {
           return [
             hostApi.ui.window(entity.id + "-v", {
               panel: {
-                width: 40,
-                height: 40,
+                width: hostApi.runtime.number.of(40),
+                height: hostApi.runtime.number.of(40),
                 background: { animation: tex, fill: { width: "stretch", height: "stretch" } },
               },
             }),

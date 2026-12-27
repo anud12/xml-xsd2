@@ -71,7 +71,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "bg",
     {
-      panel: { x: number.of(0), y: number.of(0), width: 1152, height: 648, background: gridBg },
+      panel: { x: number.of(0), y: number.of(0), width: hostApi.runtime.number.of(1152), height: hostApi.runtime.number.of(648), background: gridBg },
     },
     [],
   )
@@ -79,7 +79,7 @@ export default (hostApi) => {
   // (a) Static expression position: resolves once and sticks.
   hostApi.ui.window(
     "static",
-    { panel: { x: number.of(300), y: number.of(300), width: 40, height: 30, background: gridBg } },
+    { panel: { x: number.of(300), y: number.of(300), width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(30), background: gridBg } },
     [],
   )
 
@@ -93,8 +93,8 @@ export default (hostApi) => {
       panel: {
         x: hero.number_map.get("px").orElse(number.of(0)),
         y: hero.number_map.get("py").orElse(number.of(0)),
-        width: 40,
-        height: 30,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(30),
         background: gridBg,
       },
     },
@@ -116,8 +116,8 @@ export default (hostApi) => {
       panel: {
         x: throwingX,
         y: hero.number_map.get("nope").orElse(number.of(9)),
-        width: 40,
-        height: 30,
+        width: hostApi.runtime.number.of(40),
+        height: hostApi.runtime.number.of(30),
         background: gridBg,
       },
     },
@@ -131,8 +131,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(300),
         y: number.of(400),
-        width: 60,
-        height: 30,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(30),
         onInputWhileHovered: (ctx) =>
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             ctx.emitAction(bumpAction)
@@ -177,7 +177,7 @@ export default (hostApi) => {
   hostApi.ui.window(
     "host-panel",
     {
-      panel: { x: number.of(400), y: number.of(300), width: 140, height: 140, background: gridBg },
+      panel: { x: number.of(400), y: number.of(300), width: hostApi.runtime.number.of(140), height: hostApi.runtime.number.of(140), background: gridBg },
     },
     [
       hostApi.ui.panel(
@@ -186,8 +186,8 @@ export default (hostApi) => {
           panel: {
             x: hero.number_map.get("qx").orElse(number.of(0)),
             y: hero.number_map.get("qy").orElse(number.of(0)),
-            width: 60,
-            height: 30,
+            width: hostApi.runtime.number.of(60),
+            height: hostApi.runtime.number.of(30),
             background: gridBg,
           },
         },
@@ -203,8 +203,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(300),
         y: number.of(440),
-        width: 80,
-        height: 30,
+        width: hostApi.runtime.number.of(80),
+        height: hostApi.runtime.number.of(30),
         onInputWhileHovered: (ctx) =>
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             ctx.emitAction(bumpPanelAction)

@@ -9,8 +9,8 @@ export default (hostApi) => {
     "panel",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -24,8 +24,8 @@ export default (hostApi) => {
     "overlay",
     {
       panel: {
-        width: 50,
-        height: 50,
+        width: hostApi.runtime.number.of(50),
+        height: hostApi.runtime.number.of(50),
         x: hostApi.runtime.number.of(500),
         y: hostApi.runtime.number.of(500),
         background: {
@@ -41,8 +41,8 @@ export default (hostApi) => {
     "plain",
     {
       panel: {
-        width: 50,
-        height: 50,
+        width: hostApi.runtime.number.of(50),
+        height: hostApi.runtime.number.of(50),
         x: hostApi.runtime.number.of(20),
         y: hostApi.runtime.number.of(20),
       },

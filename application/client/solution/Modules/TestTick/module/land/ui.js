@@ -25,8 +25,8 @@ export const landUi = (hostApi) => {
         panel: {
             x: hostApi.runtime.number.of(50),
             y: hostApi.runtime.number.of(250),
-            width: 190,
-            height: 400,
+            width: hostApi.runtime.number.of(190),
+            height: hostApi.runtime.number.of(400),
             layout: "column",
             background: {
                 animation: track,
@@ -37,8 +37,8 @@ export const landUi = (hostApi) => {
         hostApi.ui.entityList("land-items", { group: module.container, list: "members" }, (entity) => [
             hostApi.ui.window(entity.id, {
                 panel: {
-                    width: 190,
-                    height: 60,
+                    width: hostApi.runtime.number.of(190),
+                    height: hostApi.runtime.number.of(60),
                     layout: "row",
                 },
             }, [
@@ -48,8 +48,8 @@ export const landUi = (hostApi) => {
                 // onDrop fires the inventory's buy action).
                 hostApi.ui.panel(entity.id + ":portrait", {
                     panel: {
-                        width: 60,
-                        height: 60,
+                        width: hostApi.runtime.number.of(60),
+                        height: hostApi.runtime.number.of(60),
                         background: {
                             animation: portrait,
                             fill: {
@@ -68,8 +68,8 @@ export const landUi = (hostApi) => {
                 }),
                 hostApi.ui.panel(entity.id + ":stats", {
                     panel: {
-                        width: 80,
-                        height: 60,
+                        width: hostApi.runtime.number.of(80),
+                        height: hostApi.runtime.number.of(60),
                         layout: "column"
                     }
                 }, [
@@ -88,8 +88,8 @@ export const landUi = (hostApi) => {
                 ]),
                 hostApi.ui.panel(entity.id + ":buy", {
                     panel: {
-                        width: 50,
-                        height: 60,
+                        width: hostApi.runtime.number.of(50),
+                        height: hostApi.runtime.number.of(60),
                         background: {
                             animation: track,
                             fill: { width: "stretch", height: "stretch" },

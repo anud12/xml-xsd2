@@ -17,8 +17,8 @@ export default (hostApi) => {
   //   hover       fill stretch + 9s 2 (default: 9-slice frame at thickness)
   hostApi.ui.window("painted", {
     panel: {
-      width: 120,
-      height: 80,
+      width: hostApi.runtime.number.of(120),
+      height: hostApi.runtime.number.of(80),
       // Stretch (distorting) instead of the default cover.
       background: {
         animation: background,

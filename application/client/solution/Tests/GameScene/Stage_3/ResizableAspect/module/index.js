@@ -12,8 +12,8 @@ export default (hostApi) => {
     "aspect",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: hostApi.runtime.number.of(100),
         y: hostApi.runtime.number.of(100),
         border: {

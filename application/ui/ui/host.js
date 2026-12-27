@@ -112,11 +112,12 @@ function (root) {
     // resetEntityViews can drop them and restore the list's marker between
     // engine ticks.
     var entityListItems = Object.create(null);
-    // Live NumberReadOnlyExpression objects for declared panel position axes,
-    // keyed by node id then axis ("x"/"y"). The engine re-evaluates them every
-    // tick via evalAllPanelPos and stamps the resolved numbers into the
-    // snapshot's panel.x/y; the serialized panel keeps the declaration-time
-    // number as the fallback geometry.
+    // Live NumberReadOnlyExpression objects for declared panel position AND
+    // size axes, keyed by node id then axis ("x"/"y"/"width"/"height"). The
+    // engine re-evaluates them every tick via evalAllPanelPos and stamps the
+    // resolved numbers into the snapshot's panel.x/y/width/height; the
+    // serialized panel keeps the declaration-time number as the fallback
+    // geometry.
     var panelPosExprs = Object.create(null);
     // { filter, render } entries for ui.entityView views, keyed by view name.
     // An entity view is NOT a node: the factory's handle stringifies to a
@@ -493,22 +494,24 @@ function (root) {
             if (v._raw !== undefined) return Number(v._raw);
             if (v.value !== undefined) return Number(v.value);
         }
-        throw new Error('ui: panel position axis is not a number expression');
+        throw new Error('ui: panel position/size axis is not a number expression');
     }
 
-    // Panel position axes (x/y) are NumberReadOnlyExpressions only — static
-    // positions are written as number.of(n). Expression objects (entity reads,
-    // arithmetic results; number.of(n) evaluates to a raw number in the sim)
-    // are registered per node (panelPosExprs) and re-evaluated by the engine
-    // every tick (evalAllPanelPos), which stamps the resolved number into
-    // panel.x/y. The axis value serialized into the snapshot is the
+    // Panel position AND size axes (x/y/width/height) are
+    // NumberReadOnlyExpressions or raw numbers (the declaration writes static
+    // geometry as number.of(n); a bare raw number is still accepted and
+    // freezes). Expression objects (entity reads, arithmetic results;
+    // number.of(n) evaluates to a raw number in the sim) are registered per
+    // node (panelPosExprs) and re-evaluated by the engine every tick
+    // (evalAllPanelPos), which stamps the resolved number into
+    // panel.x/y/width/height. The axis value serialized into the snapshot is the
     // declaration-time number, so a missing or throwing expression leaves the
     // declared/default geometry in place. Raw numbers freeze at their
     // declaration-time value (they are never re-stamped, so later mutations
     // of a shared options object still flow through). A non-expression value
     // (e.g. a leftover lambda) drops the axis.
     function capturePanelPositionAxes(panel, id) {
-        ['x', 'y'].forEach(function (key) {
+        ['x', 'y', 'width', 'height'].forEach(function (key) {
             var v = panel[key];
             if (v == null) return;
             if (typeof v === 'function') { delete panel[key]; return; }
@@ -525,16 +528,16 @@ function (root) {
         });
     }
 
-    // Evaluate every registered panel position axis against live entity state.
-    // Returns { nodeId: { x?: number, y?: number } }; axes whose expression
-    // throws or resolves non-finite are omitted (the engine keeps the declared
-    // geometry for them).
+    // Evaluate every registered panel position AND size axis against live
+    // entity state. Returns { nodeId: { x?, y?, width?, height? } }; axes
+    // whose expression throws or resolves non-finite are omitted (the engine
+    // keeps the declared geometry for them).
     function evalAllPanelPos() {
         var out = Object.create(null);
         Object.keys(panelPosExprs).forEach(function (id) {
             var reg = panelPosExprs[id];
             var res = null;
-            ['x', 'y'].forEach(function (key) {
+            ['x', 'y', 'width', 'height'].forEach(function (key) {
                 var expr = reg[key];
                 if (expr === undefined) return;
                 try {

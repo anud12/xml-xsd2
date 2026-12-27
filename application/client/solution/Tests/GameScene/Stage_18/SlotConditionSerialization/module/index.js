@@ -14,7 +14,7 @@ export default (hostApi) => {
   // The ui.field value-binding path: each condition leaf serializes
   // through the field's toJSON (the branch protocol).
   hostApi.ui.window("cond-win", {
-    panel: { width: 120, height: 80 },
+    panel: { width: hostApi.runtime.number.of(120), height: hostApi.runtime.number.of(80) },
   }, [
     hostApi.ui.field("cond-on-field", { value: flags.state.on }),
     hostApi.ui.field("cond-off-field", { value: flags.state.off }),

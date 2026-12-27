@@ -105,12 +105,12 @@ export default (hostApi) => {
   // Viewport readouts.
   hostApi.ui.window(
     "hx",
-    { panel: { width: 80, height: 40, x: number.of(10), y: number.of(10) } },
+    { panel: { width: hostApi.runtime.number.of(80), height: hostApi.runtime.number.of(40), x: number.of(10), y: number.of(10) } },
     [hostApi.ui.field("hx-value", { entity: unit1, map: "number", name: "worldX", fallback: "0" })],
   )
   hostApi.ui.window(
     "hy",
-    { panel: { width: 80, height: 40, x: number.of(100), y: number.of(10) } },
+    { panel: { width: hostApi.runtime.number.of(80), height: hostApi.runtime.number.of(40), x: number.of(100), y: number.of(10) } },
     [hostApi.ui.field("hy-value", { entity: unit1, map: "number", name: "worldY", fallback: "0" })],
   )
 
@@ -119,8 +119,8 @@ export default (hostApi) => {
     "cmd-a",
     {
       panel: {
-        width: 120,
-        height: 40,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(40),
         x: number.of(10),
         y: number.of(100),
         onInputWhileHovered: (ctx) =>
@@ -135,8 +135,8 @@ export default (hostApi) => {
     "cmd-b",
     {
       panel: {
-        width: 120,
-        height: 40,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(40),
         x: number.of(150),
         y: number.of(100),
         onInputWhileHovered: (ctx) =>
@@ -161,8 +161,8 @@ export default (hostApi) => {
     "probe",
     {
       panel: {
-        width: 200,
-        height: 100,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(100),
         x: number.of(300),
         y: number.of(300),
         background: { animation: probeBg, fill: { width: "stretch", height: "stretch" } },

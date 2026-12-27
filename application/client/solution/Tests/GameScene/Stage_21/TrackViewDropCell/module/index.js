@@ -68,14 +68,14 @@ export default ({ ui, runtime }) => {
       panel: {
         x: number.of(20),
         y: number.of(150),
-        width: 100,
-        height: 80,
+        width: runtime.number.of(100),
+        height: runtime.number.of(80),
         draggable: channel.draggable({ payload: { entityId: 1, sourceContainerId: "source" } }),
       },
     },
     [],
   )
-  ui.window("holder", { panel: { x: number.of(200), y: number.of(150), width: 220, height: 160 } }, [
+  ui.window("holder", { panel: { x: number.of(200), y: number.of(150), width: runtime.number.of(220), height: runtime.number.of(160) } }, [
     ui.trackView(
       "drop-tracks",
       {

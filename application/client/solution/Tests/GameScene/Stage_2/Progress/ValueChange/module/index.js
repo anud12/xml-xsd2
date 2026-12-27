@@ -22,8 +22,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(100),
         y: number.of(100),
-        width: 200,
-        height: 50,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(50),
       },
     },
     [
@@ -31,8 +31,8 @@ export default (hostApi) => {
         panel: {
           x: number.of(0),
           y: number.of(0),
-          width: 200,
-          height: 50,
+          width: hostApi.runtime.number.of(200),
+          height: hostApi.runtime.number.of(50),
         },
         progress: {
           fill: { animation: fill, fill: hFill },

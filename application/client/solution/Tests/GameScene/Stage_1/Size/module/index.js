@@ -8,8 +8,8 @@ export default (hostApi) => {
     "center",
     {
       panel: {
-        width: 200,
-        height: 200,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(200),
         x: hostApi.runtime.number.of(-50),
         y: hostApi.runtime.number.of(-50),
         background: {

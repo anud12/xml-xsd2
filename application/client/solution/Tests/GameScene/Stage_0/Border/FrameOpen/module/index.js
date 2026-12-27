@@ -12,8 +12,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(100),
       y: hostApi.runtime.number.of(100),
-      width: 120,
-      height: 120,
+      width: hostApi.runtime.number.of(120),
+      height: hostApi.runtime.number.of(120),
       background: { animation: background, fill: { width: "stretch", height: "stretch" } },
       border: {
         placement: "inside",

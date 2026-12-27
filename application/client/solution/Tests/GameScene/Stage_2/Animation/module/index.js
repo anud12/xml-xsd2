@@ -24,8 +24,8 @@ export default (hostApi) => {
     "fastPanel",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         x: number.of(100),
         y: number.of(100),
         background: {
@@ -41,8 +41,8 @@ export default (hostApi) => {
     "slowPanel",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         x: number.of(300),
         y: number.of(100),
         background: {

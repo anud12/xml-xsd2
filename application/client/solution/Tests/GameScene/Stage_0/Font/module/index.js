@@ -15,8 +15,8 @@ export default (hostApi) => {
     "font-window",
     {
       panel: {
-        width: 200,
-        height: 50,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(50),
         x: hostApi.runtime.number.of(100),
         y: hostApi.runtime.number.of(100),
       },
@@ -28,8 +28,8 @@ export default (hostApi) => {
     "plain-window",
     {
       panel: {
-        width: 200,
-        height: 50,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(50),
         x: hostApi.runtime.number.of(100),
         y: hostApi.runtime.number.of(200),
       },

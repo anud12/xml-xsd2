@@ -4,7 +4,7 @@ export default ({ ui, runtime }) => {
   runtime.setEntity({ id: runtime.string.of("other"), numberMap: { col: 1, row: 0, active: 0 } })
   ui.window(
     "dynamic-host",
-    { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: 200, height: 120, background: "window-bg.png" } },
+    { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: runtime.number.of(200), height: runtime.number.of(120), background: "window-bg.png" } },
     [
       ui.trackView(
         "tracks",

@@ -30,16 +30,16 @@ export const interestUi = (hostApi, game) => {
         panel: {
             x: hostApi.runtime.number.of(600),
             y: hostApi.runtime.number.of(400),
-            width: 500,
-            height: 30,
+            width: hostApi.runtime.number.of(500),
+            height: hostApi.runtime.number.of(30),
         },
     }, [
         hostApi.ui.progress("progress-bar", {
             panel: {
                 x: hostApi.runtime.number.of(0),
                 y: hostApi.runtime.number.of(0),
-                width: 500,
-                height: 30,
+                width: hostApi.runtime.number.of(500),
+                height: hostApi.runtime.number.of(30),
             },
             progress: {
                 value: (entity) => entity.number_map.get(module.propertyKey).orElse(hostApi.runtime.number.of(0)),
@@ -62,8 +62,8 @@ export const interestUi = (hostApi, game) => {
         panel: {
             x: hostApi.runtime.number.of(600),
             y: hostApi.runtime.number.of(440),
-            width: 100,
-            height: 40,
+            width: hostApi.runtime.number.of(100),
+            height: hostApi.runtime.number.of(40),
             background: {
                 animation: track,
                 fill: { width: "stretch", height: "stretch" },

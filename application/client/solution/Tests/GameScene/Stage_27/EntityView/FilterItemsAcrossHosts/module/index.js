@@ -111,8 +111,8 @@ export default (hostApi) => {
         id + "-win",
         {
           panel: {
-            width: 30,
-            height: 30,
+            width: hostApi.runtime.number.of(30),
+            height: hostApi.runtime.number.of(30),
             x: number.of(x * 40 + 5),
             y: number.of(y * 40 + 5),
             background: () =>
@@ -137,8 +137,8 @@ export default (hostApi) => {
     "field",
     {
       panel: {
-        width: 270,
-        height: 270,
+        width: hostApi.runtime.number.of(270),
+        height: hostApi.runtime.number.of(270),
         x: number.of(300),
         y: number.of(60),
         background: {
@@ -154,8 +154,8 @@ export default (hostApi) => {
     "minimap",
     {
       panel: {
-        width: 160,
-        height: 160,
+        width: hostApi.runtime.number.of(160),
+        height: hostApi.runtime.number.of(160),
         x: number.of(20),
         y: number.of(420),
         background: { animation: purpleTex, fill: { width: "tile", height: "tile" } },
@@ -169,8 +169,8 @@ export default (hostApi) => {
     "bump",
     {
       panel: {
-        width: 90,
-        height: 40,
+        width: hostApi.runtime.number.of(90),
+        height: hostApi.runtime.number.of(40),
         x: number.of(220),
         y: number.of(420),
         background: { animation: purpleTex, fill: { width: "tile", height: "tile" } },
@@ -192,8 +192,8 @@ export default (hostApi) => {
     "probe",
     {
       panel: {
-        width: 260,
-        height: 160,
+        width: hostApi.runtime.number.of(260),
+        height: hostApi.runtime.number.of(160),
         x: number.of(620),
         y: number.of(60),
         layout: "column",

@@ -32,8 +32,8 @@ export const inventoryUi = (hostApi: HostApi) => {
     panel: {
       x: hostApi.runtime.number.of(50),
       y: hostApi.runtime.number.of(100),
-      width: 300,
-      height: 100,
+      width: hostApi.runtime.number.of(300),
+      height: hostApi.runtime.number.of(100),
       layout: "row",
       overflow: {
         width: "scroll",
@@ -60,15 +60,15 @@ export const inventoryUi = (hostApi: HostApi) => {
       (entity) => [
         hostApi.ui.window(entity.id, {
           panel: {
-            width: 120,
-            height: 100,
+            width: hostApi.runtime.number.of(120),
+            height: hostApi.runtime.number.of(100),
             layout: "column",
           },
         }, [
           hostApi.ui.panel(entity.id + ":portrait", {
             panel: {
-              width: 100,
-              height: 60,
+              width: hostApi.runtime.number.of(100),
+              height: hostApi.runtime.number.of(60),
               background: {
                 animation: portrait,
                 fill: {
@@ -81,8 +81,8 @@ export const inventoryUi = (hostApi: HostApi) => {
           }),
           hostApi.ui.panel(entity.id + ":stats", {
             panel: {
-              width: 100,
-              height: 30,
+              width: hostApi.runtime.number.of(100),
+              height: hostApi.runtime.number.of(30),
               layout: "column"
             }
           }, [

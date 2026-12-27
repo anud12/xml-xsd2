@@ -55,8 +55,8 @@ export default ({ ui, runtime }) => {
         panel: {
           x: number.of(20 + index * 120),
           y: number.of(50),
-          width: 100,
-          height: 80,
+          width: runtime.number.of(100),
+          height: runtime.number.of(80),
           background: () =>
             selection.state.stats.count
               .isGreaterThan(number.of(0))
@@ -83,8 +83,8 @@ export default ({ ui, runtime }) => {
       panel: {
         x: number.of(20),
         y: number.of(130),
-        width: 160,
-        height: 80,
+        width: runtime.number.of(160),
+        height: runtime.number.of(80),
         onInputWhileHovered: (ctx) => {
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             selection.state.stats.count.isGreaterThan(number.of(0)).ifTrue(() => {

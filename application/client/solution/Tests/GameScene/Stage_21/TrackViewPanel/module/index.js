@@ -32,8 +32,8 @@ export default ({ ui, runtime }) => {
       panel: {
         x: number.of(100),
         y: number.of(100),
-        width: 150,
-        height: 100,
+        width: runtime.number.of(150),
+        height: runtime.number.of(100),
         background: "window-bg.png",
       },
     },

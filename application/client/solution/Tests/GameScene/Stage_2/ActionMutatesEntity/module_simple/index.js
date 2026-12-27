@@ -31,8 +31,8 @@ const entry = (hostApi) => {
     panel: {
       x: number.of(50),
       y: number.of(50),
-      width: 100,
-      height: 40,
+      width: hostApi.runtime.number.of(100),
+      height: hostApi.runtime.number.of(40),
       onInputWhileHovered: (ctx) => {
         ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
           ctx.emitAction(clickAction)

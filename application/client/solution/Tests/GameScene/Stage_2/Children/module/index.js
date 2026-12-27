@@ -12,8 +12,8 @@ export default (hostApi) => {
     "center",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         background: {
           animation: texture,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },
@@ -25,8 +25,8 @@ export default (hostApi) => {
         "child",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: hostApi.runtime.number.of(0),
             y: hostApi.runtime.number.of(0),
             background: {
@@ -41,8 +41,8 @@ export default (hostApi) => {
         "child_2",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: hostApi.runtime.number.of(0),
             y: hostApi.runtime.number.of(10),
             background: {

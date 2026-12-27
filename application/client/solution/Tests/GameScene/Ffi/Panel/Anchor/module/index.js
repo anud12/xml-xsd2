@@ -9,8 +9,8 @@ export default (hostApi) => {
   });
   hostApi.ui.window("center", {
     panel: {
-      width: 100,
-      height: 100,
+      width: hostApi.runtime.number.of(100),
+      height: hostApi.runtime.number.of(100),
       anchor: { x: 0.5, y: 0.5 },
       background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },

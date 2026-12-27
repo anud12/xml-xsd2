@@ -73,8 +73,8 @@ export default (hostApi) => {
                 background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } },
               },
               panel: {
-                width: 60,
-                height: 40,
+                width: hostApi.runtime.number.of(60),
+                height: hostApi.runtime.number.of(40),
                 position: { cursor: { offset: { x: 12, y: 12 } } },
               },
             },
@@ -90,8 +90,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(300),
         y: number.of(100),
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         // Event callback: only emits the action; the entity write happens in
         // the action's commit-time apply.
         onInputWhileHovered: (ctx) =>

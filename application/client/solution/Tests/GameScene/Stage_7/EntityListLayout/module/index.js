@@ -14,13 +14,13 @@ export default (hostApi) => {
   hostApi.ui.window(
     "row-host",
     {
-      panel: { x: hostApi.runtime.number.of(40), y: hostApi.runtime.number.of(40), width: 400, height: 60 },
+      panel: { x: hostApi.runtime.number.of(40), y: hostApi.runtime.number.of(40), width: hostApi.runtime.number.of(400), height: hostApi.runtime.number.of(60) },
     },
     [
       hostApi.ui.entityList(
         "row-list",
         { group: inv, list: "members", vertical: false },
-        (entity) => [hostApi.ui.window(entity.id + "-r", { panel: { width: 40, height: 40 } })],
+        (entity) => [hostApi.ui.window(entity.id + "-r", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } })],
       ),
     ],
   )
@@ -29,11 +29,11 @@ export default (hostApi) => {
   hostApi.ui.window(
     "col-host",
     {
-      panel: { x: hostApi.runtime.number.of(40), y: hostApi.runtime.number.of(120), width: 60, height: 200 },
+      panel: { x: hostApi.runtime.number.of(40), y: hostApi.runtime.number.of(120), width: hostApi.runtime.number.of(60), height: hostApi.runtime.number.of(200) },
     },
     [
       hostApi.ui.entityList("col-list", { group: inv, list: "members" }, (entity) => [
-        hostApi.ui.window(entity.id + "-c", { panel: { width: 40, height: 40 } }),
+        hostApi.ui.window(entity.id + "-c", { panel: { width: hostApi.runtime.number.of(40), height: hostApi.runtime.number.of(40) } }),
       ]),
     ],
   )

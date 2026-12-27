@@ -24,8 +24,8 @@ export default (hostApi) => {
   const child = (id) =>
     hostApi.ui.window(id, {
       panel: {
-        width: 60,
-        height: 40,
+        width: hostApi.runtime.number.of(60),
+        height: hostApi.runtime.number.of(40),
         background: { animation: red, fill: { width: "stretch", height: "stretch" } },
       },
     })
@@ -39,8 +39,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(400),
         y: number.of(450),
-        width: 120,
-        height: 80,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(80),
         layout: "row",
         overflow: {
           width: "scroll",
@@ -65,8 +65,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(560),
         y: number.of(450),
-        width: 120,
-        height: 80,
+        width: hostApi.runtime.number.of(120),
+        height: hostApi.runtime.number.of(80),
         layout: "row",
         overflow: {
           width: "scroll",

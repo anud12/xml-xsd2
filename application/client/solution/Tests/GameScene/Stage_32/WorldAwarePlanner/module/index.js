@@ -135,8 +135,8 @@ export default (hostApi) => {
         panel: {
           x: handle.number_map.get("x").map((g) => g.multiply(SCALE)).orElse(number.of(0)),
           y: handle.number_map.get("y").map((g) => g.multiply(SCALE)).orElse(number.of(0)),
-          width: MARKER,
-          height: MARKER,
+          width: number.of(MARKER),
+          height: number.of(MARKER),
           background: fill,
         },
       },
@@ -152,8 +152,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(0),
         y: number.of(0),
-        width: 1000,
-        height: 1000,
+        width: hostApi.runtime.number.of(1000),
+        height: hostApi.runtime.number.of(1000),
         background: solid(solidAnim("view-backdrop-tex", "view_backdrop.png")),
       },
     },
@@ -169,8 +169,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(60),
         y: number.of(60),
-        width: 480,
-        height: 240,
+        width: hostApi.runtime.number.of(480),
+        height: hostApi.runtime.number.of(240),
         background: solid(solidAnim("view-board-tex", "view_board.png")),
       },
     },

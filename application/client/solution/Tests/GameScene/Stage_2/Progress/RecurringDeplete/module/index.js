@@ -44,11 +44,11 @@ export default (hostApi) => {
   hostApi.ui.window(
     "deplete-win",
     {
-      panel: { x: number.of(50), y: number.of(50), width: 200, height: 40 },
+      panel: { x: number.of(50), y: number.of(50), width: hostApi.runtime.number.of(200), height: hostApi.runtime.number.of(40) },
     },
     [
       hostApi.ui.progress("deplete-bar", {
-        panel: { x: number.of(0), y: number.of(0), width: 200, height: 40 },
+        panel: { x: number.of(0), y: number.of(0), width: hostApi.runtime.number.of(200), height: hostApi.runtime.number.of(40) },
         progress: {
           fill: { animation: fill, fill: hFill },
           track: { animation: track, fill: hFill },

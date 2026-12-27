@@ -12,8 +12,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(100),
       y: hostApi.runtime.number.of(100),
-      width: 200,
-      height: 120,
+      width: hostApi.runtime.number.of(200),
+      height: hostApi.runtime.number.of(120),
     },
   })
   const tex = hostApi.runtime.setAnimation(hostApi.runtime.string.of("title-still"), {
@@ -28,8 +28,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(100),
       y: hostApi.runtime.number.of(250),
-      width: 200,
-      height: 120,
+      width: hostApi.runtime.number.of(200),
+      height: hostApi.runtime.number.of(120),
     },
   })
   const anim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("title-anim"), {
@@ -48,8 +48,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(400),
       y: hostApi.runtime.number.of(250),
-      width: 200,
-      height: 120,
+      width: hostApi.runtime.number.of(200),
+      height: hostApi.runtime.number.of(120),
     },
   })
   const borderAnim = hostApi.runtime.setAnimation(hostApi.runtime.string.of("border"), {
@@ -60,8 +60,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(400),
       y: hostApi.runtime.number.of(100),
-      width: 200,
-      height: 120,
+      width: hostApi.runtime.number.of(200),
+      height: hostApi.runtime.number.of(120),
       // @ts-ignore legacy string-title compatibility is under test.
       title: "Resizable",
       border: {

@@ -13,8 +13,8 @@ export default (hostApi) => {
     "text-host",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
       },
     },
     [hostApi.ui.text("text-content", "hello", font)],
@@ -24,8 +24,8 @@ export default (hostApi) => {
     "field-host",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         x: number.of(150),
       },
     },
@@ -42,8 +42,8 @@ export default (hostApi) => {
     "number-host",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         x: number.of(300),
       },
     },

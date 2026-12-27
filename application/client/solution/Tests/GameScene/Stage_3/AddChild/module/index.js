@@ -5,8 +5,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(100),
       y: hostApi.runtime.number.of(100),
-      width: 200,
-      height: 120,
+      width: hostApi.runtime.number.of(200),
+      height: hostApi.runtime.number.of(120),
     },
   })
   // Appended to the window handle after creation (not via the children
@@ -16,8 +16,8 @@ export default (hostApi) => {
     panel: {
       x: hostApi.runtime.number.of(0),
       y: hostApi.runtime.number.of(80),
-      width: 60,
-      height: 20,
+      width: hostApi.runtime.number.of(60),
+      height: hostApi.runtime.number.of(20),
       onInputWhileHovered: (ctx) => {
         ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
           // Appended at runtime (after the first paint): the next tick's

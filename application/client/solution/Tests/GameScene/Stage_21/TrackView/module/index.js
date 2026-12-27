@@ -5,10 +5,10 @@ export default ({ ui, runtime }) => {
     frames: [{ sprite: ui.getSpritePNG("item.png") }],
     duration: runtime.number.of(1),
   })
-  ui.window("track-probe", { panel: { x: runtime.number.of(10), y: runtime.number.of(10), width: 20, height: 20 } }, [])
+  ui.window("track-probe", { panel: { x: runtime.number.of(10), y: runtime.number.of(10), width: runtime.number.of(20), height: runtime.number.of(20) } }, [])
   ui.window(
     "track-view-window",
-    { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: 200, height: 110, background: "window-bg.png" } },
+    { panel: { x: runtime.number.of(100), y: runtime.number.of(100), width: runtime.number.of(200), height: runtime.number.of(110), background: "window-bg.png" } },
     [
       ui.trackView(
         "tracks",

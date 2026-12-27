@@ -98,8 +98,8 @@ export default (hostApi) => {
     "parent",
     {
       panel: {
-        width: 100,
-        height: 100,
+        width: hostApi.runtime.number.of(100),
+        height: hostApi.runtime.number.of(100),
         onInputWhileHovered: (ctx) => {
           ctx.onInput([(i) => i.type.isMouseButton().pressed]).execute(() => {
             ctx.emitAction(stageAction)
@@ -112,8 +112,8 @@ export default (hostApi) => {
         "child",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: hostApi.runtime.number.of(10),
             y: hostApi.runtime.number.of(10),
             onInputWhileHovered: (ctx) => {
@@ -129,8 +129,8 @@ export default (hostApi) => {
         "keypad",
         {
           panel: {
-            width: 40,
-            height: 40,
+            width: hostApi.runtime.number.of(40),
+            height: hostApi.runtime.number.of(40),
             x: hostApi.runtime.number.of(50),
             y: hostApi.runtime.number.of(50),
             // Any input while hovered reaches this handler: keys, other mouse
@@ -151,8 +151,8 @@ export default (hostApi) => {
         "motionWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(30),
             y: number.of(10),
             onInputWhileHovered: (ctx) => {
@@ -170,8 +170,8 @@ export default (hostApi) => {
         "pressWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(10),
             y: number.of(30),
             onInputWhileHovered: (ctx) => {
@@ -191,8 +191,8 @@ export default (hostApi) => {
         "keyWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(30),
             y: number.of(30),
             onInputWhileHovered: (ctx) => {
@@ -212,8 +212,8 @@ export default (hostApi) => {
         "buttonWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(10),
             y: number.of(50),
             onInputWhileHovered: (ctx) => {
@@ -240,8 +240,8 @@ export default (hostApi) => {
         "ctrlWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(30),
             y: number.of(50),
             onInputWhileHovered: (ctx) => {
@@ -262,8 +262,8 @@ export default (hostApi) => {
         "guardWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(50),
             y: number.of(10),
             onInputWhileHovered: (ctx) => {
@@ -285,8 +285,8 @@ export default (hostApi) => {
         "legacyWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(60),
             y: number.of(10),
             onInputWhileHovered: "legacyAction",
@@ -299,8 +299,8 @@ export default (hostApi) => {
         "planWin",
         {
           panel: {
-            width: 10,
-            height: 10,
+            width: hostApi.runtime.number.of(10),
+            height: hostApi.runtime.number.of(10),
             x: number.of(60),
             y: number.of(30),
             onInputWhileHovered: {
@@ -318,8 +318,8 @@ export default (hostApi) => {
         "motionHost",
         {
           panel: {
-            width: 24,
-            height: 24,
+            width: hostApi.runtime.number.of(24),
+            height: hostApi.runtime.number.of(24),
             x: number.of(70),
             y: number.of(10),
             onInputWhileHovered: (ctx) => {
@@ -334,8 +334,8 @@ export default (hostApi) => {
             "motionLegacyChild",
             {
               panel: {
-                width: 16,
-                height: 16,
+                width: hostApi.runtime.number.of(16),
+                height: hostApi.runtime.number.of(16),
                 x: number.of(2),
                 y: number.of(2),
                 onInputWhileHovered: "motionLegacyChildAction",

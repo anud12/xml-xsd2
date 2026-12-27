@@ -169,8 +169,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(100),
-        width: 200,
-        height: 80,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(80),
         background: { animation: panelBg, fill },
         draggable: channelA.draggable({
           payload: { entityId: "item-a", sourceContainerId: "tray-a" },
@@ -185,8 +185,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(20),
         y: number.of(250),
-        width: 200,
-        height: 80,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(80),
         background: { animation: panelBg, fill },
         draggable: channelB.draggable({
           payload: { entityId: "item-b", sourceContainerId: "tray-b" },
@@ -201,8 +201,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(280),
         y: number.of(100),
-        width: 200,
-        height: 80,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(80),
         background: { animation: panelBg, fill },
         droppable: channelA.droppable(),
       },
@@ -215,8 +215,8 @@ export default (hostApi) => {
       panel: {
         x: number.of(280),
         y: number.of(250),
-        width: 200,
-        height: 80,
+        width: hostApi.runtime.number.of(200),
+        height: hostApi.runtime.number.of(80),
         background: { animation: panelBg, fill },
         droppable: channelB.droppable(),
       },

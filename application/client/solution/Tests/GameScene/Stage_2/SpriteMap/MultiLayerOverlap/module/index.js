@@ -23,8 +23,8 @@ export default (hostApi) => {
     "characterPanel",
     {
       panel: {
-        width: 10,
-        height: 10,
+        width: hostApi.runtime.number.of(10),
+        height: hostApi.runtime.number.of(10),
         background: {
           animation: idle,
           fill: { width: "stretch", height: "stretch", keepAspectRatio: true },

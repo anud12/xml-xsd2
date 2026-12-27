@@ -15,8 +15,8 @@ export default (hostApi) => {
   });
   hostApi.ui.window("hover", {
     panel: {
-      width: 100,
-      height: 100,
+      width: hostApi.runtime.number.of(100),
+      height: hostApi.runtime.number.of(100),
       onHover: {
         texture: { animation: hover, fill: { width: "stretch", height: "stretch" } },
         thickness: 5,
@@ -26,8 +26,8 @@ export default (hostApi) => {
   })
   hostApi.ui.window("no-hover", {
     panel: {
-      width: 100,
-      height: 100,
+      width: hostApi.runtime.number.of(100),
+      height: hostApi.runtime.number.of(100),
       background: { animation: texture, fill: { width: "stretch", height: "stretch", keepAspectRatio: true } },
     },
   })

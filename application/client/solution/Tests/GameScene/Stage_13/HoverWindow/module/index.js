@@ -11,7 +11,7 @@ export default (hostApi) => {
   })
   hostApi.ui.window(
     "hover-parent",
-    { title: { name: "Parent", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } }, panel: { x: number.of(100), y: number.of(100), width: 140, height: 140 } },
+    { title: { name: "Parent", background: { animation: titleTex, fill: { width: "stretch", height: "stretch" } } }, panel: { x: number.of(100), y: number.of(100), width: hostApi.runtime.number.of(140), height: hostApi.runtime.number.of(140) } },
     [
       hostApi.ui.window(
         "hover-source",
@@ -19,8 +19,8 @@ export default (hostApi) => {
           panel: {
             x: number.of(10),
             y: number.of(10),
-            width: 100,
-            height: 100,
+            width: hostApi.runtime.number.of(100),
+            height: hostApi.runtime.number.of(100),
             onHover: {
               texture: { animation: hover, fill: { width: "stretch", height: "stretch" } },
               thickness: 10,
@@ -32,8 +32,8 @@ export default (hostApi) => {
                         panel: {
                           x: 300,
                           y: 300,
-                          width: 80,
-                          height: 60,
+                          width: hostApi.runtime.number.of(80),
+                          height: hostApi.runtime.number.of(60),
                         },
                       },
                       children: [hostApi.ui.text("tooltip-label", "Visible")],

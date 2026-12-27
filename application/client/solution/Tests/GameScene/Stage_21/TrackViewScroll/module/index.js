@@ -16,7 +16,7 @@ export default ({ ui, runtime }) => {
     grabber = texture("scroll_grabber")
   ui.window(
     "scroll-host",
-    { panel: { x: number.of(100), y: number.of(100), width: 299, height: 194, background: "window-bg.png" } },
+    { panel: { x: number.of(100), y: number.of(100), width: runtime.number.of(299), height: runtime.number.of(194), background: "window-bg.png" } },
     [
       ui.trackView(
         "tracks",

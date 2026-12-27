@@ -36,8 +36,8 @@ export default (hostApi) => {
     "col",
     {
       panel: {
-        width: 80,
-        height: 40,
+        width: hostApi.runtime.number.of(80),
+        height: hostApi.runtime.number.of(40),
         x: number.of(10),
         y: number.of(10),
       },
@@ -55,8 +55,8 @@ export default (hostApi) => {
     "row",
     {
       panel: {
-        width: 80,
-        height: 40,
+        width: hostApi.runtime.number.of(80),
+        height: hostApi.runtime.number.of(40),
         x: number.of(100),
         y: number.of(10),
       },
@@ -76,8 +76,8 @@ export default (hostApi) => {
     "board",
     {
       panel: {
-        width: 300,
-        height: 300,
+        width: hostApi.runtime.number.of(300),
+        height: hostApi.runtime.number.of(300),
         layout: {
           columns: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
           rows: [{ scale: 1 }, { scale: 1 }, { scale: 1 }],
