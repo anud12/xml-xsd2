@@ -39,7 +39,11 @@ public partial class Steps
         // starts from a known, off-window state. RootNode.SimulatedMouse is
         // static and can leak between tests when a prior test fails before
         // ClearSimulatedMouse; resetting it here makes each test independent.
-        RootNode.SimulatedMouse = new Vector2(0, 0);
+        // The pin must be OFF-WINDOW for every window: (0, 0) sits inside the
+        // full-viewport map window's camera EDGE-PAN band, and the pump frame
+        // below then drifts the camera by EdgePanSpeed * delta — a load-
+        // dependent pan offset that shifted every subsequent viewport crop.
+        RootNode.SimulatedMouse = SimulatedMouseOffscreen;
         root.Pump();
         await runner.SimulateFrames(1);
         root.Pump();
