@@ -1,0 +1,6 @@
+{
+  "id": "child-beyond-parent-test",
+  "version": "1.0.0",
+  "name": "Child Beyond Parent Clipping Test Module",
+  "entry": "index.js"
+}

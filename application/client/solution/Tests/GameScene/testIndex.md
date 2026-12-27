@@ -216,6 +216,7 @@ Container-to-panel binding: entity lists, grid views, alignment, overflow, and c
 | `EntityListLayout` | Entity list layout arrangement |
 | `MutableAddEntity` | getMutableContainersBy + addEntity adds entity to container |
 | `Overflow/BarSize` | Scrollbar/overflow bar sizing |
+| `Overflow/ChildBeyondParent` | Parent/child clipping: default division lets an oversized child paint beyond the parent's rect (ClipContents=false); a DECLARED overflow (`{width/height: "scroll"}`) clips the FLOW content to the parent's rect — positioned children (x/y) bypass the wrapper and escape the clip |
 | `Overflow/NativeBarLeak` | Native scrollbar does not leak into layout |
 | `Overflow/OverflowViewport` | Overflow viewport clipping and scrolling |
 | `Overflow/PanelOverflowFfiTests` | Panel overflow via FFI |
