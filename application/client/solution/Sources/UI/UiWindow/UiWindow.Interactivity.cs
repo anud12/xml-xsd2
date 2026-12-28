@@ -102,6 +102,20 @@ public partial class UiWindow
         if (_nodeId.StartsWith("$$gridEmpty:", StringComparison.Ordinal))
             MouseFilter = MouseFilterEnum.Pass;
 
+        // A BARE decorative division (panel) — no input handler, no hover
+        // window, no drag-and-drop role, not a container view or generated
+        // cell — must not swallow presses meant for the layers below: a
+        // large decorative panel would cover them with Godot's default Stop
+        // filter. Interactive divisions keep their filters (the
+        // onInputWhileHovered block below pins Pass/Stop; the drag-drop
+        // wiring pins Stop; the branches above pin Pass).
+        if (_isDivision
+            && !opts.TryGetProperty("containerView", out _)
+            && !_nodeId.StartsWith("$$", StringComparison.Ordinal)
+            && !opts.TryGetProperty("onInputWhileHovered", out _)
+            && !opts.TryGetProperty("onHover", out _))
+            MouseFilter = MouseFilterEnum.Ignore;
+
         if (opts.TryGetProperty("onInputWhileHovered", out var onInput))
         {
             // A division (panel) inside a host window passes mouse input through
@@ -344,6 +358,9 @@ public partial class UiWindow
     // drag/drop…), EvaluateLayerPassThrough restores the recorded filter.
     bool _layerPassThroughFilterApplied;
     MouseFilterEnum _layerPassThroughPrevFilter;
+    // True when this window's flow container (box/grid) was flipped to Ignore
+    // to mirror the window's own passive filter (see EvaluateLayerPassThrough).
+    bool _boxPassThroughApplied;
 
     /// Decides (called by RootNode.LayoutPasses every frame, after reparenting
     /// has settled the tree) whether this window is an explicitly-placed
@@ -368,7 +385,43 @@ public partial class UiWindow
     /// window later becomes ineligible.
     internal void EvaluateLayerPassThrough()
     {
+        // A window's flow container (box/grid) covers the FULL window rect
+        // (FullRect anchors) and would re-admit — via the native bubble to
+        // its parent — a press the window itself skipped with MouseFilter
+        // Ignore (an empty container spanning the whole decorative panel
+        // would re-route its presses into the panel's ancestors). Mirror
+        // the passive filter onto the containers, and restore them when the
+        // window becomes interactive again (a delta rewire adding a handler).
+        if (MouseFilter == MouseFilterEnum.Ignore)
+        {
+            foreach (var container in new[] { GetNodeOrNull<Godot.Control>("box"), GetNodeOrNull<Godot.Control>("grid") })
+            {
+                if (container != null && container.MouseFilter != MouseFilterEnum.Ignore)
+                {
+                    _boxPassThroughApplied = true;
+                    container.MouseFilter = MouseFilterEnum.Ignore;
+                }
+            }
+        }
+        else if (_boxPassThroughApplied)
+        {
+            foreach (var container in new[] { GetNodeOrNull<Godot.Control>("box"), GetNodeOrNull<Godot.Control>("grid") })
+            {
+                if (container != null && container.MouseFilter == MouseFilterEnum.Ignore)
+                    container.MouseFilter = MouseFilterEnum.Pass;
+            }
+            _boxPassThroughApplied = false;
+        }
+
         bool eligible = HasWindowXY
+            // An explicitly passive window (MouseFilter Ignore — e.g. a bare
+            // decorative division) stays passive: Godot's hit test skips it
+            // entirely, so the press lands on the control actually painted
+            // below (any branch, not just the same host) — strictly better
+            // than the Pass + route dance below, which only reaches
+            // candidates inside the covering's own host and lets the press
+            // bubble to the host's own handler when no candidate exists.
+            && MouseFilter != MouseFilterEnum.Ignore
             && !HasInputHandler
             && !_resizable
             && _titleBar == null
