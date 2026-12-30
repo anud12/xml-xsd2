@@ -28,28 +28,33 @@ export default (hostApi) => {
 
   // Frozen-design blueprint: state.x/y publish the per-step position,
   // state.goal publishes (present) / removes (empty) the moveGoalX/Y keys.
+  // The COLLISION world (feature/collision-extension): the walk
+  // surface (participants, getArea, isStatic) lives on its own
+  // extension declaration; the pathfinding config below consumes
+  // it by reference (the required family reference).
+  const world = runtime.extensions.collision({
+    key: "world",
+    entities: { or: [idFilter("map"), idFilter("unit-1")] },
+    // The board is the map's declared area — the static board rectangle
+    // that replaces the sizeX/sizeY bounds group. Every mover needs a
+    // footprint (the mover footprint contract): the units carry the 1x1
+    // cell rectangle — non-static like the board, so they still collide
+    // with nothing (the board never blocks; the verdict below opts every
+    // participant out).
+    getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
+      .ifTrue(() => list.of(area.fromRectangle(10, 10)))
+      .or(() => list.of(area.fromRectangle(1, 1))),
+    // The board IS the walk world: it never blocks (static footprints
+    // block by default; the world rectangle opts out).
+    isStatic: () => condition.of(false),
+  })
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
-    // The TOTAL participant set of this pathfinding world, as a filter
-    // expression: occupancy rasterization, contact pairing and the
-    // broad-phase all iterate the entities this filter selects. Evaluated
-    // per tick against the live store (the conditions are static).
-    entities: { or: [idFilter("map"), idFilter("unit-1")] },
     // Units per tick for this entity (the walker's rate source; the
     // per-order setGoal speed stays an optional override).
     speed: (entity) => number.of(1),
-    collision: {
-      // The board is the map's declared area — the static board rectangle
-      // that replaces the sizeX/sizeY bounds group; the units carry no
-      // footprint (they collide with nothing).
-      getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
-        .ifTrue(() => list.of(area.fromRectangle(10, 10)))
-        .or(() => list.of()),
-      // The board IS the walk world: it never blocks (static footprints
-      // block by default; the world rectangle opts out).
-      isStatic: () => condition.of(false),
-    },
+    collision: world,
     state: {
       x: (entity, next) => entity.number_map.put("worldX", () => maybe.of(next)),
       y: (entity, next) => entity.number_map.put("worldY", () => maybe.of(next)),

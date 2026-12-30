@@ -106,6 +106,90 @@ pub fn host_api_script_entity_filter() -> &'static str {
 
   globalThis.__conditionOf = conditionOf;
 
+  // ---- the collision world driver (the pathfinding family's advance()
+  // walks through it; the collision family's area queries snapshot the
+  // same world) ----
+
+  // The decision-3 footprint error (mover registers no area).
+  globalThis.__collisionNoAreaMessage = function (collision, id) {
+    return 'runtime.extensions: collision "' + collision.key + '": mover "' + id +
+      '" registers no area (getArea) — every mover needs a footprint';
+  };
+
+  // One tick's collision-world snapshot: the entities-filter-selected
+  // participants (the predicates re-run against live store state), the
+  // getArea registration under reserved names (absent / empty => the entity
+  // collides with nothing; stale higher indices are cleared), the per-
+  // encounter isStatic verdicts (each participant's OWN stamped world wins —
+  // the rockAnchor pattern; the shared world's isStatic is the fallback;
+  // undeclared => static blocks), the contact-table key (the COLLISION
+  // __instance + key: two pathfinding declarations referencing the same
+  // world share ONE table, decision 2) and the §3b passes cap.
+  globalThis.__collisionWorldSnapshot = function (collision) {
+    var participants = [];
+    var arg = globalThis.__normalizeEntityFilter
+      ? globalThis.__normalizeEntityFilter(collision.entities)
+      : { malformed: true };
+    if (!arg.malformed && globalThis.__evalEntityFilter) {
+      globalThis.__evalEntityFilter(collision.entities, false)
+        .map(function (e) { return e.value; })
+        .forEach(function (v) {
+          if (typeof v === 'string' && participants.indexOf(v) < 0) participants.push(v);
+        });
+    }
+    // getArea per participant, registered under reserved names.
+    if (globalThis.__nativeSetArea) {
+      var getArea = collision.getArea;
+      participants.forEach(function (pid) {
+        var areas = [];
+        if (typeof getArea === 'function') {
+          try {
+            var made = getArea(globalThis.__entityProxy(pid));
+            if (Array.isArray(made)) areas = made;
+            else if (made && typeof made.forEach === 'function') made.forEach(function (a) { areas.push(a); });
+          } catch (e) { areas = []; }
+        }
+        var polys = (globalThis.__readEntity(pid) || {}).polygons || {};
+        Object.keys(polys).forEach(function (name) {
+          if (name.indexOf('__collision:') === 0) {
+            var idx = parseInt(name.slice('__collision:'.length), 10);
+            if (!(idx < areas.length)) globalThis.__nativeSetArea(pid, name, '[]');
+          }
+        });
+        for (var i = 0; i < areas.length; i++) {
+          var pts = areas[i] && areas[i].__points;
+          globalThis.__nativeSetArea(pid, '__collision:' + i, JSON.stringify(Array.isArray(pts) ? pts : []));
+        }
+      });
+    }
+    // The isStatic encounter verdicts: each participant's OWN stamped world
+    // wins; the shared world's isStatic is the fallback; undeclared =>
+    // static (blocks).
+    var verdicts = {};
+    var ownIsStatic = typeof collision.isStatic === 'function' ? collision.isStatic : null;
+    participants.forEach(function (pid) {
+      var reg = globalThis.__pfCollisionConfigs && globalThis.__pfCollisionConfigs[pid];
+      var fn = reg && typeof reg.isStatic === 'function' ? reg.isStatic : ownIsStatic;
+      var holds = true;
+      if (fn) {
+        // The verdict is the PARTICIPANT's own encounter verdict (its own
+        // stamped world's, else the shared world's), evaluated against the
+        // participant — not the mover.
+        try { holds = globalThis.__condToBool(fn(globalThis.__entityProxy(pid))); } catch (e) { holds = true; }
+      }
+      verdicts[pid] = holds;
+    });
+    var world_key = (collision.__instance || '') + '|' + (collision.key || '');
+    return {
+      world: JSON.stringify({
+        participants: participants,
+        static_verdicts: verdicts,
+        max_passes: collision.__maxPasses || 4
+      }),
+      world_key: world_key
+    };
+  };
+
   // The absent MaybeExpression.
   var absentMaybe = {
     isPresent: function () { return conditionOf(false, undefined); },
@@ -450,11 +534,14 @@ pub fn host_api_script_entity_filter() -> &'static str {
         // available; setGoal/clearGoal/advance exist only in effect mode on
         // mutable entities. The action phase yields NO pathfinding mutation
         // ops (actions only emit effects) — reads remain, per the mode table.
+        // The collision surface (participants, getArea, isStatic, the §3b
+        // contact resolution) lives on the REQUIRED collision reference
+        // (`blueprint.collision` — a world from runtime.extensions.collision).
         pathfinding: function (blueprint, mode) {
-          // Stamp this declaration's collision surface on the entity, so a
+          // Stamp this declaration's collision world on the entity, so a
           // walker can consult the STATIC's own isStatic verdict per
           // encounter (a separately configured static instance — the §2a
-          // rockAnchor pattern — overrides the shared config's default).
+          // rockAnchor pattern — overrides the shared world's default).
           if (blueprint.collision) {
             var reg = globalThis.__pfCollisionConfigs || (globalThis.__pfCollisionConfigs = {});
             reg[id] = blueprint.collision;
@@ -541,54 +628,18 @@ pub fn host_api_script_entity_filter() -> &'static str {
               if (r.fired === 'set') fireGoal(presentMaybe(targetView(r), targetView(r)));
             };
             operations.clearGoal = function () {
-              var r = JSON.parse(globalThis.__nativePathClearGoal(id, blueprint.key, blueprint.__instance || ''));
+              var wkey = blueprint.collision.__instance + '|' + blueprint.collision.key;
+              var r = JSON.parse(globalThis.__nativePathClearGoal(id, blueprint.key, wkey));
               if (r.fired) fireGoal(absentMaybe);
             };
-            // One tick: per-tick filter evaluation (the entities filter is
-            // fixed at declaration; the predicates re-run against live store
-            // state), collision-area registration under reserved names, the
-            // effective rate (per-order override or the config speed lambda),
-            // the isStatic encounter verdict, then the native §3b tick
-            // pipeline + A* step.
+            // One tick: the collision world's participant snapshot (filter
+            // evaluation, getArea registration under reserved names, the
+            // per-encounter isStatic verdicts — the shared driver), the
+            // effective rate (per-order override or the config speed
+            // lambda), then the native §3b tick pipeline + A* step with the
+            // chord resolved through the collision service.
             operations.advance = function () {
-              var participants = [];
-              var arg = globalThis.__normalizeEntityFilter
-                ? globalThis.__normalizeEntityFilter(blueprint.entities)
-                : { malformed: true };
-              if (!arg.malformed && globalThis.__evalEntityFilter) {
-                globalThis.__evalEntityFilter(blueprint.entities, false)
-                  .map(function (e) { return e.value; })
-                  .forEach(function (v) {
-                    if (typeof v === 'string' && participants.indexOf(v) < 0) participants.push(v);
-                  });
-              }
-              // getArea per participant, registered under reserved names
-              // (absent / empty => the entity collides with nothing; stale
-              // higher indices are cleared).
-              if (globalThis.__nativeSetArea) {
-                var getArea = blueprint.collision && blueprint.collision.getArea;
-                participants.forEach(function (pid) {
-                  var areas = [];
-                  if (typeof getArea === 'function') {
-                    try {
-                      var made = getArea(globalThis.__entityProxy(pid));
-                      if (Array.isArray(made)) areas = made;
-                      else if (made && typeof made.forEach === 'function') made.forEach(function (a) { areas.push(a); });
-                    } catch (e) { areas = []; }
-                  }
-                  var polys = (globalThis.__readEntity(pid) || {}).polygons || {};
-                  Object.keys(polys).forEach(function (name) {
-                    if (name.indexOf('__collision:') === 0) {
-                      var idx = parseInt(name.slice('__collision:'.length), 10);
-                      if (!(idx < areas.length)) globalThis.__nativeSetArea(pid, name, '[]');
-                    }
-                  });
-                  for (var i = 0; i < areas.length; i++) {
-                    var pts = areas[i] && areas[i].__points;
-                    globalThis.__nativeSetArea(pid, '__collision:' + i, JSON.stringify(Array.isArray(pts) ? pts : []));
-                  }
-                });
-              }
+              var snap = globalThis.__collisionWorldSnapshot(blueprint.collision);
               // The effective rate: the per-order override, else the config
               // speed lambda (the walker's rate source). The lambda's result
               // is a number expression wrapper OR a raw number (the sim-entry
@@ -606,26 +657,8 @@ pub fn host_api_script_entity_filter() -> &'static str {
                   : v;
                 rate = typeof raw === 'number' && isFinite(raw) ? raw : 0;
               }
-              // The isStatic encounter verdicts: each static candidate's OWN
-              // stamped config wins; the mover's config is the shared-world
-              // fallback; undeclared => static (blocks).
-              var verdicts = {};
-              var ownIsStatic = blueprint.collision && typeof blueprint.collision.isStatic === 'function'
-                ? blueprint.collision.isStatic : null;
-              participants.forEach(function (pid) {
-                var reg = globalThis.__pfCollisionConfigs && globalThis.__pfCollisionConfigs[pid];
-                var fn = reg && typeof reg.isStatic === 'function' ? reg.isStatic : ownIsStatic;
-                var holds = true;
-                if (fn) {
-                  // The verdict is the PARTICIPANT's own encounter verdict
-                  // (its own stamped config, else the shared config's),
-                  // evaluated against the participant — not the mover.
-                  try { holds = globalThis.__condToBool(fn(globalThis.__entityProxy(pid))); } catch (e) { holds = true; }
-                }
-                verdicts[pid] = holds;
-              });
-              var world = JSON.stringify({ participants: participants, static_verdicts: verdicts });
-              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key, blueprint.__instance || '', Math.round(rate * 65536), world));
+              var r = JSON.parse(globalThis.__nativePathAdvance(id, blueprint.key, snap.world_key, Math.round(rate * 65536), snap.world));
+              if (r.error === 'no_area') throw new Error(globalThis.__collisionNoAreaMessage(blueprint.collision, id));
               var state = blueprint.state || {};
               if (r.step) {
                 firePosition(r.x, r.y);
@@ -642,6 +675,99 @@ pub fn host_api_script_entity_filter() -> &'static str {
               }
             };
           }
+          return operations;
+        },
+        // Collision family (plans/collision-extension-spec.md decisions 6
+        // + 12): the READ ops `overlaps()` (the contact set — the ids frozen
+        // or gliding with this entity) and the decision-10/11 area queries
+        // `overlapsAny(area)` / `overlapArea(area)` / `overlappingEntities(area)`
+        // are available in EVERY phase — and are the family's WHOLE surface:
+        // collision is query + contact, movement is pathfinding-only
+        // (decision 12 removed the `moveTo` mutation op and the world's
+        // `state` config with it; the chord pipeline stays shared internally
+        // — the pathfinding advance() still resolves chords through the
+        // CollisionWorld service).
+        collision: function (blueprint, mode) {
+          // Stamp this world on the entity (the separately configured static
+          // pattern: the static's OWN stamped world's isStatic verdict wins
+          // the walker's per-encounter lookup).
+          var reg = globalThis.__pfCollisionConfigs || (globalThis.__pfCollisionConfigs = {});
+          reg[id] = blueprint;
+          // The decision-10 area queries: the query area is ENTITY-LOCAL —
+          // its world polygon is the points translated by the viewer's LIVE
+          // x/y (the native op does the translation); the results wrap into
+          // the areaBlueprint.js shape (__points / getSize / toJSON).
+          function areaPoints(area, op) {
+            if (!area || !Array.isArray(area.__points) || area.__points.length < 3) {
+              throw new Error('runtime.extensions: collision "' + blueprint.key + '" ' + op + ' requires an area expression (runtime.area builder)');
+            }
+            return area.__points;
+          }
+          function makeAreaExpression(points) {
+            var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (var i = 0; i < points.length; i++) {
+              var x = points[i][0], y = points[i][1];
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+            return {
+              __area: true,
+              __points: points.map(function (p) { return [p[0], p[1]]; }),
+              getSize: function () {
+                return { width: numValue(maxX - minX), height: numValue(maxY - minY) };
+              },
+              toJSON: function () { return { points: points }; }
+            };
+          }
+          var operations = {
+            overlaps: function () {
+              if (!globalThis.__nativeCollisionOverlaps) throw new Error('runtime.extensions: collision requires the native entity bridge');
+              var wkey = (blueprint.__instance || '') + '|' + (blueprint.key || '');
+              var ids = JSON.parse(globalThis.__nativeCollisionOverlaps(id, wkey));
+              return globalThis.__makeValueList(Array.isArray(ids) ? ids : [], globalThis.__entityProxy);
+            },
+            // Decision 10: the FAST area query — strict-interior overlap of
+            // the query area with ANY registered area of ANY participant
+            // (the world union), excluding the viewer's own areas; touching
+            // is NOT overlap. AABB broad phase + SAT first-hit, short-circuits
+            // on the first hit, never computes an intersection polygon.
+            overlapsAny: function (area) {
+              if (!globalThis.__nativeCollisionTouchesAny) throw new Error('runtime.extensions: collision requires the native entity bridge');
+              var pts = areaPoints(area, 'overlapsAny');
+              var snap = globalThis.__collisionWorldSnapshot(blueprint);
+              // The native returns the JSON string "true"/"false".
+              var hit = globalThis.__nativeCollisionTouchesAny(id, JSON.stringify(pts), snap.world) === 'true';
+              return conditionOf(hit);
+            },
+            // Decision 10: the FIRST overlap's intersection polygon
+            // (deterministic order: sorted participant id, then area index);
+            // none when free. Sutherland–Hodgman clipped; expressed in the
+            // viewer's local frame (centre-anchored, with getSize).
+            overlapArea: function (area) {
+              if (!globalThis.__nativeCollisionFirstOverlap) throw new Error('runtime.extensions: collision requires the native entity bridge');
+              var pts = areaPoints(area, 'overlapArea');
+              var snap = globalThis.__collisionWorldSnapshot(blueprint);
+              var r = JSON.parse(globalThis.__nativeCollisionFirstOverlap(id, JSON.stringify(pts), snap.world));
+              var poly = r && r.poly;
+              if (!Array.isArray(poly) || poly.length < 3) return absentMaybe;
+              var expr = makeAreaExpression(poly);
+              return presentMaybe(expr, expr);
+            },
+            // Decision 11: the ids of ALL participants whose registered
+            // areas STRICTLY overlap the query — deduped, id-ascending (the
+            // getEntitiesInsideArea convention). The broad phase only (AABB +
+            // SAT per participant — no clipping); the viewer's own areas
+            // excluded, the whole world union checked.
+            overlappingEntities: function (area) {
+              if (!globalThis.__nativeCollisionEntitiesInArea) throw new Error('runtime.extensions: collision requires the native entity bridge');
+              var pts = areaPoints(area, 'overlappingEntities');
+              var snap = globalThis.__collisionWorldSnapshot(blueprint);
+              var ids = JSON.parse(globalThis.__nativeCollisionEntitiesInArea(id, JSON.stringify(pts), snap.world));
+              return globalThis.__makeValueList(Array.isArray(ids) ? ids : [], globalThis.__entityProxy);
+            }
+          };
           return operations;
         }
       };

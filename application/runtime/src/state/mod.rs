@@ -8,6 +8,8 @@ mod persist; mod scheduled; mod active_plans; mod sector;
 mod entity;
 pub mod area; pub mod area_query;
 pub mod collision;
+pub mod collision_query;
+pub mod collision_world;
 
 pub use accessors::*; pub use clear::*; pub use export::*;
 pub use hot_reload::*;

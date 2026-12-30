@@ -415,6 +415,12 @@ runtime) wired into the full RTS move loop: UI click → action → recurring
 number fields rendered by `ui.field` viewport windows. Every test asserts the
 UI viewport across `RunIteration` steps, not just runtime state.
 
+The nine modules declare the walk world as a sibling
+`runtime.extensions.collision` declaration (the pathfinding config references
+it; the pathfinding side carries no `entities` field — decision 9) and the
+units carry a 1x1 footprint (the mover contract; every participant is
+non-static, so nothing clamps).
+
 | Folder | Scope |
 |--------|-------|
 | `PathfindingMove/SetGoalAndWalk` | Click emits the move action; x/y fields advance per `RunIteration` until arrival; goal keys published then removed; mid-walk screenshot assertion |
@@ -552,14 +558,22 @@ union; a world generation counter (entity add/remove, area
 register/change, x/y writes on non-moving participants) keys the cached
 graph and force-re-resolves stale in-flight routes.
 
-The pathfinding declaration carries the collision surface: `entities` (the
-world's total participant set, evaluated per tick against the live store),
-the REQUIRED `speed` lambda (the walker's per-tick rate source; per-order
-`setGoal` speed stays an optional override), and `collision`
-(`getArea` registers the entity's areas under reserved names — the walk
-world is the union of the participants' areas, replacing the sizeX/sizeY
-bounds group; `isStatic(mover)` gates static footprints per encounter,
-undeclared ⇒ static/blocks). The runtime walker (`state/collision.rs`,
+The collision surface lives on the COLLISION declaration
+(`runtime.extensions.collision`): `entities` (the world's total participant
+set, evaluated per tick against the live store), the REQUIRED `getArea`
+(the walk world is the union of the participants' areas, replacing the
+sizeX/sizeY bounds group; `isStatic` gates static footprints per encounter,
+undeclared ⇒ static/blocks; the optional `resolve` knobs — the `moveTo`
+commit `state` went with decision 12). The pathfinding declaration consumes the world by
+reference (`collision: world` — REQUIRED, family-stamped; the inline
+`{ getArea, isStatic }` sugar is rejected) and carries the REQUIRED
+`speed` lambda (the walker's per-tick rate source; per-order `setGoal`
+speed stays an optional override). The pathfinding config carries NO
+`entities` field (decision 9 — the snapshot is built exclusively from
+`collision.entities`; a declared-but-ignored field would lie about being
+the source; the follow-up dropped the field from the config, the factory
+validation and all declaration sites — the moved modules kept their
+collision-world `entities`). The runtime walker (`state/collision.rs`,
 the §3b reference pipeline) resolves overlapping pairs in id order over up
 to 4 passes: a contact freezes at first overlap (normal = smaller-overlap
 axis); with tangent motion the glider slides with its normal clamped to
@@ -753,7 +767,183 @@ folded back into the diagnosis and removed; the real fix is the feature.)
 |--------|-------|
 | `ThreadedLoop` | The harness drives RunIteration SINGLE-THREADED (deterministic) — this stage re-creates the threaded shape on purpose: a worker thread drives RunIteration at the game's 33ms cadence while the test thread emits the action between iterations; `selected` flips 0 -> 1 deterministically and further iterations are no-ops (the effect fires once). **Pre-fix evidence**: GdUnit run 3/11 fails with "the emitted effect was swallowed" (adverse stack layout, ASLR-dependent); the CARGO pin (`behavior_scripts.rs` `threaded_dispatch_from_a_non_loop_thread_lands_the_effect`) forces the adverse layout deterministically (the loader places consecutive thread stack regions ~2 MiB apart; the loop thread descends below the sentinel estimate measured from the installer's post-install sp) — **8/8 FAILED pre-fix, 8/8 + full suite 200/200 pass post-fix**. The `.bak` (the aborted session's loop-thread variant) was folded back into `TestClass.cs` and deleted. |
 
-### Viewport assertions (Stage_30..34) — committed references
+## Stage_35 — Standalone collision extension (feature/collision-extension)
+
+**FEATURE (not a regression)**: collision moved out of the pathfinding
+declaration into its own extension family (`__family: 'collision'` —
+`plans/collision-extension-spec.md`). `runtime.extensions.collision({...})`
+declares the walk world (the participants filter, the REQUIRED `getArea`
+surface, the optional `isStatic` verdict / `resolve` policy knobs); the pathfinding config's `collision` becomes REQUIRED and
+accepts ONLY a family-stamped collision blueprint (the inline
+`{ getArea, isStatic }` sugar is rejected). **DECISION 9 (follow-up)**: the
+pathfinding config carries NO `entities` field at all — the participant set
+lives exclusively on the collision world's `entities` (the snapshot is
+built from it; the pathfinding `entities` was stamped but never consumed),
+so the field, its factory validation and every declaration site's `entities`
+line were dropped (a declared-but-ignored field would lie about being the
+source; the mover-footprint fail-fast keeps its teeth — a mover absent from
+`collision.entities` registers no area and throws). The contact pipeline, the swept
+clamp (CCD), the touching predicate and the arrival-landing guard live in
+the `CollisionWorld` service (`state/collision_world.rs`) keyed by the
+collision `__instance` — **two pathfinding declarations referencing the
+SAME world resolve contacts in one shared table** (decision 2), and the
+mover footprint contract (decision 3) fails fast:
+`runtime.extensions: collision "<key>": mover "<id>" registers no area
+(getArea) — every mover needs a footprint`. The per-entity ops: the
+pathfinding family keeps `setGoal`/`clearGoal`/`advance`/`active`; the
+collision family adds `overlaps()` — and the area queries of Stage_36.
+All 18 declaration sites migrated (Stage_25 x9,
+Stage_29 x6, Stage_30/31/32 x1) — behaviour-neutral: the Stage_29 342 PNGs
+and every Stage_30..32 expected crop stayed byte-identical (0 refgen) and
+the Stage_25 crops did not move either (the migrated units carry a 1x1
+footprint — required by the mover contract — but every Stage_25
+participant is non-static, so nothing clamps and the walks are unchanged).
+
+**DECISION 12 (follow-up): `moveTo` removed — collision is query +
+contact; movement is pathfinding-only.** The collision family's `moveTo({x,
+y})` mutation op and its supporting surface are GONE: the collision view is
+ALL-READ (`overlaps()` + the Stage_36 area queries, every phase — no
+mutation op in any phase), the collision config carries NO `state` member
+(state.x/y existed only for moveTo commits), the `__nativeCollisionMoveTo`
+host op and `CollisionWorld::move_chord`/`MoveResult` are removed (the
+`advance()` step pipeline never used move_chord — it routes
+`resolve_chord`), and the chord pipeline stays shared INTERNALLY (advance()
+keeps resolving chords through the `CollisionWorld` service). A module
+that wants a unit to MOVE declares a pathfinding blueprint over the
+collision world (the Stage_29 move idiom) — which is exactly how
+`StandaloneCollision/MoveToWalk` + `OverlapsRead` rewire their movement
+half (their pins — exact-arrival landing, glide-touching, contact
+report/clear — stay; only the route changed). The `MoveToWalk` viewport
+crop was refgen'd (the trace runs through the planner's route now);
+`OverlapsRead` has no crop (text-map probes only).
+
+**DISCOVERED ISSUE (while pinning these tests)**: two `emitEffect`s of the
+SAME effect in one tick OVERWRITE each other's payload in the effect queue
+(the first payload never applied — the walk ran with the second entity's
+target only). The recurring walk schedules therefore use ONE effect
+INSTANCE per unit (`mkWalk(name)`); the `TwoRoutersOneWorld` order/march
+pair and the probe actions are likewise separate instances. Also noted:
+the C# `emitAction` args are NUMERIC-ONLY (`RuntimeInterop.ParseArgsJson`
+marshals `double` values), so string targets (entity ids) ride the action
+name, not the payload; and the FFI text map marshals as ANSI
+(`Marshal.PtrToStringAnsi`), so a probe pinning a message with an em dash
+compares against the same round-trip of the real message.
+
+| Folder | Scope |
+|--------|-------|
+| `StandaloneCollision/MoveToWalk` | Collision extension standing alone as a DECLARATION — movement rides a minimal pathfinding declaration over the SAME world (decision 12; the `walk-to`-style schedule calls setGoal/advance per tick, gated on active()). unit-1 walks the DIRECT chord (0,0) -> (120,0) and lands EXACTLY (the arrival); unit-2's chord (0,24) -> (150,24) forward-entries the rock's (160,24) footprint-inflated rect (128..192 x -8..56 — the step end rests strictly inside it): the normal clamps to the EXACT touching (128, 24 — the footprint's east edge 128+16 = 144 == the rock's west face; the unclamped end (150,24) rests strictly inside the rect — the sweep convention only clamps ends that would overlap), the target stays strictly beyond and the rest holds (the routes settle — arrival cleared them, the active() gate goes dormant — 5 further iterations change nothing); ZERO strictly-overlapping positions. Viewport pin at the face rest. |
+| `StandaloneCollision/OverlapsRead` | unit-1 marches into the separately configured blocker at (24,0) (its own stamped world's `isStatic` holds — the pair overlaps at the snapshot, under the 32-unit contact distance) and the contact STANDS: the march chord (0,0) -> (40,0) starts INSIDE the blocker's footprint-inflated rect — the arrival-landing guard rests unit-1 at (0,0) (the chord never lands — the documented hold); `overlaps()` reports the other's id on BOTH entities (the read op asserted from the READ-ONLY view — every phase); when unit-2 retreats to (260,0) the cause contact prunes and the read CLEARS (the retreat's second advance re-ticks the world — the tick is the contact table's only writer). The movement rides the same minimal pathfinding route (decision 12); the collision family itself stays all-read. |
+| `SharedWorld/TwoRoutersOneWorld` | TWO pathfinding declarations ("route" 10/tick, "trail" 14/tick) on ONE collision world: the follower catches up, BUMPS the leader from the OTHER declaration and freezes behind it (bump-wait: the leader steps on while the follower holds — pinned tick); the leader stops at (160,0) via `clearGoal` (the Stage_29 BumpWaitRelease idiom — a cleared route is non-contactable) and the follower walks the freed lane past it to (240,0). Pre-extraction the contact table keyed on the PATHFINDING instance — two declarations could not see each other's movers at all. Viewport pin at the bump moment. |
+| `FootprintContract/MoverWithoutFootprint` | The ghost's `getArea` returns the empty list: the first `advance()` throws the decision-3 error; the module's instrumented-eval probe (the Stage_34 idiom — an effect under try/catch, the message committed to the text map) pins the message verbatim (ANSI round-trip compared); the goal itself lands (`moveGoalX` written) but the mover never moves. |
+| `PolicyKnobs/MaxPassesOne` | `resolve: { maxPasses: 1 }` (the cargo scene `collision_max_passes_knob_feeds_the_pipeline` rebuilt as a module — a/b cross (the glide pair), d/e meet head-on (the bump pair)): the bump is DEFERRED a tick — unit-d steps one further (80 at iteration 2, where the default cap (4) freezes it at 70 — the contact stands but did not resolve within the tick) before the contact resolves and d resumes (final 120 vs the default 100). |
+
+## Stage_36 — Area query ops (decisions 10–11)
+
+**FEATURE (not a regression)**: area-query ops on the collision
+extension's view (plans/collision-extension-spec.md decisions 10–11). All are
+READ ops available in EVERY phase (like `overlaps()`):
+- `overlapsAny(area)` -> `ConditionReadOnlyExpression`: the strict-INTERIOR
+  overlap of the query area with ANY registered area of ANY participant (the
+  world union: statics + movers), EXCLUDING the viewing entity's own areas.
+  The FAST path: AABB broad phase + SAT first-hit (`area::polys_overlap`),
+  short-circuits on the first hit, never computes an intersection polygon.
+- `overlapArea(area)` -> `MaybeExpression<AreaReadOnlyExpression>`: `none`
+  when free; the FIRST overlap's intersection polygon otherwise (deterministic
+  order: sorted participant id, then the registered area's NUMERIC index —
+  the BTreeMap's lexicographic order would put `__collision:10` before
+  `__collision:2`). Sutherland–Hodgman clipped (the registered convex pieces
+  are the clippers — the query may be concave), in EXACT RATIONALS (the final
+  vertices round back to integer units — decision 21).
+- `overlappingEntities(area)` -> `ListReadOnlyExpression<StringReadOnlyExpression>`
+  (**DECISION 11**, follow-up): the ids of ALL participants whose registered
+  areas strictly-overlap the query — DEDUPED by id, ordered id-ascending (the
+  `getEntitiesInsideArea` convention). Broad phase only (AABB + SAT per
+  participant — the first area hit per participant suffices, no clipping);
+  same query conventions (entity-local, strict interior, self-exclusion, the
+  whole world union — statics + movers, no isStatic filtering).
+
+Shared semantics: the query area is ENTITY-LOCAL (the viewing entity's
+centre) — its world polygon is the points translated by the entity's LIVE
+x/y (the `getArea`/registration convention); the returned polygon is the
+world intersection minus the live x/y (the viewing-entity local frame,
+centre-anchored, with `getSize`); TOUCHING (edge/point) is NOT overlap (the
+`area::polys_overlap` strict-interior semantics — no epsilon band anywhere).
+The native host ops (`collisionTouchesAny` / `collisionFirstOverlap` /
+`collisionEntitiesInArea`) share the broad phase; the view builder wraps the
+results in the condition / area / list expression shapes. Cargo pins:
+`collision_query.rs` (7 unit tests — strict-interior + self-exclusion,
+first-overlap determinism, exact vertices, concave query, live-position
+translation, sorted + deduped id list, strict-exclusion + live-position id
+list) + `entity_access.rs` (`collision_area_query_ops_read_from_the_view` —
+the view wiring).
+
+**ENTITIES-IN-AREA SCENARIO EXTENSION (q=6..q=9)**: the
+`AreaQuery/EntitiesInArea` scene grows from 5 to NINE probe queries across
+FOUR test cases on ONE module — (1) the multi-hit pin (q=6: a 60x100 query
+spans rock-a + rock-b + rock-c at once; rock-c is created FIRST and listed
+FIRST in the participants filter, so the id-ascending result
+`"rock-a,rock-b,rock-c"` is the sort, not an inherited order); (2) the
+mutual-overlap pins (q=7/q=8: the rock-d x rock-e pair's OWN registered
+areas intersect at 204..216 x -36..-4 — a broad query covering both AND a
+query strictly inside the mutual zone ALONE both report `"rock-d,rock-e"`:
+the op checks each participant against the QUERY, never pairwise); (3) the
+not-colliding pin (q=9: only the NEAR participant rock-a reported — the far
+participant rock-far is clear, and the ghost (a NON-participant absent from
+the `entities` filter) geometrically overlaps FIVE of the nine query zones
+(q=1/q=2/q=3/q=6/q=9) yet is never reported — the participant set is the
+sole source). The existing 5 pins are UNCHANGED (the new entities keep
+clear of q=1..q=5; only the ghost's geometric presence inside their zones
+exercises the same sole-source rule).
+
+**SIBLING SCENARIO EXTENSION (FastPathCondition / FirstOverlapVertices /
+RenderedRegion)**: the three sibling AreaQuery tests gained the two scenario
+versions `EntitiesInArea` got in 1138fe55 — MULTIPLE entities and SOME NOT
+COLLIDING. FastPathCondition grows from three to SIX queries (q=4 the
+60x120 query hits rock-a AND rock-b at once — a single bool, but the scan
+covers the union; q=5 the ONLY geometric overlap is the ghost -> 0 — the
+fast path honors the participant set; q=6 the far participant rock-far
+ALONE -> 1 — far from a query a far participant changes nothing). The
+existing q=1..q=3 VALUES are unchanged — the ghost now strictly overlaps the
+q=1/q=2 zones too and the pins still hold (the participant set is the sole
+source). FirstOverlapVertices grows from two to THREE overlapping rock
+candidates (rock-c's 32x2 south strip) PLUS the ghost — whose id would sort
+FIRST ("ghost" < "rock-a") — and the far participant; the pinned FIRST
+intersection stays rock-a's 6x32 polygon (the first pick is pinned, not
+inherited). RenderedRegion gains a second rock the query also overlaps
+(rock-b — its triangle would replace the amber one if the op's sorted-first
+contract slipped), the ghost IN the view group but rendering NOTHING
+(invisible — pinned: zero polygons) and a far participant outside the group
+(absent — pinned: no render-channel area); the pinned triangle stays
+rock-a's. Every
+existing pin's VALUE is unchanged (the scenes grew AROUND them); only
+RenderedRegion's `expected/region/board.png` regenerates (the board
+visibly changed — two rock rects now).
+
+**LIVENESS FINDING (the RenderedRegion spike)**: the areaOutline/container-
+view polygon IS re-serialized every tick, so a probe-written `__overlap`
+polygon renders on subsequent ticks. `ui::tick_inner` runs
+`__uiHost.expandAreaOutlineViews`, which re-invokes the render lambda per
+container member; the item's `entity.polygon(name)` handle is a LIVE read
+(it re-reads the current store on every `toJSON`, and the snapshot pushes it
+through `stamp_area_outline` into view-local units). A throwaway spike (a
+30x20 local area rewritten to 50x40 via `__nativeSetArea` == `set_entity_area`
+between ticks) confirmed the stamped points TRACKED the rewrite — so the
+decision-10 intersection renders as the true polygon. (The marker approach
+this replaced bound panel position/size to `ov*` number-map keys; a panel
+binding is LIVE only when the key EXISTS at window build time —
+`number_map.get` on a MISSING key returns the static `absentMaybe`, resolved
+once to its `orElse` default — so those keys had to be seeded at `setEntity`.
+The areaOutline surface re-reads the polygon every tick and needs no such
+seeding — the obsolete `ov*` / marker-overlap wiring is gone.)
+
+| Folder | Scope |
+|--------|-------|
+| `AreaQuery/EntitiesInArea` | The decision-11 `overlappingEntities` id list — NINE probe queries across FOUR test cases on ONE module. Core 5 (q=1..q=5): the unit's 60x60 query (world 70..130 x -30..30) STRICTLY overlaps rock-a AND rock-b — rock-b carries a SECOND registered area that also overlaps (two areas of ONE entity collapse to ONE id) -> `"rock-a,rock-b"` (exact, sorted, deduped); the unit's OWN footprint as query -> `""` (self-exclusion); the east edge exactly on the rocks' west face (x=124) — TOUCHING is NOT overlap -> `""`; far clear -> `""`; 60x40 below the rocks' row -> `"rock-b"` (the second registered area participates on its own). Three follow-up scenarios (q=6..q=9): the 60x100 query (world 120..180 x -20..80) spans rock-a + rock-b + rock-c AT ONCE -> `"rock-a,rock-b,rock-c"` — rock-c is created FIRST and listed FIRST in the participants filter, so the id-ascending result can only be the sort; the mutually-overlapping pair rock-d (184..216 x -36..-4) x rock-e (204..236 x -36..-4) — the 38x40 query covering BOTH -> `"rock-d,rock-e"` and the 8x20 query strictly inside their mutual zone (204..216 x -36..-4) ALONE -> `"rock-d,rock-e"` (the op checks each participant against the QUERY, never pairwise); the 20x20 query (world 120..140 x 0..20) overlaps ONLY the near participant rock-a while the far participant rock-far is clear and the NON-participant ghost (94..126 x 14..46, absent from the `entities` filter) geometrically overlaps it -> `"rock-a"` — the participant set is the SOLE source (the ghost geometrically overlaps the q=1/q=2/q=3/q=6/q=9 zones yet is never reported). The probe (the Stage_35 OverlapsRead string-map idiom) writes the csv to the text map. Geometry mirrors the cargo pins. Viewport pin at the MULTI-HIT q=6 moment: the board crop carries the rendered hit-list probe ("rock-a,rock-b,rock-c" — the exact sorted list) over the board with all entity markers (`expected/triple-hit/board.png`). |
+| `AreaQuery/FastPathCondition` | The FAST `overlapsAny` condition — SIX probe queries on the extended scene (unit + rock-a + rock-b + the far participant rock-far + the ghost, a NON-participant absent from the `entities` filter). The unit's 60x60 query (world 70..130 x -30..30) STRICTLY overlaps rock-a (124..156 x -16..16) -> 1 (the ghost ALSO overlaps the zone but registers nothing); the east edge exactly on rock-a's west face (x=124) — TOUCHING is NOT overlap, and the ghost's shape DOES strictly overlap this zone (94..124 x 14..30) yet the participant set excludes it -> 0; far clear of every participant -> 0; q=4 the 60x120 query (world 70..130 x -30..90) STRICTLY overlaps rock-a AND rock-b AT ONCE — a single bool, but the scan covers the union -> 1; q=5 the 28x24 query (world 94..122 x 18..42) whose ONLY geometric overlap is the NON-participant ghost -> 0 — the fast path honors the participant set; q=6 the 20x20 query (world 10..30 x 35..55) hits rock-far (4..36 x 29..61) ALONE -> 1 — the union includes EVERY participant (and rock-far is far from q=1..q=5, which are unchanged by its presence). The probe (the instrumented-eval idiom) writes the condition to the number map; the board ("map") is a VISUAL backdrop only (NOT a participant — its area would strictly overlap every centred query). Geometry mirrors the cargo pin. Viewport pin at the GHOST-ONLY q=5 moment: the rendered condition probe (a field bound to `anyHit`, the Stage_33 dispatch-probe idiom) shows "0" while the ghost marker visibly overlaps the board — the exclusion is the visual story (`expected/ghost-only/board.png`). |
+| `AreaQuery/FirstOverlapVertices` | `overlapArea` returns the FIRST overlap — the 60x60 query now hits THREE rocks (rock-a 124..156 x -16..16, rock-b 124..156 x 24..56, rock-c 80..112 x -60..-28): the sorted participant id picks rock-a — the intersection (124..130, -16..16) world = (24,-16)..(30,16) unit-local, the vertices (sorted by x then y) + the bounding-box size (6x32 via `getSize`) pinned exactly (rock-b's 6x6 strip and rock-c's 32x2 strip would BOTH fail the pins — the FIRST pick is pinned, not inherited). The ghost (94..126 x 14..46) ALSO geometrically overlaps the query and its id would sort FIRST ("ghost" < "rock-a") — but it is NOT a participant and is never picked; the far participant rock-far (4..36 x 29..61) is clear. Viewport pin: the rendered pick probe (a field bound to the `picked` text key the probe DERIVES from the returned region's vertices — a rival pick matches no candidate and renders "") shows "rock-a" over the board with all rival markers visible (`expected/first-pick/board.png`). |
+| `AreaQuery/RenderedRegion` | ALL shapes RENDERED: the unit's DIAMOND query (world (60,44),(100,4),(140,44),(100,84)) overlaps BOTH rock-a's 48x48 footprint (116..164 x 20..68) AND rock-b's (76..124 x -12..28); `overlapArea` returns the sorted-FIRST (rock-a) intersection TRIANGLE world (116,20),(140,44),(116,68) = unit-local (16,-24),(40,0),(16,24) — rock-b's triangle (-24,-16),(24,-16),(0,-40) is NOT picked. The probe writes the render-channel areas — `__query` (the declared diamond), BOTH `__rockShape`s (read from the same `bigFootprint` expression via `__points`) and `__overlap` (the intersection) — all via `__nativeSetArea`, no `__collision:` prefix; the areaOutline/container-view surface renders the diamond (blue), the TWO rock rects (green) and — on top — the amber triangle (the rocks listed FIRST so the engine's later-sibling stacking puts the unit's shapes over them). The ghost (44..76 x 28..60, NOT a participant) sits in the view group but its render branch draws NOTHING (invisible — pinned: it holds ZERO polygons) and the far participant rock-far is not in the group (absent — pinned: it holds NO render-channel area; its single polygon is the registered collision footprint). All vertex sets pinned exactly via the FFI polygon snapshot. Viewport pin at the crop (the scene grew — the reference was regenerated). |
+
+### Viewport assertions (Stage_30..36) — committed references
 
 Every Stage_30..34 test carries a viewport assertion at its DECISIVE visual
 moment via the comparison flow (`scene.AssertPanelThat(<window>)
@@ -766,9 +956,26 @@ the markers bind the modules' EXISTING entities' live `x`/`y`, no new fixture
 entities). Stage_33 renders the consumed-vs-bubbled dispatch evidence as a
 slot-bound text probe (`dispatch-probe`, large glyphs so the mark diff clears
 the 1% tolerance) plus the camera-zoomed fill-painted host; Stage_34 renders
-the `selected` state through a field window. The exact-integer numeric pins
-stay — they are the pre-fix regression evidence; the viewport assertions ADD
-a visual gate.
+the `selected` state through a field window. Stage_35 mounts the same
+board/backdrop/marker wiring for the standalone-collision moments (the
+glide face rest and the cross-declaration bump). Stage_36 renders the
+decision-10 overlap region — the probe writes the query diamond, the rocks'
+footprints and the intersection polygon onto the render-channel areas and
+the areaOutline/container-view surface renders all the shapes (re-read
+every tick), cropping the board at the multi-candidate moment. The three
+SIBLING AreaQuery tests render their QUERY EVIDENCE as text probes over
+the board (the Stage_33 `dispatch-probe` idiom — a `ui.field` bound to the
+unit's probe-written map key, large glyphs, the font bundled in the module
+archive): `FastPathCondition` shows the last condition outcome at the
+GHOST-ONLY q=5 moment (the crop carries the probe mark "0" AND the ghost
+marker visibly overlapping the board — the exclusion is the visual story),
+`FirstOverlapVertices` shows the sorted-first pick's id ("rock-a" —
+DERIVED from the returned region's vertices, not hard-coded) at the single
+probe round-trip over all rival markers, and `EntitiesInArea` shows the
+hit list at the MULTI-HIT q=6 moment ("rock-a,rock-b,rock-c" over the
+scene with all entity markers). The
+exact-integer numeric pins stay — they are the pre-fix regression evidence; the viewport
+assertions ADD a visual gate.
 
 **Font-in-archive constraint (discovered while pinning these references):** the
 glyphs a text/field reference pins must render identically in a cold and a warm
@@ -777,7 +984,8 @@ path and resolves the bytes from the module ARCHIVE — a module that references
 `fonts/Ubuntu-Regular.ttf` without bundling it falls back to the theme default
 font in a cold process and to the leaked cached Ubuntu face in a warm one (any
 full-suite run where a preceding test bundled the font), so the reference
-mismatches only in the warm context. Stage_33 and Stage_34 therefore bundle
+mismatches only in the warm context. Stage_33, Stage_34 and the three sibling
+`Stage_36/AreaQuery` probe modules therefore bundle
 `module/fonts/Ubuntu-Regular.ttf` in their archives (all bundled copies are
 byte-identical, which keeps the static cache benign).
 
@@ -804,6 +1012,12 @@ the full suite stayed 443/443.
 | `Stage_33/InputBubbling` bubbled wheel | zoomed map-host — fill paint rescaled | `expected/zoomed/map-host.png` |
 | `Stage_33/InputBubbling` bubbled middle | post-press probe mark "spy" | `expected/bubbled/dispatch-probe.png` |
 | `Stage_34/ThreadedLoop` | post-dispatch `selected` render ("1") | `expected/landed/state-panel.png` |
+| `Stage_35/MoveToWalk` | the face rest — unit-2's east edge coincident with the rock's west face | `expected/glide/{board,marker-unit-2}.png` |
+| `Stage_35/TwoRoutersOneWorld` | the bump moment — the follower frozen behind the marching leader | `expected/bump/{board,marker-unit-2}.png` |
+| `Stage_36/RenderedRegion` | the rendered shapes — query diamond + BOTH rock footprint rects + the sorted-first intersection triangle via the areaOutline polygon surface (the ghost in the group but invisible, the far participant absent) | `expected/region/board.png` |
+| `Stage_36/AreaQuery/FastPathCondition` | ghost-only q=5 — the board crop with the rendered condition probe ("0") over the ghost marker visibly overlapping the board (the exclusion is the visual story) | `expected/ghost-only/board.png` |
+| `Stage_36/AreaQuery/FirstOverlapVertices` | the single probe round-trip — the board crop with the rendered pick probe ("rock-a", derived from the returned region's vertices) over all rival markers | `expected/first-pick/board.png` |
+| `Stage_36/AreaQuery/EntitiesInArea` | multi-hit q=6 — the board crop with the rendered hit-list probe ("rock-a,rock-b,rock-c") over the board with all entity markers | `expected/triple-hit/board.png` |
 
 ## Discovered issues — regression pins (this task)
 
@@ -814,6 +1028,7 @@ the full suite stayed 443/443.
 | Planner routes out of world; `clamp_to_world` flattens detours onto the edge (along-the-edge slide) | commit 466bc408 — `visibility::segment_in_world` | `Stage_32/WorldAwarePlanner` |
 | Rejected `onInput` presses marked handled — no bubbling to camera/ancestors | working tree — `ui_state.rs` consumed bool + `UiWindow.Interactivity` gating | `Stage_33/InputBubbling` (3 tests) |
 | Threaded emitAction swallows the effect (rquickjs stack sentinel pinned to the runtime-creating thread) | working tree — rquickjs `parallel` feature (`Cargo.toml`) | `Stage_34/ThreadedLoop` + cargo pin `threaded_dispatch_from_a_non_loop_thread_lands_the_effect` |
+| Collision embedded in the pathfinding declaration (inline `collision:` surface; two routers could not share a contact table; the movers addressable only through a walk) | working tree — the collision extension family extraction (`runtime.extensions.collision`, the `CollisionWorld` service, the required family reference) | `Stage_35` (5 tests) + the cargo pins in `script_blueprint.rs` / `collision_world.rs` / `entity_access.rs` |
 
 ## Pre-existing full-suite failures — RESOLVED (seed label vs stale references)
 

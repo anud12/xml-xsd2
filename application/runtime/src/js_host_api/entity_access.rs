@@ -1,23 +1,15 @@
 use crate::state::{
-    area::{self, Poly},
-    collision::{
-        self, occupancy_candidates, world_generation, world_union, with_table, AREA_PREFIX,
-        Mover,
-    },
-    bump_world_generation, entity_map, entities_inside_area, set_entity_area, Entity, EntityMap,
+    area,
+    collision::world_generation,
+    collision_query::{self, WorldQuery},
+    collision_world::CollisionWorld,
+    bump_world_generation, entity_map, entities_inside_area, set_entity_area, Entity,
 };
 use crate::js_executor::active_plans::Q16;
-use crate::js_executor::visibility::{self, position_at, polyline_arc_q16, route_next_delta};
+use crate::js_executor::visibility::{self, position_at, polyline_arc_q16};
+
 use rquickjs::{function::Func, Context};
 use std::collections::HashMap;
-
-/// The collision world snapshot handed over by the JS driver: the
-/// `entities`-selected participant ids (evaluated per tick) and the mover's
-/// isStatic encounter verdict for the static candidates.
-struct WorldSnapshot {
-    participants: Vec<String>,
-    statics_block: bool,
-}
 
 /// The f64 -> i64 integer-unit boundary conversion (decision 21): see
 /// `area::unit` (rounding, half away from zero — the documented convention).
@@ -25,92 +17,18 @@ fn to_unit(v: f64) -> i64 {
     area::unit(v)
 }
 
-/// The declared polygon points into the i64 integer-unit domain.
-fn int_pts(poly: &[(f64, f64)]) -> Vec<(i64, i64)> {
-    area::unit_pts(poly)
-}
-
-/// Build the collision-world snapshot for one tick from the entity store:
-/// every participant's live position (i64 integer world units — decision
-/// 21), its reserved-name areas (world translated), its walk direction (the
-/// route's next-step vector, zero when frozen or idle) and its moving flag
-/// (goal or active route).
-fn build_movers(entities: &EntityMap, key: &str, participants: &[String], verdicts: &HashMap<String, bool>) -> (Vec<Mover>, HashMap<String, (i64, i64)>) {
-    let mut sorted: Vec<&str> = participants.iter().map(|s| s.as_str()).collect();
-    sorted.sort();
-    sorted.dedup();
-    let mut movers: Vec<Mover> = Vec::new();
-    let mut goals: HashMap<String, (i64, i64)> = HashMap::new();
-    for pid in sorted {
-        let Some(entity) = entities.get(pid) else { continue };
-        let (px, py) = entity.position();
-        let (px, py) = (to_unit(px), to_unit(py));
-        let mut areas: Vec<Poly> = Vec::new();
-        for (name, poly) in &entity.polygons {
-            if name.starts_with(AREA_PREFIX) {
-                if let Some(local) = area::make_area(&int_pts(poly)) {
-                    areas.extend(local.translated(px, py));
-                }
-            }
-        }
-        let half = match union_aabb(&areas) {
-            Some(a) => ((a.max_x - a.min_x) / 2, (a.max_y - a.min_y) / 2),
-            None => (0, 0),
-        };
-        let (vel, moving, goal, base) = match entity.route_get("module", key) {
-            Some(route) => {
-                let moving = route.goal.is_some() || route.has_route;
-                let goal = route.goal.unwrap_or((px, py));
-                // The walk BASE is the route's arc position, not the store:
-                // mid-glide the store carries the clamped slide (the rendered
-                // position) while the base keeps advancing (the demo's
-                // basePos). i64 integer world units (decision 21).
-                let base = if route.has_route && route.polyline.len() >= 2 {
-                    position_at(&route.polyline, route.progress)
-                } else {
-                    (px, py)
-                };
-                let vel = if moving && route.has_route {
-                    route_next_delta(&route.polyline, route.progress, base)
-                } else {
-                    (0, 0)
-                };
-                (vel, moving, goal, base)
-            }
-            None => ((0, 0), false, (px, py), (px, py)),
-        };
-        goals.insert(pid.to_string(), goal);
-        // Contactable: movers always; statics under their encounter verdict
-        // (the static's own stamped config, else the mover's config's
-        // isStatic; undeclared => static blocks).
-        let contactable = moving || verdicts.get(pid).copied().unwrap_or(true);
-        movers.push(Mover {
-            id: pid.to_string(),
-            base,
-            vel,
-            half,
-            areas,
-            moving,
-            contactable,
-        });
-    }
-    (movers, goals)
-}
-
-fn union_aabb(pieces: &[Poly]) -> Option<area::Aabb> {
-    let mut out: Option<area::Aabb> = None;
-    for p in pieces {
-        out = Some(match out {
-            None => p.aabb,
-            Some(acc) => area::Aabb {
-                min_x: acc.min_x.min(p.aabb.min_x),
-                min_y: acc.min_y.min(p.aabb.min_y),
-                max_x: acc.max_x.max(p.aabb.max_x),
-                max_y: acc.max_y.max(p.aabb.max_y),
-            },
-        });
-    }
-    out
+/// The decision-10 area-query preamble: the world JSON's participant list +
+/// the viewer's world query polygon (the points translated by its LIVE x/y).
+fn collision_query_of(id: &str, points_json: &str, world_json: &str) -> Option<(WorldQuery, Vec<String>)> {
+    let pts: Vec<(f64, f64)> = serde_json::from_str(points_json).unwrap_or_default();
+    let world: serde_json::Value =
+        serde_json::from_str(world_json).unwrap_or_else(|_| serde_json::json!({}));
+    let participants: Vec<String> = world.get("participants").and_then(|p| p.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_str()).map(String::from).collect())
+        .unwrap_or_default();
+    let entities = entity_map().lock().unwrap();
+    let query = collision_query::world_query(&entities, id, &pts)?;
+    Some((query, participants))
 }
 
 pub fn install(ctx: &Context) -> rquickjs::Result<()> {
@@ -235,8 +153,8 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                 entity.route_release_if_idle("module", &key);
             }
             if !instance.is_empty() {
-                let table_key = format!("{}|{}", instance, key);
-                with_table(&table_key, |table| {
+                let world = CollisionWorld::new(&instance, &entities, &[], &HashMap::new());
+                world.with_table(|table| {
                     if let Some(w) = table.walkers.get_mut(&id) {
                         *w = Default::default();
                     }
@@ -252,16 +170,74 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             let points: Vec<(f64, f64)> = serde_json::from_str(&json).unwrap_or_default();
             set_entity_area(&id, &name, points);
         }))?;
-        // One state-machine transition (advance): the §3b collision tick
-        // pipeline over the filter-selected participants, then — unless the
-        // entity is sliding, frozen, or JUST released (the release tick
-        // renders the frozen hold, the resume starts on the next advance) —
-        // lazy visibility-graph resolve over the world areas (stale
-        // generation forces a re-resolve) and one tick of Q16-arc stepping.
-        // Returns
-        // {step, x, y, arrived, goal_cleared}. speed (Q16) <= 0 is "try, then
-        // stop" (clears without moving); an unreachable goal is
-        // noop-with-clear.
+        // The collision world's `overlaps()` read (decision 6): the entity
+        // ids currently in contact (frozen or gliding) with the mover, in
+        // sorted order — the contact table keyed by the COLLISION world.
+        globals.set("__nativeCollisionOverlaps", Func::from(|id: String, world_key: String| {
+            let entities = entity_map().lock().unwrap();
+            let world = CollisionWorld::new(&world_key, &entities, &[], &HashMap::new());
+            serde_json::to_string(&world.overlaps_of(&id)).unwrap()
+        }))?;
+        // The decision-10/11 area-query ops: the viewer's entity-local query
+        // area (the points translated by its LIVE x/y — the registration
+        // convention), checked against every registered (`__collision:<i>`)
+        // area of every participant EXCLUDING the viewer's own areas. All
+        // three share the AABB broad phase + SAT first-hit; `overlapsAny` is
+        // the FAST path (short-circuits, no clipping), `overlapArea` clips the
+        // first hit Sutherland–Hodgman and returns the intersection in the
+        // viewer's local frame (or null when free), and `overlappingEntities`
+        // (decision 11) collects the deduped, id-ascending ids of every
+        // participant that strictly-overlaps the query (no clipping).
+        globals.set("__nativeCollisionTouchesAny", Func::from(|id: String, points_json: String, world_json: String| {
+            let touched = match collision_query_of(&id, &points_json, &world_json) {
+                Some((query, participants)) => {
+                    let entities = entity_map().lock().unwrap();
+                    collision_query::touches_any(&entities, &id, &query, &participants)
+                }
+                None => false,
+            };
+            serde_json::to_string(&touched).unwrap()
+        }))?;
+        globals.set("__nativeCollisionFirstOverlap", Func::from(|id: String, points_json: String, world_json: String| {
+            let poly = match collision_query_of(&id, &points_json, &world_json) {
+                Some((query, participants)) => {
+                    let entities = entity_map().lock().unwrap();
+                    collision_query::first_overlap(&entities, &id, &query, &participants)
+                }
+                None => None,
+            };
+            serde_json::to_string(&serde_json::json!({ "poly": poly })).unwrap()
+        }))?;
+        // Decision 11: `overlappingEntities` — the ids of ALL participants
+        // whose registered areas strictly-overlap the query (deduped,
+        // id-ascending). The broad phase only (AABB + SAT per participant) —
+        // the first area hit per participant suffices, no clipping.
+        globals.set("__nativeCollisionEntitiesInArea", Func::from(|id: String, points_json: String, world_json: String| {
+            let ids = match collision_query_of(&id, &points_json, &world_json) {
+                Some((query, participants)) => {
+                    let entities = entity_map().lock().unwrap();
+                    collision_query::entities_in_area(&entities, &id, &query, &participants)
+                }
+                None => Vec::new(),
+            };
+            serde_json::to_string(&ids).unwrap()
+        }))?;
+        // One state-machine transition (advance): the collision world's §3b
+        // tick pipeline over the filter-selected participants (the service
+        // keyed by the COLLISION world — two pathfinding declarations on one
+        // world share the contact table), then — unless the entity is
+        // sliding, frozen, or JUST released (the release tick renders the
+        // frozen hold, the resume starts on the next advance) — lazy
+        // visibility-graph resolve over the world areas (stale generation
+        // forces a re-resolve) and one tick of Q16-arc stepping with the
+        // chord resolved through the collision service (swept clamp +
+        // arrival landing). Returns
+        // {step, x, y, arrived, goal_cleared} or {error: "no_area"} when the
+        // mover registers no footprint (the decision-3 contract; the JS
+        // driver throws). `key` is the declaring pathfinding's route key;
+        // `instance` is the COLLISION world key (`<collision __instance>|<
+        // collision key>`). speed (Q16) <= 0 is "try, then stop" (clears
+        // without moving); an unreachable goal is noop-with-clear.
         globals.set("__nativePathAdvance", Func::from(|id: String, key: String, instance: String, speed: f64, world_json: String| {
             let speed_q16 = speed as i64;
             let world: serde_json::Value =
@@ -277,18 +253,27 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     }
                 }
             }
+            // The §3b passes cap (the collision config's resolve.maxPasses
+            // knob, decision 7; the default 4 is the pre-knob cap).
+            let max_passes = world.get("max_passes").and_then(|v| v.as_u64())
+                .map(|v| v as usize).unwrap_or(4);
 
             let mut entities = entity_map().lock().unwrap();
             let noop = serde_json::to_string(&serde_json::json!({
                 "step": false, "arrived": false, "goal_cleared": false,
             })).unwrap();
 
-            // 1) the tick pipeline (§3b): prune / passes / release over the
-            //    store-read participant snapshot; the rendered map is the
-            //    pipeline's own bookkeeping (slide -> hold -> base).
-            let (movers, goals) = build_movers(&entities, &key, &participants, &verdicts);
-            let table_key = format!("{}|{}", instance, key);
-            let (_, released) = with_table(&table_key, |table| collision::tick(table, &movers, &goals));
+            // 1) the collision world snapshot + the tick pipeline (§3b):
+            //    prune / passes / release over the store-read participant
+            //    snapshot; the rendered map is the pipeline's own bookkeeping
+            //    (slide -> hold -> base).
+            let world = CollisionWorld::new(&instance, &entities, &participants, &verdicts);
+            // The footprint contract (decision 3): every mover must resolve
+            // to >= 1 registered area — no silent point-size fallback.
+            if !world.has_footprint(&id) {
+                return serde_json::to_string(&serde_json::json!({"error": "no_area"})).unwrap();
+            }
+            let (_, released) = world.tick(max_passes);
 
             // 2) the advancing entity's route inputs (immutable snapshot).
             let snapshot = entities.get(&id)
@@ -307,7 +292,7 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             //    base step STILL pools the route progress (the glider's
             //    tangential motion keeps advancing) while the WRITTEN
             //    position is the clamped slide.
-            let walker = with_table(&table_key, |table| table.walkers.get(&id).cloned());
+            let walker = world.with_table(|table| table.walkers.get(&id).cloned());
             if let Some(w) = &walker {
                 if w.frozen {
                     return serde_json::to_string(&serde_json::json!({
@@ -347,7 +332,7 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
             let mut step = false;
             let mut pos = (cx, cy);
             let mut progress = progress;
-            let world_areas = world_union(&movers);
+            let world_areas = world.world_union();
 
             if speed_q16 <= 0 {
                 // "Try, then stop": no motion, the walk ends here.
@@ -375,21 +360,12 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     // position to the goal (out-of-world goals clamp to the
                     // nearest world point inside the resolver). The static
                     // obstacles are the mover's footprint-INFLATED candidates
-                    // (the Minkowski sum with the mover's half-extents): the
-                    // route keeps the walker's footprint clear of the
-                    // obstacles, mirroring the old cell grid's square-overlap
-                    // blocking; the contact model then owns dynamic encounters.
-                    let candidates = occupancy_candidates(&movers, &id);
-                    let self_half = movers
-                        .iter()
-                        .find(|m| m.id == id)
-                        .map(|m| m.half)
-                        .unwrap_or((0, 0));
-                    let obstacles: Vec<Vec<Poly>> = candidates
-                        .iter()
-                        .filter(|m| !m.moving)
-                        .map(|m| area::inflated(&m.areas, self_half.0, self_half.1))
-                        .collect();
+                    // (the Minkowski sum with the mover's half-extents — the
+                    // CollisionWorld service's obstacle query): the route
+                    // keeps the walker's footprint clear of the obstacles,
+                    // mirroring the old cell grid's square-overlap blocking;
+                    // the contact model then owns dynamic encounters.
+                    let obstacles = world.static_obstacles_for(&id);
                     let route = visibility::resolve_route((cx, cy), goal, &obstacles, &world_areas);
                     if route.is_empty() {
                         // Unreachable: noop-with-clear (documented in
@@ -401,7 +377,7 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     }
                 };
                 if rejoining {
-                    with_table(&table_key, |table| {
+                    world.with_table(|table| {
                         if let Some(w) = table.walkers.get_mut(&id) { w.rejoin = None; }
                     });
                 }
@@ -445,79 +421,31 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                     // (0, 0) fallback is an unreachable defensive default,
                     // not a silent under-inflation path.
                     debug_assert!(
-                        movers.iter().any(|m| m.id == id),
+                        world.mover(&id).is_some(),
                         "the advancing entity is a collision participant"
                     );
-                    let self_half = movers
-                        .iter()
-                        .find(|m| m.id == id)
-                        .map(|m| m.half)
-                        .unwrap_or((0, 0));
-                    let rects: Vec<area::Aabb> = occupancy_candidates(&movers, &id)
-                        .iter()
-                        .filter(|m| !m.moving)
-                        .filter_map(|m| m.aabb())
-                        .map(|a| area::Aabb {
-                            min_x: a.min_x - self_half.0,
-                            min_y: a.min_y - self_half.1,
-                            max_x: a.max_x + self_half.0,
-                            max_y: a.max_y + self_half.1,
-                        })
-                        .collect();
-                    let mut stepped = next;
-                    if let Some(t) = collision::swept_clamp_entry(cur, next, &rects) {
-                        // Clamp or doorstep hold (t = 0): the step stops at
-                        // the contact point (exact touching on the expanded
-                        // boundary; t = 0 holds at `cur` — no progress is
-                        // pooled and the route stays UNARRIVED while the
-                        // static holds the doorstep). The route stays
-                        // active — arrival fires only once the patch clears
-                        // (or the goal is reachable unobstructed).
-                        progress = progress.wrapping_add(area::unit(t * speed_q16 as f64));
-                        stepped = collision::swept_clamp_point(cur, next, t);
-                    } else {
-                        progress = unclamped_progress;
-                    }
-                    // Arrival — computed for BOTH branches so the intent is
-                    // explicit: the t = 0 hold stalls progress at the
-                    // doorstep (never arriving while the blocker holds) and
-                    // the forward clamp stops short of the route end, so in
-                    // practice arrival fires on the unclamped step only;
-                    // the uniform check keeps the Q16 residue semantics
-                    // honest should a clamped progress ever reach `total`.
-                    arrived = progress >= total;
-                    if arrived {
-                        // The ARRIVAL LANDING guard (the rest-on-patch
-                        // corner pin — collision::arrival_landing): a step
-                        // that ARRIVES while its unclamped end lands
-                        // strictly inside an expanded footprint would rest
-                        // the mover OVERLAPPING the static — the dead
-                        // schedule (arrival clears the route, reoccurAfterMs
-                        // sees active() absent) never advances again, so
-                        // the §3b slide can never correct the write. The
-                        // sweep misses exactly this chord: the corner-start
-                        // step (cur on the expanded rect's corner — the
-                        // penultimate forward clamp landing the mover there,
-                        // tmin == 0 on both axes) traversing into the rect
-                        // (tmax > 1 — the "short step" escape that assumes a
-                        // subsequent advance). Pull the landing back along
-                        // the chord to the last touching point: the goal-on-
-                        // patch click then rests on the doorstep instead of
-                        // the patch. No-op for clean arrivals (the end lies
-                        // clear) and for clamped landings (on the boundary).
-                        stepped = collision::arrival_landing(cur, stepped, &rects);
-                    } else if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
-                        // Decision 15: a next position outside the world
-                        // clamps to the nearest point of the world union.
-                        // The route is WORLD-AWARE now (the planner only
-                        // uses edges the world union fully covers — the
-                        // anti-flatten hardening), so this clamp is the
-                        // per-tick SAFETY NET for the documented transient
-                        // corner clip (a chord cutting a bend) and integer
-                        // rounding — not the primary guard. The clamped
-                        // step point lies on the cur-next chord, so the
-                        // world clamp is harmless there too.
-                        stepped = q;
+                    // The chord through the CollisionWorld service: swept
+                    // clamp (CCD) against the footprint-inflated static
+                    // rects + the arrival-landing guard when the step
+                    // ARRIVES (the progress reaches the route's arc total).
+                    let chord = world.resolve_chord(&id, cur, next, progress, speed_q16, Some(total));
+                    progress = chord.progress;
+                    let mut stepped = chord.position;
+                    arrived = chord.arrived;
+                    if !arrived {
+                        if let Some(q) = visibility::clamp_to_world(&world_areas, stepped) {
+                            // Decision 15: a next position outside the world
+                            // clamps to the nearest point of the world union.
+                            // The route is WORLD-AWARE now (the planner only
+                            // uses edges the world union fully covers — the
+                            // anti-flatten hardening), so this clamp is the
+                            // per-tick SAFETY NET for the documented transient
+                            // corner clip (a chord cutting a bend) and integer
+                            // rounding — not the primary guard. The clamped
+                            // step point lies on the cur-next chord, so the
+                            // world clamp is harmless there too.
+                            stepped = q;
+                        }
                     }
                     pos = stepped;
                     let route = entity.route_get_mut("module", &key);
@@ -555,7 +483,7 @@ pub fn install(ctx: &Context) -> rquickjs::Result<()> {
                 route.polyline.clear();
                 route.progress = 0;
                 entity.route_release_if_idle("module", &key);
-                with_table(&table_key, |table| {
+                world.with_table(|table| {
                     if let Some(w) = table.walkers.get_mut(&id) {
                         w.frozen = false;
                         w.cause = None;
@@ -772,9 +700,9 @@ mod tests {
     // ---- pathfinding extension bridge tests (plan phase 2) ----
 
     /// Install the host API + entity bridge and declare a 10x10 grid group
-    /// plus a unit at (0,0) with recording state callbacks. The pathfinding
-    /// blueprint carries the collision surface (the migrated shape): the
-    /// `entities` filter selects the grid + the unit, the board is the grid's
+    /// plus a unit at (0,0) with recording state callbacks. The collision
+    /// world carries the surface (the migrated shape): its `entities` filter
+    /// selects the grid + the unit, the board is the grid's
     /// declared area (a static that never blocks — the world rectangle), and
     /// the speed lambda feeds the per-tick rate. Returns after the setup eval;
     /// each test drives the extension ops through further evals.
@@ -786,18 +714,25 @@ mod tests {
             globalThis.goalEvents = [];
             globalThis.posEvents = [];
             globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
               ] },
+              // The footprint contract (decision 3): the unit registers a
+              // 2x2 footprint (half-extents 1 — no contact pair can form
+              // with it on these single-unit lanes).
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board])
+                .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => [])),
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(1),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
-                  .ifTrue(() => [globalThis.board]).or(() => []),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
               state: {
                 x: (e, n) => posEvents.push(['x', n.value]),
                 y: (e, n) => posEvents.push(['y', n.value]),
@@ -1025,17 +960,8 @@ mod tests {
             host.setEntity({id: host.string.of('frac')});
             globalThis.fbp = __pathfindingBlueprintFactory.create().pathfinding({
               key: 'froute', initial: {x: 0, y: 0},
-              entities: { or: [
-                { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
-                { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
-                { filters: [(e) => e.id.isContainingExactly(host.string.of('frac'))] },
-              ] },
               speed: () => host.number.of(1.5),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
-                  .ifTrue(() => [globalThis.board]).or(() => []),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
             });
             let fmut = __entityProxy('unit', true);
             let fview = fmut.withEffectExtensions({}, [fbp]).extensions.froute;
@@ -1210,18 +1136,22 @@ mod tests {
             host.setEntity({id: host.string.of('unit'), numberMap: {x: 0, y: 0}});
             globalThis.moveEvents = [];
             globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
               ] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board])
+                .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => [])),
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(2),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
-                  .ifTrue(() => [globalThis.board]).or(() => []),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
               state: {
                 isMoving: (e, n) => moveEvents.push(globalThis.__condToBool(n))
               }
@@ -1261,18 +1191,22 @@ mod tests {
             host.setEntity({id: host.string.of('unit'), numberMap: {x: 2, y: 1}});
             globalThis.stopEvents = [];
             globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
               ] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board])
+                .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => [])),
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(0),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
-                  .ifTrue(() => [globalThis.board]).or(() => []),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
               state: { isMoving: (e, n) => stopEvents.push(globalThis.__condToBool(n)) }
             });
             globalThis.ro = __entityProxy('unit');
@@ -1311,33 +1245,45 @@ mod tests {
             // 1x1 footprint, the unit nothing (it collides with nothing).
             function areaOf(e) {
               return e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
-                .or(() => e.id.isContainingExactly(host.string.of('rock')).ifTrue(() => [globalThis.rockArea]).or(() => []));
+                .or(() => e.id.isContainingExactly(host.string.of('rock')).ifTrue(() => [globalThis.rockArea])
+                  .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => [])));
             }
             function makeBp(key, blocks) {
               return __pathfindingBlueprintFactory.create().pathfinding({
                 key: key, initial: {x: 0, y: 0},
-                entities: { or: [
-                  { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
-                  { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
-                  { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
-                ] },
                 speed: () => host.number.of(1),
                 // The shared config never blocks (the board IS the world);
                 // the rock's verdict comes from its own stamped config.
-                collision: { getArea: areaOf, isStatic: () => host.condition.of(false) },
+                collision: globalThis.world,
               });
             }
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
+              entities: { or: [
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
+                { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
+              ] },
+              getArea: areaOf,
+              isStatic: () => host.condition.of(false),
+            });
             globalThis.bpBlock = makeBp('block', true);
             globalThis.bpPass = makeBp('pass', false);
-            // The rock's OWN collision config, stamped on the rock at view
+            // The rock's OWN collision world, stamped on the rock at view
             // build (the separately configured static pattern): blocking in
             // the first scenario, pass-through in the second.
             function makeRockBp(key, blocks) {
+              var rockWorld = __collisionBlueprintFactory.create().collision({
+                key: 'rock-world-' + key,
+                entities: { filters: [] },
+                getArea: () => [globalThis.rockArea],
+                isStatic: () => host.condition.of(blocks),
+              });
               return __pathfindingBlueprintFactory.create().pathfinding({
                 key: key, initial: {x: 2, y: 0},
-                entities: { filters: [] },
                 speed: () => host.number.of(1),
-                collision: { getArea: () => [globalThis.rockArea], isStatic: () => host.condition.of(blocks) },
+                collision: rockWorld,
               });
             }
             globalThis.makeRockBp = makeRockBp;
@@ -1388,23 +1334,32 @@ mod tests {
         ctx.with(|ctx| ctx.eval::<(), _>(r#"
             host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
             host.setEntity({id: host.string.of('unit'), numberMap: {x: 0, y: 0}});
+            // The rock (declared MID-WALK below) sits at (3, 0): with the
+            // unit's 2x2 footprint the first written step (1, 0) TOUCHES the
+            // rock's footprint (edge to edge, no strict overlap) — the
+            // re-resolve detours around the footprint-inflated rect 1..5 x
+            // -2..2 and the goal (6, 0) lands clear of the rock's x-band.
             globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
             globalThis.rockArea = globalThis.__areaFactory.create().fromRectangle(1, 1);
             globalThis.rockOn = true;
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
               ] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
+                .or(() => e.id.isContainingExactly(host.string.of('rock'))
+                  .ifTrue(() => globalThis.rockOn ? [globalThis.rockArea] : [])
+                  .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => []))),
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(1),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
-                  .or(() => e.id.isContainingExactly(host.string.of('rock'))
-                    .ifTrue(() => globalThis.rockOn ? [globalThis.rockArea] : []).or(() => [])),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
             });
             // The rock's OWN stamped config blocks (the rockAnchor pattern).
             globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
@@ -1413,7 +1368,7 @@ mod tests {
         "#)).unwrap();
         let walk = r#" {
             let view = mut.withEffectExtensions({}, [bp]).extensions.route;
-            view.setGoal({groupId: 'grid', x: 4, y: 0});
+            view.setGoal({groupId: 'grid', x: 6, y: 0});
             // One step on the direct lane (the rock does not exist yet).
             view.advance();
             if (__readEntity('unit').numberMap.x !== 1 || __readEntity('unit').numberMap.y !== 0)
@@ -1421,19 +1376,19 @@ mod tests {
             // The static is ADDED between advances: the entity declare bumps
             // the world generation; the driver's getArea stamp registers the
             // footprint (another bump).
-            host.setEntity({id: host.string.of('rock'), numberMap: {x: 2, y: 0}});
+            host.setEntity({id: host.string.of('rock'), numberMap: {x: 3, y: 0}});
             // The in-flight route is stale: the next advance re-resolves
             // around the new footprint — the walker leaves the lane and still
-            // arrives at (4, 0) without ever standing on the footprint.
+            // arrives at (6, 0) without ever standing on the footprint.
             let offLane = false;
             let onRock = false;
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 12; i++) {
                 view.advance();
                 const x = __readEntity('unit').numberMap.x;
                 const y = __readEntity('unit').numberMap.y;
                 if (y !== 0) offLane = true;
-                if (x === 2 && y === 0) onRock = true;
-                if (x === 4 && y === 0) break;
+                if (x === 3 && y === 0) onRock = true;
+                if (x === 6 && y === 0) break;
             }
             if (!offLane) throw Error('route did not re-resolve around the added static');
             if (onRock) throw Error('walked on the footprint');
@@ -1444,7 +1399,7 @@ mod tests {
             let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
             assert!(msg.is_empty(), "js: {}", msg);
         });
-        assert_eq!(unit_pos(&ctx), (4.0, 0.0));
+        assert_eq!(unit_pos(&ctx), (6.0, 0.0));
     }
 
     /// The generation pin (removed): the rock's footprint is REMOVED mid-walk
@@ -1467,20 +1422,24 @@ mod tests {
             globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
             globalThis.rockArea = globalThis.__areaFactory.create().fromRectangle(1, 1);
             globalThis.rockOn = true;
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
               ] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
+                .or(() => e.id.isContainingExactly(host.string.of('rock'))
+                  .ifTrue(() => globalThis.rockOn ? [globalThis.rockArea] : [])
+                  .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => []))),
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(1),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
-                  .or(() => e.id.isContainingExactly(host.string.of('rock'))
-                    .ifTrue(() => globalThis.rockOn ? [globalThis.rockArea] : []).or(() => [])),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
             });
             globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
             globalThis.__pfCollisionConfigs['rock'] = { isStatic: () => host.condition.of(true) };
@@ -1503,11 +1462,14 @@ mod tests {
             globalThis.rockOn = false;
             // The re-resolved route is the direct bearing from the detour
             // position: the off-lane offset COLLAPSES toward the lane (the
-            // old detour kept it or grew it) — two integer ticks reach the
-            // lane.
-            view.advance();
-            view.advance();
-            const y2 = __readEntity('unit').numberMap.y;
+            // old detour kept it or grew it) — the collapse lands within a
+            // few integer ticks.
+            let y2 = offY;
+            for (let i = 0; i < 6; i++) {
+                view.advance();
+                y2 = __readEntity('unit').numberMap.y;
+                if (Math.abs(y2) < Math.abs(offY)) break;
+            }
             if (Math.abs(y2) >= Math.abs(offY)) throw Error('route did not re-resolve straight: ' + offY + ' -> ' + y2);
             for (let i = 0; i < 6; i++) {
                 view.advance();
@@ -1544,20 +1506,24 @@ mod tests {
             globalThis.smallRock = globalThis.__areaFactory.create().fromRectangle(1, 1);
             globalThis.bigRock = globalThis.__areaFactory.create().fromRectangle(6, 4);
             globalThis.morphed = false;
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(2, 2);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('rock'))] },
               ] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
+                .or(() => e.id.isContainingExactly(host.string.of('rock'))
+                  .ifTrue(() => [globalThis.morphed ? globalThis.bigRock : globalThis.smallRock])
+                  .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.foot]).or(() => []))),
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(1),
-              collision: {
-                getArea: (e) => e.id.isContainingExactly(host.string.of('grid')).ifTrue(() => [globalThis.board])
-                  .or(() => e.id.isContainingExactly(host.string.of('rock'))
-                    .ifTrue(() => [globalThis.morphed ? globalThis.bigRock : globalThis.smallRock]).or(() => [])),
-                isStatic: () => host.condition.of(false),
-              },
+              collision: globalThis.world,
             });
             globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
             globalThis.__pfCollisionConfigs['rock'] = { isStatic: () => host.condition.of(true) };
@@ -1565,7 +1531,11 @@ mod tests {
         "#)).unwrap();
         let walk = r#" {
             let view = mut.withEffectExtensions({}, [bp]).extensions.route;
-            view.setGoal({groupId: 'grid', x: 4, y: 0});
+            // The goal (4, 4) sits ABOVE the wide rock's contact band (the
+            // 6x4 footprint inflated by the unit's half-extents spans
+            // -2..6 x -3..3): the re-resolved route climbs out of the
+            // small-rock detour and lands clear of it.
+            view.setGoal({groupId: 'grid', x: 4, y: 4});
             // Walk until the detour around the SMALL rock is established.
             let smallY = 0;
             for (let i = 0; i < 3; i++) {
@@ -1576,7 +1546,7 @@ mod tests {
             if (smallY === 0) throw Error('no detour before the morph');
             // The footprint MORPHS between advances (2x2 -> 6x4): the area
             // change bumps the generation and the stale route force-re-resolves
-            // around the WIDER footprint — the excursion deepens below the
+            // around the WIDER footprint — the excursion deepens past the
             // small-rock detour within three integer ticks.
             globalThis.morphed = true;
             view.advance();
@@ -1585,11 +1555,11 @@ mod tests {
             const bigY = __readEntity('unit').numberMap.y;
             if (Math.abs(bigY) <= Math.abs(smallY))
                 throw Error('morph did not re-resolve wider: ' + smallY + ' -> ' + bigY);
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 14; i++) {
                 view.advance();
-                if (__readEntity('unit').numberMap.x === 4 && __readEntity('unit').numberMap.y === 0) break;
+                if (__readEntity('unit').numberMap.x === 4 && __readEntity('unit').numberMap.y === 4) break;
             }
-            if (__readEntity('unit').numberMap.x !== 4 || __readEntity('unit').numberMap.y !== 0) throw Error('arrival');
+            if (__readEntity('unit').numberMap.x !== 4 || __readEntity('unit').numberMap.y !== 4) throw Error('arrival');
         }"#;
         ctx.with(|ctx| {
             let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
@@ -1597,7 +1567,7 @@ mod tests {
             let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
             assert!(msg.is_empty(), "js: {}", msg);
         });
-        assert_eq!(unit_pos(&ctx), (4.0, 0.0));
+        assert_eq!(unit_pos(&ctx), (4.0, 4.0));
     }
 
     /// The release-tick pin: when the cause contact prunes, the holder
@@ -1637,15 +1607,20 @@ mod tests {
                 .or(() => e.id.isContainingExactly(host.string.of('unit')).ifTrue(() => [globalThis.unitArea])
                   .or(() => [globalThis.blockerArea]));
             }
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('unit'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('blocker'))] },
               ] },
+              getArea: areaOf,
+              isStatic: () => host.condition.of(false),
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(10),
-              collision: { getArea: areaOf, isStatic: () => host.condition.of(false) },
+              collision: globalThis.world,
             });
             globalThis.mut = __entityProxy('unit', true);
         "#)).unwrap();
@@ -1781,11 +1756,14 @@ mod tests {
             const filters = [{ filters: [(e) => e.id.isContainingExactly(host.string.of('map'))] },
               { filters: [(e) => e.id.isContainingExactly(host.string.of('mcv'))] }];
             GOLDENS.forEach((g, i) => filters.push({ filters: [(e) => e.id.isContainingExactly(host.string.of('resource-' + i))] }));
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world', entities: { or: filters },
+              getArea: areaOf, isStatic: isStaticOf,
+            });
             globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
               key: 'route', initial: {x: 0, y: 0},
-              entities: { or: filters },
               speed: () => host.number.of(103),
-              collision: { getArea: areaOf, isStatic: isStaticOf },
+              collision: globalThis.world,
             });
             globalThis.mut = __entityProxy('mcv', true);
             globalThis.hist = [];
@@ -1844,15 +1822,19 @@ mod tests {
                 .or(() => e.id.isContainingExactly(host.string.of('map')).ifTrue(() => host.condition.of(false))
                   .or(() => host.condition.of(true)));
             }
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
-              key: 'route', initial: {x: 0, y: 0},
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
               entities: { or: [
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('map'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('mcv'))] },
                 { filters: [(e) => e.id.isContainingExactly(host.string.of('resource-0'))] },
               ] },
+              getArea: areaOf, isStatic: isStaticOf,
+            });
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'route', initial: {x: 0, y: 0},
               speed: () => host.number.of(103),
-              collision: { getArea: areaOf, isStatic: isStaticOf },
+              collision: globalThis.world,
             });
             globalThis.mut = __entityProxy('mcv', true);
             globalThis.hist = [];
@@ -2039,15 +2021,19 @@ mod tests {
                 .or(() => e.id.isContainingExactly(host.string.of('map')).ifTrue(() => host.condition.of(false))
                   .or(() => host.condition.of(true)));
             }}
-            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({{
-              key: 'route', initial: {{x: 0, y: 0}},
+            globalThis.world = __collisionBlueprintFactory.create().collision({{
+              key: 'world',
               entities: {{ or: [
                 {{ filters: [(e) => e.id.isContainingExactly(host.string.of('map'))] }},
                 {{ filters: [(e) => e.id.isContainingExactly(host.string.of('mcv'))] }},
                 {{ filters: [(e) => e.id.isContainingExactly(host.string.of('resource-0'))] }},
               ] }},
+              getArea: areaOf, isStatic: isStaticOf,
+            }});
+            globalThis.bp = __pathfindingBlueprintFactory.create().pathfinding({{
+              key: 'route', initial: {{x: 0, y: 0}},
               speed: () => host.number.of(103),
-              collision: {{ getArea: areaOf, isStatic: isStaticOf }},
+              collision: globalThis.world,
             }});
             globalThis.mut = __entityProxy('mcv', true);
             globalThis.hist = [];
@@ -2198,5 +2184,467 @@ mod tests {
                 fx, fy, px, py
             );
         }
+    }
+    // ---- the standalone collision extension (feature/collision-extension) ----
+
+    /// The MoveToWalk + OverlapsRead pins (Stage_35 StandaloneCollision at
+    /// the runtime level): the collision world stands ALONE (decision 12 —
+    /// the collision family is query + contact; movement is
+    /// pathfinding-only), so the movement half rides a MINIMAL pathfinding
+    /// declaration (setGoal + advance) over the SAME collision world. A
+    /// clear chord walks to its goal and lands EXACTLY (arrival); a chord
+    /// crossing a rock face GLIDES with the normal clamped to touching (no
+    /// strict overlap tick); a mover overlapping another unit BUMPS and
+    /// holds (the documented contact) with `overlaps()` reporting each
+    /// other's id — in EVERY phase, the read-only view included — and
+    /// clearing after the contact resolves. The collision view is
+    /// ALL-READ (the four read ops, no mutation op in any phase).
+    /// The bump half: the chord (10,0) -> (30,0) starts INSIDE the
+    /// blocker's expanded rect — the arrival-landing guard rests the
+    /// landing at the start (the chord never lands; the contact stands).
+    #[test]
+    fn collision_standalone_world_walks_glides_and_reports_overlaps() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            const idF = (id) => ({ filters: [(e) => e.id.isContainingExactly(host.string.of(id))] });
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('walker-c'), numberMap: {x: 0, y: 0}});
+            host.setEntity({id: host.string.of('walker-d'), numberMap: {x: 10, y: 0}});
+            host.setEntity({id: host.string.of('walker-e'), numberMap: {x: 0, y: 40}});
+            host.setEntity({id: host.string.of('walker-f'), numberMap: {x: 0, y: -40}});
+            host.setEntity({id: host.string.of('rock'), numberMap: {x: 100, y: 0}});
+            globalThis.board = globalThis.__areaFactory.create().fromBoundingPoints([[-100,-80],[200,-80],[200,80],[-100,80]]);
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
+              entities: { or: [idF('grid'), idF('walker-c'), idF('walker-d'), idF('walker-e'), idF('walker-f'), idF('rock')] },
+              // The board is the walk world (never blocks); every other
+              // participant is a contactable static (the default verdict).
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board]).or(() => [globalThis.foot]),
+              isStatic: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => host.condition.of(false)).or(() => host.condition.of(true)),
+            });
+            // The minimal pathfinding declaration over the SAME collision
+            // world (decision 12 — movement is pathfinding-only): one
+            // declaration, per-entity route stores, the config speed
+            // lambda commits the stepped positions.
+            globalThis.pf = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'walk', initial: {x: 0, y: 0},
+              speed: () => host.number.of(400),
+              collision: globalThis.world,
+              state: {
+                x: (e, n) => e.number_map.put('x', () => n),
+                y: (e, n) => e.number_map.put('y', () => n),
+              },
+            });
+        "#)).unwrap();
+
+        // (1) walker-f: the DIRECT chord — the corner-clip chords of the
+        // rock / walker-c / walker-d inflated rects leave the step clear
+        // (no rect holds the step END), and the landing is the goal
+        // EXACTLY (the arrival).
+        ctx.with(|ctx| {
+            let walk = r#" {
+            let wf = __entityProxy('walker-f', true).withEffectExtensions({}, [pf]).extensions.walk;
+            wf.setGoal({groupId: 'grid', x: 200, y: 40});
+            wf.advance();
+            if (__readEntity('walker-f').numberMap.x !== 200 || __readEntity('walker-f').numberMap.y !== 40)
+                throw Error('direct landing ' + __readEntity('walker-f').numberMap.x + ',' + __readEntity('walker-f').numberMap.y);
+        }"#;
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+
+        // (2) walker-e: the GLIDE — the chord (0,40) -> (110,8) forward-
+        // entries the rock's expanded rect (68..132 x -32..32) (the end
+        // rests strictly inside it): the normal component clamps to the
+        // exact touching value (x = 68) while the tangent keeps its
+        // progress (y = round(40 - 68/110 * 32) = 20) — the landing
+        // TOUCHES the rock's west face, never strictly overlaps.
+        ctx.with(|ctx| {
+            let walk = r#" {
+            let we = __entityProxy('walker-e', true).withEffectExtensions({}, [pf]).extensions.walk;
+            we.setGoal({groupId: 'grid', x: 110, y: 8});
+            we.advance();
+            let x = __readEntity('walker-e').numberMap.x;
+            let y = __readEntity('walker-e').numberMap.y;
+            if (x !== 68 || y !== 20) throw Error('glide clamp ' + x + ',' + y);
+            // The footprint (52..84) touches the rock's west face (84) —
+            // exact-integer touching, no strict-overlap tick.
+            if (x + 16 !== 84) throw Error('the glide does not touch the face');
+        }"#;
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+
+        // (3) walker-d overlapping walker-c at the snapshot: the chord
+        // (10,0) -> (30,0) starts inside c's expanded rect — the guard
+        // rests d at (10,0) (the chord never lands) and `overlaps()`
+        // reports each other's id in EVERY phase (the read-only view
+        // included); the collision view is ALL-READ (no mutation op in
+        // any phase — decision 12); after the contact resolves (c's
+        // stamp flips non-contactable) the read clears and d walks its
+        // chord.
+        ctx.with(|ctx| {
+            let walk = r#" {
+            let wd = __entityProxy('walker-d', true).withEffectExtensions({}, [pf]).extensions.walk;
+            wd.setGoal({groupId: 'grid', x: 30, y: 0});
+            wd.advance();
+            // The hold: the guard rested d at its start (the chord never
+            // landed — the contact stands).
+            if (__readEntity('walker-d').numberMap.x !== 10) throw Error('bump hold ' + __readEntity('walker-d').numberMap.x);
+            let names = (list) => { const out = []; list.forEach((e) => out.push(String(e.id))); return out.join(','); };
+            let dv = __entityProxy('walker-d').withEffectExtensions({}, [world]).extensions.world;
+            let roView = __entityProxy('walker-d').withReadOnlyExtensions([world]).extensions.world;
+            let acView = __entityProxy('walker-d').withActionExtensions({}, [world]).extensions.world;
+            if (typeof roView.overlaps !== 'function' || typeof acView.overlaps !== 'function' || typeof dv.overlaps !== 'function')
+                throw Error('overlaps read ops in every phase');
+            // The family is ALL-READ: the effect view carries the four read
+            // ops and NO mutation op (decision 12).
+            if (roView.moveTo || acView.moveTo || dv.moveTo) throw Error('the collision family has no mutation ops');
+            if (names(roView.overlaps()) !== 'walker-c') throw Error('ro overlaps ' + names(roView.overlaps()));
+            if (names(dv.overlaps()) !== 'walker-c') throw Error('d overlaps');
+            let cn = names(__entityProxy('walker-c').withReadOnlyExtensions([world]).extensions.world.overlaps());
+            if (cn !== 'walker-d') throw Error('c overlaps ' + cn);
+            // The contact resolves: c flips non-contactable (its own
+            // stamped verdict); the cause contact prunes and the read
+            // clears (the re-resolved chord walks d to its goal).
+            globalThis.__pfCollisionConfigs = globalThis.__pfCollisionConfigs || {};
+            globalThis.__pfCollisionConfigs['walker-c'] = { isStatic: () => host.condition.of(false) };
+            for (let t = 0; t < 5; t++) wd.advance();
+            if (__readEntity('walker-d').numberMap.x !== 30) throw Error('released walk ' + __readEntity('walker-d').numberMap.x);
+            if (names(roView.overlaps()) !== '') throw Error('overlaps cleared ' + names(roView.overlaps()));
+        }"#;
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+    }
+
+    /// The footprint contract (decision 3): a mover whose `getArea` returns
+    /// an empty list registers NO area — the first `advance()` (a pathfinding
+    /// declaration consuming the world) throws the decision-3 error naming
+    /// the mover id and the collision instance key.
+    #[test]
+    fn collision_footprint_contract_fails_fast() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        let expected = "runtime.extensions: collision \"world-ghost\": mover \"ghost\" registers no area (getArea) — every mover needs a footprint";
+        ctx.with(|ctx| ctx.eval::<(), _>(format!(r#"
+            const idF = (id) => ({{ filters: [(e) => e.id.isContainingExactly(host.string.of(id))] }});
+            host.setEntity({{id: host.string.of('grid'), entityListMap: {{members: []}}}});
+            host.setEntity({{id: host.string.of('ghost'), numberMap: {{x: 0, y: 0}}}});
+            globalThis.board = globalThis.__areaFactory.create().fromRectangle(14, 14);
+            // The world registers the board on the grid and NOTHING on the
+            // ghost (the footprint-less mover).
+            globalThis.ghostWorld = __collisionBlueprintFactory.create().collision({{
+              key: 'world-ghost',
+              entities: {{ or: [idF('grid'), idF('ghost')] }},
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board]).or(() => []),
+            }});
+        "#))).unwrap();
+        // The pathfinding advance() consuming the world throws.
+        ctx.with(|ctx| {
+            let walk = r#" {
+                let pf = __pathfindingBlueprintFactory.create().pathfinding({
+                  key: 'ghost-route', initial: {x: 0, y: 0},
+                  speed: () => host.number.of(1),
+                  collision: globalThis.ghostWorld,
+                });
+                let ops = __entityProxy('ghost', true).withEffectExtensions({}, [pf]).extensions['ghost-route'];
+                ops.setGoal({groupId: 'grid', x: 5, y: 0});
+                ops.advance();
+            }"#;
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert_eq!(msg, expected, "advance");
+        });
+    }
+
+    /// SharedWorld/TwoRoutersOneWorld (decision 2): TWO pathfinding
+    /// declarations (different keys, different route stores) on ONE
+    /// collision world share the contact table — the follower's chord bumps
+    /// the LEADER (a different declaration's mover): the follower freezes
+    /// (the closer), the leader keeps walking, the contact prunes on
+    /// separation and the follower releases (bump-wait-release ACROSS
+    /// instances). The `overlaps()` read — keyed by the collision world,
+    /// reachable from the collision extension view — reports the
+    /// cross-declaration contact while the pair is frozen.
+    #[test]
+    fn collision_two_routers_share_one_world_bump_wait_release() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            const idF = (id) => ({ filters: [(e) => e.id.isContainingExactly(host.string.of(id))] });
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
+            host.setEntity({id: host.string.of('leader'), numberMap: {x: 40, y: 0}});
+            host.setEntity({id: host.string.of('follower'), numberMap: {x: 0, y: 0}});
+            globalThis.board = globalThis.__areaFactory.create().fromBoundingPoints([[-40,-40],[240,-40],[240,60],[-40,60]]);
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            // ONE collision world for BOTH declarations.
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+              key: 'world',
+              entities: { or: [idF('grid'), idF('leader'), idF('follower')] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board]).or(() => [globalThis.foot]),
+              isStatic: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => host.condition.of(false)).or(() => host.condition.of(true)),
+            });
+            // TWO pathfinding declarations on the shared world: the leader
+            // crawls (1 unit/tick) on the y=0 lane while the follower cuts
+            // diagonally to (24, 40) — its chords bump the leader (a
+            // different declaration's mover) across ticks (the wait), the
+            // leader's slow separation prunes the contacts (the release).
+            globalThis.leadBp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'lead', initial: {x: 40, y: 0},
+              speed: () => host.number.of(1), collision: globalThis.world,
+            });
+            globalThis.followBp = __pathfindingBlueprintFactory.create().pathfinding({
+              key: 'follow', initial: {x: 0, y: 0},
+              speed: () => host.number.of(12), collision: globalThis.world,
+            });
+        "#)).unwrap();
+        let walk = r#" {
+            let lv = __entityProxy('leader', true).withEffectExtensions({}, [leadBp]).extensions.lead;
+            let fv = __entityProxy('follower', true).withEffectExtensions({}, [followBp]).extensions.follow;
+            lv.setGoal({groupId: 'grid', x: 80, y: 0});
+            fv.setGoal({groupId: 'grid', x: 24, y: 40});
+            const names = (list) => { const out = []; list.forEach((e) => out.push(String(e.id))); return out.join(','); };
+            let sawOverlap = false;
+            let waited = false;
+            let lastX = -999;
+            for (let t = 0; t < 60; t++) {
+                lv.advance();
+                fv.advance();
+                const x = __readEntity('follower').numberMap.x;
+                const ov = names(__entityProxy('follower').withReadOnlyExtensions([world]).extensions.world.overlaps());
+                if (ov === 'leader') sawOverlap = true;
+                if (x === lastX && sawOverlap) waited = true;
+                lastX = x;
+                if (__readEntity('follower').numberMap.x === 24 && __readEntity('follower').numberMap.y === 40
+                    && __readEntity('leader').numberMap.x === 80) break;
+            }
+            if (!sawOverlap) throw Error('the follower never reported the leader contact');
+            if (!waited) throw Error('the follower never held (bump-wait)');
+            if (__readEntity('follower').numberMap.x !== 24 || __readEntity('follower').numberMap.y !== 40
+                || __readEntity('leader').numberMap.x !== 80)
+                throw Error('final positions ' + __readEntity('follower').numberMap.x + ',' + __readEntity('follower').numberMap.y
+                  + ' / ' + __readEntity('leader').numberMap.x);
+        }"#;
+        ctx.with(|ctx| {
+            let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", walk);
+            ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+            let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+            assert!(msg.is_empty(), "js: {}", msg);
+        });
+    }
+
+    /// PolicyKnobs/MaxPassesOne (decision 7): `resolve: { maxPasses: 1 }`
+    /// caps the §3b pair-resolution passes per tick — ONE pair resolves per
+    /// tick; the default (4) resolves BOTH the crossing glide and the
+    /// head-on deadlock in ONE tick. The scene: `a` crosses `b` (the glide
+    /// pair — the slide clears the overlap, so a LATER pass can collect the
+    /// next pair) and `d`/`e` meet head-on (the deadlock pair — both freeze)
+    /// at the SAME tick: with the default cap both resolve in the tick; with
+    /// maxPasses 1 only the glide resolves and d/e keep stepping one more
+    /// tick before the deadlock freezes them.
+    #[test]
+    fn collision_max_passes_knob_feeds_the_pipeline() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('a'), numberMap: {x: 0, y: 0}});
+            host.setEntity({id: host.string.of('b'), numberMap: {x: 40, y: -10}});
+            host.setEntity({id: host.string.of('d'), numberMap: {x: 60, y: 40}});
+            host.setEntity({id: host.string.of('e'), numberMap: {x: 100, y: 40}});
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}});
+            // The walk world: the board covers every route (all four units
+            // are movers — none enters the planner obstacle set) — the board
+            // never blocks.
+            globalThis.board = globalThis.__areaFactory.create().fromBoundingPoints([[-320,-80],[320,-80],[320,240],[-320,240]]);
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            // The default-passes world and the maxPasses-1 world (two
+            // separate contact tables; the SAME scene shape).
+            const mkWorld = (key, resolve) => __collisionBlueprintFactory.create().collision({
+              key: key, entities: { filters: [] },
+              getArea: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => [globalThis.board]).or(() => [globalThis.foot]),
+              isStatic: (e) => e.id.isContainingExactly(host.string.of('grid'))
+                .ifTrue(() => host.condition.of(false)).or(() => host.condition.of(true)),
+              resolve: resolve,
+            });
+            globalThis.world4 = mkWorld('w4', undefined);
+            globalThis.world1 = mkWorld('w1', { maxPasses: 1 });
+            const mkBp = (key, world) => __pathfindingBlueprintFactory.create().pathfinding({
+              key: key, initial: {x: 0, y: 0},
+              speed: () => host.number.of(10), collision: world,
+            });
+            globalThis.bp4 = mkBp('q4', globalThis.world4);
+            globalThis.bp1 = mkBp('q1', globalThis.world1);
+        "#)).unwrap();
+        // One scene: a crosses b (northbound vs westbound — the GLIDE pair,
+        // the slide clears the overlap so a LATER pass can collect the next
+        // pair); d/e meet head-on (the BUMP pair — at the deadlock tick the
+        // closer d freezes). Returns (d at iteration 2, d final).
+        let run_scene = |ctx: &rquickjs::Context, bp_key: &str| -> (i64, i64) {
+            let script = format!(r#" {{
+                host.setEntity({{id: host.string.of('a'), numberMap: {{x: 0, y: 0}}}});
+                host.setEntity({{id: host.string.of('b'), numberMap: {{x: 40, y: -10}}}});
+                host.setEntity({{id: host.string.of('d'), numberMap: {{x: 60, y: 40}}}});
+                host.setEntity({{id: host.string.of('e'), numberMap: {{x: 100, y: 40}}}});
+                let av = __entityProxy('a', true).withEffectExtensions({{}}, [bp{key}]).extensions['q{key}'];
+                let bv = __entityProxy('b', true).withEffectExtensions({{}}, [bp{key}]).extensions['q{key}'];
+                let dv = __entityProxy('d', true).withEffectExtensions({{}}, [bp{key}]).extensions['q{key}'];
+                let ev = __entityProxy('e', true).withEffectExtensions({{}}, [bp{key}]).extensions['q{key}'];
+                av.setGoal({{groupId: 'g', x: 0, y: 200}});
+                bv.setGoal({{groupId: 'g', x: -200, y: -10}});
+                dv.setGoal({{groupId: 'g', x: 300, y: 40}});
+                ev.setGoal({{groupId: 'g', x: -300, y: 40}});
+                for (let t = 0; t < 10; t++) {{
+                    av.advance(); bv.advance(); dv.advance(); ev.advance();
+                    if (t === 1) globalThis.__mid = __readEntity('d').numberMap.x;
+                }}
+                globalThis.__result = [globalThis.__mid, __readEntity('d').numberMap.x];
+            }}"#, key = bp_key);
+            ctx.with(|ctx| {
+                let wrapped = format!("try {{ {} }} catch (e) {{ globalThis.__lastErr = String(e && e.message || e); }}", script);
+                ctx.eval::<(), _>(wrapped.as_str()).unwrap();
+                let msg: String = ctx.eval("globalThis.__lastErr || ''").unwrap();
+                assert!(msg.is_empty(), "js: {}", msg);
+            });
+            let v: Vec<i64> = ctx.with(|ctx| ctx.eval("globalThis.__result").unwrap());
+            (v[0], v[1])
+        };
+        // The default (4 passes): at the contact tick the glide resolves in
+        // pass 1 and the (d,e) bump in pass 2 — d FREEZES at 70 (the
+        // iteration-2 hold); e's later separation prunes the contact and d
+        // resumes (final 100).
+        let default = run_scene(&ctx, "4");
+        assert_eq!(default, (70, 100), "the default cap resolves the glide and the bump in one tick");
+        // maxPasses 1: only the glide resolves per tick — the (d,e) bump is
+        // deferred a tick; d steps one further (80 at iteration 2, the
+        // frozen hold of the default scene) before the contact resolves and
+        // d resumes.
+        let knobbed = run_scene(&ctx, "1");
+        assert_eq!(knobbed, (80, 120), "maxPasses 1 defers the bump by a tick");
+    }
+
+    #[test]
+    fn collision_area_query_ops_read_from_the_view() {
+        let _guard = crate::state::test_lock();
+        crate::state::clear_state();
+        let rt = crate::js_runtime::create_runtime().unwrap();
+        let ctx = crate::js_runtime::create_context(&rt).unwrap();
+        crate::js_host_api::install_host_api(&ctx).unwrap();
+        install(&ctx).unwrap();
+        ctx.with(|ctx| ctx.eval::<(), _>(r#"
+            host.setEntity({id: host.string.of('grid'), entityListMap: {members: []}, numberMap: {x: 0, y: 0}});
+            host.setEntity({id: host.string.of('mover'), numberMap: {x: 100, y: 100}});
+            host.setEntity({id: host.string.of('rock-a'), numberMap: {x: 140, y: 100}});
+            host.setEntity({id: host.string.of('rock-b'), numberMap: {x: 140, y: 140}});
+            globalThis.foot = globalThis.__areaFactory.create().fromRectangle(32, 32);
+            globalThis.world = __collisionBlueprintFactory.create().collision({
+                key: 'w1',
+                entities: { or: [
+                    { filters: [(e) => e.id.isContainingExactly(host.string.of('grid'))] },
+                    { filters: [(e) => e.id.isContainingExactly(host.string.of('mover'))] },
+                    { filters: [(e) => e.id.isContainingExactly(host.string.of('rock-a'))] },
+                    { filters: [(e) => e.id.isContainingExactly(host.string.of('rock-b'))] },
+                ] },
+                getArea: () => [globalThis.foot],
+                isStatic: () => host.condition.of(false),
+            });
+            var v = __entityProxy('mover').withReadOnlyExtensions([globalThis.world]).extensions.w1;
+            // A 60x60 query centred at the mover (100,100): world 70..130 x
+            // 70..130 — rock-a (124..156 x 84..116) AND rock-b (124..156 x
+            // 124..156) overlap it.
+            var q = globalThis.__areaFactory.create().fromBoundingPoints([[-30, -30], [30, -30], [30, 30], [-30, 30]]);
+            // The FAST query: strict-interior overlap with ANY registered
+            // area of ANY participant (the mover's own footprint excluded).
+            globalThis.__anyHit = globalThis.__condToBool(v.overlapsAny(q));
+            // The condition shape: ifTrue/or branches.
+            globalThis.__anyBranch = v.overlapsAny(q).ifTrue(function () { return 'yes'; })
+                .or(function () { return 'no'; });
+            // TOUCHING is NOT overlap: the query's east edge exactly on
+            // rock-a's west face (x = 124) — world 70..124 x 70..130.
+            var qTouch = globalThis.__areaFactory.create().fromBoundingPoints([[-30, -30], [24, -30], [24, 30], [-30, 30]]);
+            globalThis.__touchHit = globalThis.__condToBool(v.overlapsAny(qTouch));
+            // The FIRST overlap: rock-a (sorted participant id, before
+            // rock-b); the intersection (124..130 x 84..116) world =
+            // (24,-16)..(30,16) mover-local (centre-anchored, the live x/y
+            // subtracted).
+            var firstPts = null;
+            var firstSize = null;
+            v.overlapArea(q).ifPresent(function (a) {
+                firstPts = JSON.stringify(a.__points.slice().sort(function (x, y) {
+                    return (x[0] - y[0]) || (x[1] - y[1]);
+                }));
+                firstSize = JSON.stringify(a.getSize());
+            });
+            globalThis.__first = firstPts;
+            globalThis.__firstSize = firstSize;
+            // The id list (decision 11): the 60x60 query overlaps rock-a AND
+            // rock-b — the deduped, id-ascending list (the mover's own
+            // footprint excluded).
+            var entOut = [];
+            v.overlappingEntities(q).forEach(function (m) { entOut.push(String(m)); });
+            globalThis.__entitiesInArea = JSON.stringify(entOut);
+            // Free: none (isPresent false) — the query at world -80..-50 is
+            // clear of the grid's (-16..16) area, the mover's own (excluded)
+            // and both rocks.
+            var qFree = globalThis.__areaFactory.create().fromBoundingPoints([[-180, -180], [-150, -180], [-150, -150], [-180, -150]]);
+            globalThis.__freeEmpty = !globalThis.__condToBool(v.overlapArea(qFree).isPresent());
+            // The query follows the LIVE x/y: move the mover to (200,100) —
+            // the query world shifts +100 and rock-a (124..156) is clear.
+            host.setEntity({id: host.string.of('mover'), numberMap: {x: 200, y: 100}});
+            var v2 = __entityProxy('mover').withReadOnlyExtensions([globalThis.world]).extensions.w1;
+            globalThis.__movedHit = globalThis.__condToBool(v2.overlapsAny(q));
+        "#)).unwrap();
+        let any_hit: bool = ctx.with(|ctx| ctx.eval("globalThis.__anyHit").unwrap());
+        let any_branch: String = ctx.with(|ctx| ctx.eval("globalThis.__anyBranch").unwrap());
+        let touch_hit: bool = ctx.with(|ctx| ctx.eval("globalThis.__touchHit").unwrap());
+        let first: String = ctx.with(|ctx| ctx.eval("globalThis.__first").unwrap());
+        let first_size: String = ctx.with(|ctx| ctx.eval("globalThis.__firstSize").unwrap());
+        let entities_in_area: String = ctx.with(|ctx| ctx.eval("globalThis.__entitiesInArea").unwrap());
+        let free_empty: bool = ctx.with(|ctx| ctx.eval("globalThis.__freeEmpty").unwrap());
+        let moved_hit: bool = ctx.with(|ctx| ctx.eval("globalThis.__movedHit").unwrap());
+        assert!(any_hit);
+        assert_eq!(any_branch, "yes");
+        // Touching (edge-on-edge) is NOT overlap.
+        assert!(!touch_hit);
+        // The exact intersection vertices (sorted) + the local-frame size.
+        assert_eq!(first, "[[24,-16],[24,16],[30,-16],[30,16]]");
+        assert_eq!(first_size, "{\"width\":6,\"height\":32}");
+        // The id list (decision 11): rock-a + rock-b, sorted + deduped.
+        assert_eq!(entities_in_area, "[\"rock-a\",\"rock-b\"]");
+        // Free: none.
+        assert!(free_empty);
+        // The query translated by the live x/y.
+        assert!(!moved_hit);
     }
 }

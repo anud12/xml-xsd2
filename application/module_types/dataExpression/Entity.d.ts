@@ -7,21 +7,27 @@ import {EntityFilter} from "../EntityFilter";
 import {ConditionReadOnlyExpression} from "../primitives/conditionExpression";
 import {EventApplyContext, EventPrepareContext} from "./Effect";
 import {ActionContext} from "./action/common";
-import {Vector2Blueprint, Vector2ReadOnlyExtensionExpression, Vector2EffectExtensionExpression, PathfindingBlueprint, PathfindingReadOnlyExtensionExpression, PathfindingEffectExtensionExpression, EntityExtensionsView} from "./entityExtensions";
+import {Vector2Blueprint, Vector2ReadOnlyExtensionExpression, Vector2EffectExtensionExpression, EntityExtensionsView} from "./entityExtensions";
+import {PathfindingBlueprint, PathfindingReadOnlyExtensionExpression, PathfindingEffectExtensionExpression} from "./pathfindingExtensions";
+import {CollisionBlueprint, CollisionReadOnlyExtensionExpression} from "./collisionExtensions";
 
-/** Any runtime extension blueprint family (see entityExtensions.d.ts). */
-export type ExtensionBlueprint = Vector2Blueprint | PathfindingBlueprint;
+/** Any runtime extension blueprint family (see entityExtensions.d.ts and the per-family collisionExtensions.d.ts / pathfindingExtensions.d.ts). */
+export type ExtensionBlueprint = Vector2Blueprint | PathfindingBlueprint | CollisionBlueprint;
 
 /**
  * Per-family ops map: pathfinding blueprints (tagged `__family: 'pathfinding'`)
- * resolve to the pathfinding ops; every other blueprint — vector2 and legacy
- * manual ones — keeps the vector2 ops unchanged. No family has action-phase
- * mutation ops (actions only emit effects): the action view carries the read
- * ops of its family.
+ * resolve to the pathfinding ops; collision blueprints (tagged
+ * `__family: 'collision'`) resolve to the collision ops; every other
+ * blueprint — vector2 and legacy manual ones — keeps the vector2 ops
+ * unchanged. No family has action-phase mutation ops (actions only emit
+ * effects): the action view carries the read ops of its family. The
+ * COLLISION family is all-read in every phase (decision 12 — collision is
+ * query + contact; movement is pathfinding-only), so its effect view carries
+ * the same read-only ops type.
  */
-export type ReadOnlyExtensionOpsFor<B extends ExtensionBlueprint> = B extends PathfindingBlueprint ? PathfindingReadOnlyExtensionExpression : Vector2ReadOnlyExtensionExpression;
-export type EffectExtensionOpsFor<B extends ExtensionBlueprint> = B extends PathfindingBlueprint ? PathfindingEffectExtensionExpression : Vector2EffectExtensionExpression;
-export type ActionExtensionOpsFor<B extends ExtensionBlueprint> = B extends PathfindingBlueprint ? PathfindingReadOnlyExtensionExpression : Vector2ReadOnlyExtensionExpression;
+export type ReadOnlyExtensionOpsFor<B extends ExtensionBlueprint> = B extends CollisionBlueprint ? CollisionReadOnlyExtensionExpression : B extends PathfindingBlueprint ? PathfindingReadOnlyExtensionExpression : Vector2ReadOnlyExtensionExpression;
+export type EffectExtensionOpsFor<B extends ExtensionBlueprint> = B extends CollisionBlueprint ? CollisionReadOnlyExtensionExpression : B extends PathfindingBlueprint ? PathfindingEffectExtensionExpression : Vector2EffectExtensionExpression;
+export type ActionExtensionOpsFor<B extends ExtensionBlueprint> = B extends CollisionBlueprint ? CollisionReadOnlyExtensionExpression : B extends PathfindingBlueprint ? PathfindingReadOnlyExtensionExpression : Vector2ReadOnlyExtensionExpression;
 
 export type EntityExpressionApi = {
   /** Create an empty entity builder */

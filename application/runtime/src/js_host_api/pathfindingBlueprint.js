@@ -9,15 +9,23 @@
  * across families and instances at list level).
  *
  * Collision surface (stamped onto the blueprint):
- *   - `entities` (REQUIRED) — the world's total participant set as a filter
- *     expression (plain object with exactly one of filters/and/or/not, each
- *     array-valued; mirrors the __normalizeEntityFilter contract);
  *   - `speed` (REQUIRED) — `(entity) => NumberReadOnlyExpression`, the
  *     per-tick rate source (no default, no silent fallback);
- *   - `collision` (optional) — `{ getArea?, isStatic? }` function members;
+ *   - `collision` (REQUIRED) — a COLLISION BLUEPRINT object (stamped
+ *     `__family === 'collision'` with a `__instance` discriminator; the
+ *     world `runtime.extensions.collision(...)` returns). The participant
+ *     set / getArea / isStatic / resolve knobs live on the collision
+ *     declaration; pathfinding CONSUMES it by reference (decision 1 of
+ *     plans/collision-extension-spec.md — the inline `{ getArea, isStatic }`
+ *     sugar is retired). Two pathfinding declarations may reference the SAME
+ *     world (one shared contact table, decision 2). The participant set
+ *     comes EXCLUSIVELY from `collision.entities` — the pathfinding config
+ *     carries NO `entities` field (decision 9); a declared one is silently
+ *     IGNORED (no validation, no stamp — pinned by the cargo test
+ *     `declared.entities === undefined`), it is not the source.
  *   - `state.isMoving` (optional) — fires per movement step like x/y.
  * Each factory instance also stamps `__instance` (a per-instance discriminator
- * so the runtime contact tables of separate declarations stay separate).
+ * so the route stores of separate declarations stay separate).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -40,21 +48,6 @@
     return typeof value === 'number' && isFinite(value) && Math.abs(value) < 9223372036854775808 ? Math.trunc(value) : NaN;
   }
 
-  // FilterArg shape validation (mirrors globalThis.__normalizeEntityFilter):
-  // a plain object with exactly one of the four variant keys, array-valued.
-  function validFilter(filter) {
-    if (!filter || typeof filter !== 'object' || Array.isArray(filter) || typeof filter === 'function') return false;
-    var known = ['filters', 'and', 'or', 'not'];
-    var count = 0;
-    for (var i = 0; i < known.length; i++) {
-      if (filter[known[i]] !== undefined) {
-        count++;
-        if (!Array.isArray(filter[known[i]])) return false;
-      }
-    }
-    return count === 1;
-  }
-
   // The instance discriminator is unique across factory instances too (the
   // runtime contact tables key on it, and a shared world must not collide).
   var seq = 0;
@@ -73,25 +66,20 @@
           if (!isFinite(x) || !isFinite(y)) {
             throw new Error('runtime.extensions: pathfinding "' + key + '" initial must be { x, y } finite numbers');
           }
-          // Required collision surface: the participant filter + the rate.
-          if (!validFilter(config.entities)) {
-            throw new Error('runtime.extensions: pathfinding "' + key + '" requires an entities filter expression');
-          }
+          // Required collision surface: the rate + the world reference.
           if (typeof config.speed !== 'function') {
             throw new Error('runtime.extensions: pathfinding "' + key + '" requires a speed lambda');
           }
-          // Optional collision object: function members only.
+          // REQUIRED collision reference: an object stamped
+          // `__family === 'collision'` carrying its `__instance` discriminator
+          // (the world runtime.extensions.collision(...) returns). Anything
+          // else — absent, an inline { getArea, isStatic } sugar — is
+          // rejected (decision 1: FULL migration, no inline sugar).
           var collision = config.collision;
-          if (collision !== undefined && collision !== null) {
-            if (typeof collision !== 'object' || Array.isArray(collision)) {
-              throw new Error('runtime.extensions: pathfinding "' + key + '" collision must be { getArea?, isStatic? }');
-            }
-            if (collision.getArea !== undefined && typeof collision.getArea !== 'function') {
-              throw new Error('runtime.extensions: pathfinding "' + key + '" collision.getArea must be a function');
-            }
-            if (collision.isStatic !== undefined && typeof collision.isStatic !== 'function') {
-              throw new Error('runtime.extensions: pathfinding "' + key + '" collision.isStatic must be a function');
-            }
+          if (!collision || typeof collision !== 'object' || Array.isArray(collision)
+              || collision.__family !== 'collision'
+              || typeof collision.__instance !== 'string' || collision.__instance.length === 0) {
+            throw new Error('runtime.extensions: pathfinding "' + key + '" requires a collision extension (declare it with runtime.extensions.collision)');
           }
           var state = config.state;
           if (state !== undefined && state !== null) {
@@ -110,7 +98,6 @@
             __initial: { x: x, y: y },
             __family: 'pathfinding',
             __instance: 'pf' + (++seq),
-            entities: config.entities,
             speed: config.speed,
             collision: collision,
             state: state

@@ -35,16 +35,22 @@ export default (hostApi) => {
   const board = area.fromBoundingPoints([[0, 0], [240, 0], [240, 120], [0, 120]])
   const footprint = area.fromRectangle(32, 32)
 
+  // The COLLISION world (feature/collision-extension): the walk
+  // surface (participants, getArea, isStatic) lives on its own
+  // extension declaration; the pathfinding config below consumes
+  // it by reference (the required family reference).
+  const world = runtime.extensions.collision({
+    key: "world",
+    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("obstacle")] },
+    getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
+      .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
+    isStatic: () => condition.of(false),
+  })
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
-    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("obstacle")] },
     speed: (entity) => number.of(48),
-    collision: {
-      getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
-        .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
-      isStatic: () => condition.of(false),
-    },
+    collision: world,
     state: {
       x: (entity, next) => entity.number_map.put("x", () => maybe.of(next)),
       y: (entity, next) => entity.number_map.put("y", () => maybe.of(next)),
@@ -62,17 +68,23 @@ export default (hostApi) => {
     },
   })
 
-  // The obstacle's OWN collision config: its isStatic holds for every mover,
-  // so its footprint blocks (the separately configured static pattern).
+  // Building the obstacle's view stamps the world registry, which the
+  // walker's per-encounter verdict lookup prefers.
+  // The static's OWN collision world: its isStatic holds for every
+  // mover, so its footprint blocks (the separately configured
+  // static pattern — the world's own stamped verdict wins the
+  // walker's per-encounter lookup).
+  const obstacleWorld = runtime.extensions.collision({
+    key: "obstacle-world",
+    entities: { filters: [] },
+    getArea: () => list.of(footprint),
+    isStatic: () => condition.of(true),
+  })
   const obstacleBp = runtime.extensions.pathfinding({
     key: "obstacle",
     initial: { x: number.of(100), y: number.of(16) },
-    entities: { filters: [] },
     speed: (entity) => number.of(48),
-    collision: {
-      getArea: () => list.of(footprint),
-      isStatic: () => condition.of(true),
-    },
+    collision: obstacleWorld,
   })
   obstacle.withReadOnlyExtensions([obstacleBp])
 

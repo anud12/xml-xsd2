@@ -29,16 +29,22 @@ export default (hostApi) => {
   const board = area.fromBoundingPoints([[0, 0], [480, 0], [480, 480], [0, 480]])
   const footprint = area.fromRectangle(96, 96)
 
+  // The COLLISION world (feature/collision-extension): the walk
+  // surface (participants, getArea, isStatic) lives on its own
+  // extension declaration; the pathfinding config below consumes
+  // it by reference (the required family reference).
+  const world = runtime.extensions.collision({
+    key: "world",
+    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2")] },
+    getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
+      .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
+    isStatic: () => condition.of(false),
+  })
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
-    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2")] },
     speed: (entity) => number.of(48),
-    collision: {
-      getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
-        .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
-      isStatic: () => condition.of(false),
-    },
+    collision: world,
     state: {
       x: (entity, next) => entity.number_map.put("x", () => maybe.of(next)),
       y: (entity, next) => entity.number_map.put("y", () => maybe.of(next)),

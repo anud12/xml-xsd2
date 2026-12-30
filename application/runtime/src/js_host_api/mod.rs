@@ -59,6 +59,10 @@ pub fn install_host_api(ctx: &Context) -> Result<()> {
         // Register the pathfinding extension blueprint factory
         // (globalThis.__pathfindingBlueprintFactory) alongside vector2.
         script_blueprint::host_api_script_pathfinding_blueprint(),
+        // Register the collision extension blueprint factory
+        // (globalThis.__collisionBlueprintFactory) — the world the
+        // pathfinding family consumes by reference.
+        script_blueprint::host_api_script_collision_blueprint(),
         // Register the entityBlueprint factory (globalThis.__entityBlueprintFactory)
         // so the hostApi builders can install runtime.entityBlueprint.
         script_blueprint::host_api_script_entity_blueprint(),

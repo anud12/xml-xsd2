@@ -35,21 +35,27 @@ export default (hostApi) => {
   const board = area.fromBoundingPoints([[0, 0], [480, 0], [480, 480], [0, 480]])
   const footprint = area.fromRectangle(96, 96)
 
+  // The COLLISION world (feature/collision-extension): the walk
+  // surface (participants, getArea, isStatic) lives on its own
+  // extension declaration; the pathfinding config below consumes
+  // it by reference (the required family reference).
+  const world = runtime.extensions.collision({
+    key: "world",
+    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2")] },
+    // The board is the map's declared area; the units carry 2x2 footprints.
+    getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
+      .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
+    // The board IS the walk world: it never blocks.
+    isStatic: () => condition.of(false),
+  })
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
-    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2")] },
     // The per-entity rate source: both units walk at 48 world units/tick (the config
     // speed lambda is the rate source; the per-step override path is pinned
     // by the ConfigSpeed test).
     speed: (entity) => number.of(48),
-    collision: {
-      // The board is the map's declared area; the units carry 2x2 footprints.
-      getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
-        .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
-      // The board IS the walk world: it never blocks.
-      isStatic: () => condition.of(false),
-    },
+    collision: world,
     state: {
       x: (entity, next) => entity.number_map.put("x", () => maybe.of(next)),
       y: (entity, next) => entity.number_map.put("y", () => maybe.of(next)),

@@ -1,12 +1,13 @@
-//! Entity collision for the pathfinding extension — the §3b reference tick
-//! pipeline (plans/collision-areas.md), the occupancy candidates, the world
-//! union, the world generation counter, and the per-world contact tables.
+//! Entity collision — the CollisionWorld service's internals
+//! (plans/collision-extension-spec.md; the §3b reference pipeline of
+//! plans/collision-areas.md): the occupancy candidates, the world union,
+//! the world generation counter, and the per-world contact tables.
 //!
 //! Per tick, in order:
 //!   0. prune the contact table (bump: pair no longer overlaps; glide: normal
 //!      separation > size OR tangent separation >= size -> drop, record
 //!      the glider's rejoin leg), reset slides;
-//!   1. up to 4 passes over pairs in id order (skip both-frozen): create a
+//!   1. up to max_passes passes over pairs in id order (skip both-frozen): create a
 //!      contact FROZEN at first overlap (normal = smaller-overlap axis;
 //!      tangent motion decides glider/holder or bump/closer/both-hold);
 //!      glide slides the glider with its normal coordinate clamped to
@@ -217,11 +218,19 @@ fn record_rejoin(table: &mut WorldTable, glider: &str, goal: (i64, i64)) {
 /// JUST-RELEASED entities (their cause contact pruned this tick): the bridge
 /// renders them at the frozen hold and skips their base step for that
 /// advance (the resume starts on the NEXT tick).
-pub fn tick(
+/// One tick of the §3b pipeline with the passes cap from the collision
+/// config's `resolve.maxPasses` knob (decision 7 — a policy knob, not
+/// algorithm): `max_passes` >= 1 caps the pair-resolution passes per tick
+/// (the default 4 is the hardcoded cap the pre-knob pipeline ran). The
+/// `headOn` knob admits only 'hold' (the v1 deadlock stays documented), so
+/// the head-on mechanics need no runtime switch.
+pub fn tick_with(
     table: &mut WorldTable,
     movers: &[Mover],
     goals: &HashMap<String, (i64, i64)>,
+    max_passes: usize,
 ) -> (HashMap<String, (i64, i64)>, HashSet<String>) {
+    let max_passes = max_passes.max(1);
     table.tick += 1;
     let mut by_id: HashMap<&str, &Mover> = HashMap::new();
     for m in movers {
@@ -294,8 +303,8 @@ pub fn tick(
         table.contacts.remove(&k);
     }
 
-    // -- step 1: the passes (cap 4), pairs in id order -----------------------
-    'passes: for _ in 0..4 {
+    // -- step 1: the passes (capped by max_passes), pairs in id order --------
+    'passes: for _ in 0..max_passes {
         // (the pair is collected by value: ids are borrowed from `by_id`)
         let mut pair: Option<(String, String)> = None;
         'pairs: for i in 0..ids.len() {
@@ -463,6 +472,17 @@ pub fn tick(
         out.insert(id.to_string(), rendered(table, &by_id, id));
     }
     (out, released)
+}
+
+/// One tick of the §3b pipeline at the DEFAULT passes cap (4 — the
+/// pre-knob hardcoded cap; the CollisionWorld service routes the config's
+/// `resolve.maxPasses` through [`tick_with`]).
+pub fn tick(
+    table: &mut WorldTable,
+    movers: &[Mover],
+    goals: &HashMap<String, (i64, i64)>,
+) -> (HashMap<String, (i64, i64)>, HashSet<String>) {
+    tick_with(table, movers, goals, 4)
 }
 
 // ---------------------------------------------------------------------------

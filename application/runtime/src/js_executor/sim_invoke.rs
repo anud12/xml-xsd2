@@ -81,6 +81,9 @@ if (globalThis.__vector2BlueprintFactory) {
 if (globalThis.__pathfindingBlueprintFactory) {
   hostApi.runtime.extensions = Object.assign(hostApi.runtime.extensions || {}, globalThis.__pathfindingBlueprintFactory.create());
 }
+if (globalThis.__collisionBlueprintFactory) {
+  hostApi.runtime.extensions = Object.assign(hostApi.runtime.extensions || {}, globalThis.__collisionBlueprintFactory.create());
+}
 if (globalThis.__numberBlueprintFactory) {
   hostApi.runtime.numberBlueprint = globalThis.__numberBlueprintFactory.create();
 }

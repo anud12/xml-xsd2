@@ -40,20 +40,26 @@ export default (hostApi) => {
   const board = area.fromBoundingPoints([[0, 0], [480, 0], [480, 480], [0, 480]])
   const footprint = area.fromRectangle(96, 96)
 
+  // The COLLISION world (feature/collision-extension): the walk
+  // surface (participants, getArea, isStatic) lives on its own
+  // extension declaration; the pathfinding config below consumes
+  // it by reference (the required family reference).
+  const world = runtime.extensions.collision({
+    key: "world",
+    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2"),
+                     idFilter("rock-a"), idFilter("rock-b")] },
+    // The board is the map's declared area; every other participant (the
+    // units, both rocks) carries the 2x2 footprint.
+    getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
+      .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
+    // The shared verdict: the board (and rock-b) never block.
+    isStatic: () => condition.of(false),
+  })
   const route = runtime.extensions.pathfinding({
     key: "route",
     initial: { x: number.of(0), y: number.of(0) },
-    entities: { or: [idFilter("map"), idFilter("unit-1"), idFilter("unit-2"),
-                     idFilter("rock-a"), idFilter("rock-b")] },
     speed: (entity) => number.of(48),
-    collision: {
-      // The board is the map's declared area; every other participant (the
-      // units, both rocks) carries the 2x2 footprint.
-      getArea: (entity) => entity.id.isContainingExactly(string.of("map"))
-        .ifTrue(() => list.of(board)).or(() => list.of(footprint)),
-      // The shared verdict: the board (and rock-b) never block.
-      isStatic: () => condition.of(false),
-    },
+    collision: world,
     state: {
       x: (entity, next) => entity.number_map.put("x", () => maybe.of(next)),
       y: (entity, next) => entity.number_map.put("y", () => maybe.of(next)),
@@ -71,18 +77,23 @@ export default (hostApi) => {
     },
   })
 
-  // rock-a's OWN collision config: its isStatic holds for every mover, so
-  // its footprint blocks. Building the rock's view stamps the registry, which
-  // the walker's per-encounter verdict lookup prefers over the shared config.
+  // Building rock-a's view stamps the world registry, which the walker's
+  // per-encounter verdict lookup prefers over the shared config.
+  // The static's OWN collision world: its isStatic holds for every
+  // mover, so its footprint blocks (the separately configured
+  // static pattern — the world's own stamped verdict wins the
+  // walker's per-encounter lookup).
+  const rockWorld = runtime.extensions.collision({
+    key: "rock-world",
+    entities: { filters: [] },
+    getArea: () => list.of(footprint),
+    isStatic: () => condition.of(true),
+  })
   const rockBp = runtime.extensions.pathfinding({
     key: "rock",
     initial: { x: number.of(192), y: number.of(0) },
-    entities: { filters: [] },
     speed: (entity) => number.of(48),
-    collision: {
-      getArea: () => list.of(footprint),
-      isStatic: () => condition.of(true),
-    },
+    collision: rockWorld,
   })
   rockA.withReadOnlyExtensions([rockBp])
 
