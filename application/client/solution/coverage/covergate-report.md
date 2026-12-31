@@ -1,9 +1,9 @@
 # Covergate report
 
-- **Generated:** 2026-12-31T15:40:50.576Z
-- **Filter:** `FullyQualifiedName~Stage_25`
-- **Tests:** 9/9 passed, 0 failed
-- **Artifacts:** `coverage/covergate/2026-12-31T15-40-12`
+- **Generated:** 2026-12-31T15:58:23.432Z
+- **Filter:** `FullyQualifiedName~Stage_`
+- **Tests:** 370/373 passed, 3 failed
+- **Artifacts:** `coverage/covergate/2026-12-31T15-56-37`
 
 ## Tool versions
 
@@ -19,30 +19,30 @@
 
 | layer | line coverage | covered | total | scope |
 |---|---|---|---|---|
-| csharp | 28.5% | 3074 | 10784 | Sources/** (client product code inside the test assembly) |
-| rust | 55.6% | 5601 | 10078 | application/runtime/src/** (the dll exercised by the test run; cargo deps excluded) |
-| js | 98.1% | 404 | 412 | module JS executed by QuickJS inside the runtime (istanbul statement lines) |
+| csharp | 72.6% | 7828 | 10784 | Sources/** (client product code inside the test assembly) |
+| rust | 75.2% | 7575 | 10078 | application/runtime/src/** (the dll exercised by the test run; cargo deps excluded) |
+| js | 97.1% | 2998 | 3086 | module JS executed by QuickJS inside the runtime (istanbul statement lines) |
 
 
 ### csharp — top files
 
 | file | line % | covered/total |
 |---|---|---|
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\ErrorMessageViewer\ErrorMessageViewer.cs | 100.0% | 66/66 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\HoverOutline.cs | 100.0% | 58/58 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.Pinning.cs | 100.0% | 44/44 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiTraceability.cs | 98.7% | 294/298 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.Positioning.cs | 94.4% | 272/288 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.HoveredInput.cs | 92.9% | 26/28 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Hover.cs | 92.6% | 126/136 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\IControlDuplicateState.cs | 92.3% | 24/26 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiInputEvent.cs | 90.1% | 236/262 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\Covergate\CovergateBootstrap.cs | 89.5% | 136/152 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Reparent.cs | 80.0% | 40/50 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\EntityInterop.cs | 78.9% | 30/38 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\InsetBox.cs | 75.0% | 30/40 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiState.cs | 74.0% | 74/100 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Flatten.cs | 68.8% | 110/160 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.cs | 65.2% | 146/224 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiSlab.cs | 57.2% | 356/622 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.cs | 54.7% | 398/728 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.Positioning.cs | 50.7% | 146/288 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.LayeredClick.cs | 49.4% | 76/154 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Hover.cs | 47.1% | 64/136 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiInputEvent.cs | 46.6% | 122/262 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\RuntimeInterop.cs | 38.3% | 220/574 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.Background.cs | 36.8% | 228/620 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\Types\Sector.cs | 88.2% | 30/34 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiState.cs | 88.0% | 88/100 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiTexturePainter.cs | 87.2% | 232/266 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\SectorInterop.cs | 86.9% | 146/168 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Flatten.cs | 86.3% | 138/160 |
 
 ### rust — top files
 
@@ -51,6 +51,7 @@
 | .\application\runtime\src\ffi_mod\debug\debug_simulate_action\files_map.rs | 100.0% | 22/22 |
 | .\application\runtime\src\ffi_mod\misc\clear_state.rs | 100.0% | 3/3 |
 | .\application\runtime\src\ffi_mod\misc\free_string.rs | 100.0% | 6/6 |
+| .\application\runtime\src\ffi_mod\misc\set_lxm_seed.rs | 100.0% | 3/3 |
 | .\application\runtime\src\js_executor\context_builders.rs | 100.0% | 19/19 |
 | .\application\runtime\src\js_executor\extract_invoke.rs | 100.0% | 156/156 |
 | .\application\runtime\src\js_executor\js_strings_effect.rs | 100.0% | 12/12 |
@@ -62,20 +63,26 @@
 | .\application\runtime\src\js_host_api\mod.rs | 100.0% | 60/60 |
 | .\application\runtime\src\js_host_api\script_behavior.rs | 100.0% | 123/123 |
 | .\application\runtime\src\js_host_api\script_blueprint.rs | 100.0% | 24/24 |
-| .\application\runtime\src\js_host_api\script_emit.rs | 100.0% | 56/56 |
 
 ### js — top files
 
 | file | line % | covered/total |
 |---|---|---|
-| Tests/GameScene/Stage_25/PathfindingMove/SelectThenClickToMove/module/index.js | 98.6% | 68/69 |
-| Tests/GameScene/Stage_25/PathfindingMove/StopOrder/module/index.js | 98.1% | 53/54 |
-| Tests/GameScene/Stage_25/PathfindingMove/EntityMovesOnBoard/module/index.js | 98.1% | 51/52 |
-| Tests/GameScene/Stage_25/PathfindingMove/EntityPositionMoved/module/index.js | 98.1% | 51/52 |
-| Tests/GameScene/Stage_25/PathfindingMove/MultiUnit/module/index.js | 98.0% | 49/50 |
-| Tests/GameScene/Stage_25/PathfindingMove/RetargetMidWalk/module/index.js | 97.9% | 46/47 |
-| Tests/GameScene/Stage_25/PathfindingMove/ArrivalEndsLoop/module/index.js | 97.7% | 43/44 |
-| Tests/GameScene/Stage_25/PathfindingMove/ReloadPersistence/module/index.js | 97.7% | 43/44 |
+| Tests/GameScene/Stage_0/ConditionReadOnlyExpression/ValueCarryThrough/module/index.js | 100.0% | 17/17 |
+| Tests/GameScene/Stage_0/Expression/ListReadOnlyExpression/Count/module/index.js | 100.0% | 20/20 |
+| Tests/GameScene/Stage_0/Expression/ListReadOnlyExpression/RandomElement/module/index.js | 100.0% | 15/15 |
+| Tests/GameScene/Stage_0/Expression/NumberReadOnlyExpression/Random/module/index.js | 100.0% | 14/14 |
+| Tests/GameScene/Stage_0/Expression/NumberReadOnlyExpression/ToStringExpression/module/index.js | 100.0% | 14/14 |
+| Tests/GameScene/Stage_10/Sector/SectorGridDiagonalLink/module/index.js | 100.0% | 12/12 |
+| Tests/GameScene/Stage_10/Sector/SectorGridDynamic/module/index.js | 100.0% | 11/11 |
+| Tests/GameScene/Stage_10/Sector/SectorGridLinkOpening/module/index.js | 100.0% | 12/12 |
+| Tests/GameScene/Stage_10/Sector/SectorGridOneWayLink/module/index.js | 100.0% | 11/11 |
+| Tests/GameScene/Stage_13/EntityBlueprint/module/index.js | 100.0% | 48/48 |
+| Tests/GameScene/Stage_13/NumberBlueprint/module/index.js | 100.0% | 32/32 |
+| Tests/GameScene/Stage_13/StringBlueprint/module/index.js | 100.0% | 45/45 |
+| Tests/GameScene/Stage_14/EntityFilter/AndOrNot/module/index.js | 100.0% | 17/17 |
+| Tests/GameScene/Stage_14/EntityFilter/ByIdMatch/module/index.js | 100.0% | 23/23 |
+| Tests/GameScene/Stage_14/EntityFilter/EmptyArrays/module/index.js | 100.0% | 11/11 |
 
 ## Notes
 

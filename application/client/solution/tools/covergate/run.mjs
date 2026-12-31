@@ -45,7 +45,10 @@ const opt = (name, fallback = '') => {
 };
 const has = (name) => args.includes(name);
 
-const FILTER = opt('--filter', 'FullyQualifiedName~Stage_25');
+// Default: the WHOLE Stage_ family — the report counts only what the
+// stage tests exercise (v2: reports are scoped to running stage_x tests;
+// pass --filter for a narrower subset).
+const FILTER = opt('--filter', 'FullyQualifiedName~Stage_');
 const GATE = has('--gate');
 const SKIP = { rust: has('--skip-rust'), js: has('--skip-js'), csharp: has('--skip-csharp') };
 const KEEP = has('--keep');
@@ -111,6 +114,17 @@ function jsRootsForFilter(filter) {
   // set small; everything else falls back to the whole GameScene tree.
   const m = /~((?:Stage|Step)_\d+)/.exec(filter);
   if (m) return [`Tests/GameScene/${m[1]}`];
+  // The whole Stage_ family (the default filter): every Stage_N directory,
+  // and NOTHING else — Ffi/Steps must not enter the JS denominator when
+  // their tests don't run.
+  const mf = /~((?:Stage|Step)_)(?!\d)/.exec(filter);
+  if (mf) {
+    const base = path.join(SOLUTION, 'Tests', 'GameScene');
+    return fs.readdirSync(base)
+      .filter((d) => /^Stage_\d+$/.test(d) && fs.statSync(path.join(base, d)).isDirectory())
+      .sort((a, b) => parseInt(a.slice(6), 10) - parseInt(b.slice(6), 10))
+      .map((d) => `Tests/GameScene/${d}`);
+  }
   const m2 = /~(Ffi|Menu)\b/.exec(filter);
   if (m2) return [`Tests/GameScene/${m2[1]}`];
   return ['Tests/GameScene'];

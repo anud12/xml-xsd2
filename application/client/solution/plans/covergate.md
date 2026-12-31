@@ -9,8 +9,11 @@ node tools/covergate/run.mjs [--filter <vstest-filter>] [--gate]
     [--skip-csharp] [--skip-rust] [--skip-js] [--keep]
 ```
 
-Default filter: `FullyQualifiedName~Stage_25` (9 tests, ~40 s wall incl. builds).
-Sample output of a real run (filter `FullyQualifiedName~Stage_25`, 9/9 passed):
+Default filter: `FullyQualifiedName~Stage_` — the WHOLE Stage_ family: the report counts
+only what the stage tests exercise (v2). `--filter` narrows to a subset; the JS roots
+follow the filter (whole family = every `Stage_N` dir, nothing else).
+Sample output of a real run (filter `FullyQualifiedName~Stage_25`, 9/9 passed — the
+first working example, before the Stage_-family default):
 
 | layer | line coverage | scope |
 |---|---|---|
