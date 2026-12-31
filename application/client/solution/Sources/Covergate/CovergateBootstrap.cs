@@ -67,6 +67,7 @@ public static class CovergateBootstrap {
     public static void Attach() {
         string outDir = System.Environment.GetEnvironmentVariable(EnvOut) ?? "";
         if (outDir.Length == 0 || Interlocked.Exchange(ref s_attached, 1) == 1) return; // plain dotnet test / editor runs
+        s_csharpOut = outDir;
 
         GD.Print($"covergate: bootstrap active, flushing to {outDir}");
         TryWriteMarker(outDir, "ready");
@@ -79,6 +80,7 @@ public static class CovergateBootstrap {
             s_perTestOut = perTestOut;
             try { Directory.CreateDirectory(perTestOut); } catch { /* reported below */ }
             TryWriteMarker(outDir, $"per-test-{perTestOut}");
+            TryHookProcessFrame(outDir); // main loop may already be the scene
         }
 
         // Godot's shutdown semantics are opaque (no ProcessExit, no guaranteed
@@ -91,10 +93,26 @@ public static class CovergateBootstrap {
                 if (s_perTestOut.Length > 0) TryHookProcessFrame(outDir);
             }
         });
+        // Fast retry for the frame hook until it lands: the first suites run
+        // within ~a second of _Initialize, and a missed suite = missing test
+        // boundaries.
+        _ = Task.Run(async () => {
+            for (int i = 0; i < 200 && Volatile.Read(ref s_frameHooked) == 0; i++) {
+                await Task.Delay(50);
+                TryHookProcessFrame(outDir);
+            }
+        });
     }
 
     private static int s_attached;
     private static string s_perTestOut = "";
+    private static string s_csharpOut = "";
+    // While a test is running (TestBefore..TestAfter) the periodic flush is
+    // paused: UnloadModule CLAIMS (resets) the live hits array, and a flush
+    // landing mid-test would zero the array the boundary delta is computed
+    // against. The TestAfter handler flushes immediately after unpausing, so
+    // the global hits file still sees every hit.
+    private static volatile bool s_flushPaused;
 
     // ------------------------------------------------------------- per-test
 
@@ -103,7 +121,10 @@ public static class CovergateBootstrap {
     private static int[]? s_startHits;
     private static LocalDataStoreSlot? s_ctxSlot;
     private static readonly HashSet<object> s_injected = new(ReferenceEqualityComparer.Instance);
-    private static PropertyInfo? s_listenersProp;
+    // GdUnit4 can deliver the SAME TestAfter event through two contexts (the
+    // suite context and its test-case sub-context both carry the listener
+    // list); suite events carry Guid.Empty, so only dedupe the test events.
+    private static readonly HashSet<(GdUnit4.Api.EventType, Guid)> s_seenEventIds = [];
     private static bool s_profileExportOk = true;
     private static bool s_jsExportOk = true;
 
@@ -138,25 +159,59 @@ public static class CovergateBootstrap {
             if (ctx is null) return;
             if (!s_injected.Add(ctx)) return;
 
-            s_listenersProp ??= ctx.GetType().GetProperty("EventListeners",
-                BindingFlags.NonPublic | BindingFlags.Instance);
-            var listeners = s_listenersProp?.GetValue(ctx);
-            string how;
-            if (listeners is System.Array arr && arr.Length == 1
-                    && arr.GetValue(0) is GdUnit4.Api.ITestEventListener first) {
-                arr.SetValue(new BoundaryListener(first), 0);
-                how = "array";
-            } else if (listeners is System.Collections.IList list && list.Count == 1
-                    && list[0] is GdUnit4.Api.ITestEventListener firstList) {
-                list[0] = new BoundaryListener(firstList);
-                how = "list";
-            } else {
-                how = $"unexpected:{listeners?.GetType().Name ?? "null"}";
-            }
+            TryInjectListener(ctx, out string how);
             TryWriteMarker(s_perTestOut, $"injected-{how}-{ctx.GetType().Name}");
         } catch (System.Exception e) {
-            TryWriteMarker(s_perTestOut, $"inject-failed-{e.GetType().Name}-{e.Message}");
+            TryWriteMarker(s_perTestOut, $"inject-failed-{e.GetType().Name}", e.ToString());
         }
+    }
+
+    /// <summary>
+    /// Swaps the suite context's single ITestEventListener for a
+    /// BoundaryListener proxy. GdUnit4 builds the listener collection with a
+    /// collection expression (`[testEventListener]` -> a read-only
+    /// ReadOnlySingleElementList whose set_Item throws), so the primary route
+    /// is replacing the auto-property's backing field with a mutable list;
+    /// arrays / writable lists are handled as a fallback. Sub-contexts (one
+    /// per test case) capture the collection reference at construction, so
+    /// the swap must land before the first test case starts — the frame
+    /// handler runs during the SyncProcessFrame await right after the suite
+    /// context is created, which beats the first sub-context.
+    /// </summary>
+    private static void TryInjectListener(object ctx, out string how) {
+        var listenersProp = ctx.GetType().GetProperty("EventListeners",
+            BindingFlags.NonPublic | BindingFlags.Instance);
+        var listeners = listenersProp?.GetValue(ctx);
+
+        // 1. backing-field swap (read-only collection-expression lists)
+        var field = ctx.GetType().GetField("<EventListeners>k__BackingField",
+            BindingFlags.NonPublic | BindingFlags.Instance);
+        if (field is not null && field.GetValue(ctx) is System.Collections.IEnumerable current) {
+            var items = new List<GdUnit4.Api.ITestEventListener>();
+            foreach (var it in current) if (it is GdUnit4.Api.ITestEventListener l) items.Add(l);
+            if (items.Count > 0) {
+                var replacement = new List<GdUnit4.Api.ITestEventListener> { new BoundaryListener(items[0]) };
+                replacement.AddRange(items.GetRange(1, items.Count - 1));
+                field.SetValue(ctx, replacement);
+                how = "field";
+                return;
+            }
+        }
+
+        // 2. mutable array / list fallback
+        if (listeners is System.Array arr && arr.Length == 1 && arr.GetValue(0) is GdUnit4.Api.ITestEventListener a0) {
+            arr.SetValue(new BoundaryListener(a0), 0);
+            how = "array";
+            return;
+        }
+        if (listeners is System.Collections.IList list && list.Count == 1 && list[0] is GdUnit4.Api.ITestEventListener l0) {
+            try {
+                list[0] = new BoundaryListener(l0);
+                how = "list";
+                return;
+            } catch (NotSupportedException) { /* read-only — the field swap above covers it */ }
+        }
+        how = "unexpected:" + (listeners?.GetType().Name ?? "null");
     }
 
     /// <summary>Copies the coverlet tracker's live hits array (null when cold).</summary>
@@ -188,6 +243,7 @@ public static class CovergateBootstrap {
     // ------------------------------------------------------ global flushing
 
     public static void FlushHits(string outDir) {
+        if (s_flushPaused) return; // mid-test pause — see the field comment
         try {
             int flushed = 0;
             long totalHits = 0;
@@ -292,7 +348,11 @@ public static class CovergateBootstrap {
     /// </summary>
     private sealed class BoundaryListener : GdUnit4.Api.ITestEventListener {
         private readonly GdUnit4.Api.ITestEventListener _inner;
-        private readonly System.Diagnostics.Stopwatch _testStopwatch = new();
+        // Static: the same test's TestBefore can reach one listener (suite
+        // context) while its TestAfter reaches another (sub-context) — the
+        // window timer must be shared across all listener instances, exactly
+        // like s_startHits / s_boundaryN.
+        private static readonly System.Diagnostics.Stopwatch _testStopwatch = new();
 
         public BoundaryListener(GdUnit4.Api.ITestEventListener inner) => _inner = inner;
 
@@ -312,21 +372,35 @@ public static class CovergateBootstrap {
         }
 
         private void OnBoundaryEvent(GdUnit4.Api.ITestEvent e) {
+            // Full event trace (every type) for attribution debugging.
+            TraceEvent(e);
+            // Duplicate delivery guard: the same test event can reach us via
+            // two contexts (suite + sub-context); keep the FIRST delivery and
+            // skip the rest. Keyed by (type, id) — TestBefore/TestAfter share
+            // one id; suite events have Guid.Empty ids (not deduped).
+            if (e.Type is GdUnit4.Api.EventType.TestBefore or GdUnit4.Api.EventType.TestAfter
+                    && !s_seenEventIds.Add(new ValueTuple<GdUnit4.Api.EventType, Guid>(e.Type, e.Id))) {
+                return;
+            }
             switch (e.Type) {
                 case GdUnit4.Api.EventType.SuiteBefore:
                 case GdUnit4.Api.EventType.SuiteAfter:
+                    s_flushPaused = false; // a test never finished (skipped/failed mid-test) — never stay paused
                     AppendBoundary(e, e.Type == GdUnit4.Api.EventType.SuiteBefore ? "suite-before" : "suite-after", 0);
                     break;
 
                 case GdUnit4.Api.EventType.TestBefore:
+                    s_flushPaused = true;
                     s_startHits = SnapshotHits();
                     _testStopwatch.Restart();
+                    AppendBoundary(e, "test-before", 0);
                     break;
 
                 case GdUnit4.Api.EventType.TestAfter: {
                     int n = ++s_boundaryN;
                     int[] delta = DiffHits(s_startHits, SnapshotHits());
                     s_startHits = null;
+                    s_lastDeltaSum = delta.Sum();
 
                     // C# hits delta in coverlet's binary hits format.
                     string hitsPath = Path.Combine(s_perTestOut, $"hits-{n:D4}.bin");
@@ -341,10 +415,32 @@ public static class CovergateBootstrap {
                     TryDumpRust(n);
                     TryDumpJs(n);
 
-                    AppendBoundary(e, "test-after", elapsedMs, delta.Sum());
+                    // Resume + flush: the test's hits go into the global hits
+                    // file (merge-safe) right away.
+                    s_flushPaused = false;
+                    FlushHits(s_csharpOut);
+
+                    AppendBoundary(e, "test-after", elapsedMs, s_lastDeltaSum);
                     break;
                 }
             }
+        }
+
+        private int s_lastDeltaSum;
+
+        /// <summary>Raw trace of every event (id/thread/listener) — debug aid.</summary>
+        private void TraceEvent(GdUnit4.Api.ITestEvent e) {
+            try {
+                File.AppendAllText(Path.Combine(s_perTestOut, "events-trace.jsonl"),
+                    System.Text.Json.JsonSerializer.Serialize(new {
+                        type = e.Type.ToString(),
+                        id = e.Id.ToString("N")[..8],
+                        fqn = e.FullyQualifiedName,
+                        thread = System.Threading.Thread.CurrentThread.ManagedThreadId,
+                        listener = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this),
+                        at = DateTime.UtcNow.ToString("HH:mm:ss.fff"),
+                    }) + "\n");
+            } catch { /* best effort */ }
         }
 
         private void TryDumpRust(int n) {

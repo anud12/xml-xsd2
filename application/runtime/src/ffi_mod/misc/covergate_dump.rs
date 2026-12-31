@@ -33,20 +33,30 @@ pub unsafe extern "C" fn covergate_dump_js(path: *const std::os::raw::c_char) {
 /// Writes the live LLVM coverage counters to `path` (a raw profile).
 /// Only compiled with `--cfg covergate_profile` (the symbols below come
 /// from the profiler runtime linked into instrument-coverage builds).
+///
+/// The ORIGINAL filename (from LLVM_PROFILE_FILE) is restored afterwards:
+/// `__llvm_profile_set_filename` is process-global, and without the restore
+/// the process-EXIT write (which feeds the run's global rust report) would
+/// land on the last boundary's file instead of `rt-<pid>.profraw`.
 #[cfg(covergate_profile)]
 #[no_mangle]
 pub unsafe extern "C" fn covergate_dump_profile(path: *const std::os::raw::c_char) {
     if path.is_null() {
         return;
     }
+    let original = __llvm_profile_get_filename();
     __llvm_profile_set_filename(path);
     // Return value: 0 on success, non-zero when the file could not be
     // opened/written — nothing useful to do with it on the C# side.
     let _ = __llvm_profile_write_file();
+    if !original.is_null() {
+        __llvm_profile_set_filename(original);
+    }
 }
 
 #[cfg(covergate_profile)]
 extern "C" {
     fn __llvm_profile_set_filename(filename: *const std::os::raw::c_char);
+    fn __llvm_profile_get_filename() -> *const std::os::raw::c_char;
     fn __llvm_profile_write_file() -> std::os::raw::c_int;
 }
