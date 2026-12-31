@@ -11,4 +11,13 @@ using Core.Runners;
 /// </summary>
 public partial class GdUnit4TestRunnerScene : GdUnit4TestRunnerSceneCore
 {
+    /// <summary>
+    /// Covergate hook: attaches the env-gated coverlet hits flusher when
+    /// COVERGATE_CSHARP_OUT is set (see Sources/Covergate/CovergateBootstrap.cs).
+    /// No-op on normal runs.
+    /// </summary>
+    public override void _Initialize() {
+        NewGameProject.Covergate.CovergateBootstrap.Attach();
+        base._Initialize();
+    }
 }

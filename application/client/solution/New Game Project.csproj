@@ -18,6 +18,12 @@
     <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Covergate tooling lives under tools/ and has its own csproj; keep the
+         SDK default **/*.cs glob (and Godot) from compiling it into the game. -->
+    <Compile Remove="tools\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Sources\UI\UiTraceability\replay.schema.json">
       <LogicalName>UiReplayEvent.schema.json</LogicalName>
     </EmbeddedResource>

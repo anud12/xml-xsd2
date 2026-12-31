@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Covergate C# layer tool.
+    Drives coverlet 6.0.4 (bundled inside the coverlet.collector NuGet package's
+    build/netstandard2.0 folder) to instrument a compiled assembly ON DISK, run
+    the test suite against the instrumented assembly, then turn the hit file the
+    instrumented process writes into cobertura/json coverage reports.
+
+    Why not plain `dotnet test -collect:"XPlat Code Coverage"`?
+    GdUnit4 runs the [RequireGodotRuntime] tests inside a spawned Godot process,
+    so the in-testhost Coverlet collector sees zero hits. Covergate instead
+    instruments the assembly on disk (backup taken to %TEMP%), lets the Godot
+    child process run against it, and converts the hits file afterwards.
+
+    Most coverlet.core types are `internal`; the tool reaches them through the
+    small reflection helpers below. See tools/covergate/../../plans/covergate.md
+    (application/client/solution/plans/covergate.md) for the whole flow.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Covergate.CSharp</RootNamespace>
+    <AssemblyName>covergate-cs</AssemblyName>
+    <NoWarn>$(NoWarn);CS8602;CS8604</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <CoverletPkg>$(NuGetPackageRoot)coverlet.collector\6.0.4\build\netstandard2.0</CoverletPkg>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" ExcludeAssets="all" />
+    <Reference Include="coverlet.core">
+      <HintPath>$(CoverletPkg)\coverlet.core.dll</HintPath>
+    </Reference>
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(CoverletPkg)\Mono.Cecil.dll</HintPath>
+    </Reference>
+    <Reference Include="Mono.Cecil.Rocks">
+      <HintPath>$(CoverletPkg)\Mono.Cecil.Rocks.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(CoverletPkg)\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>
