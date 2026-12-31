@@ -9,3 +9,6 @@
 
 # local planning notes
 /plans/
+
+# covergate per-run artifacts (the aggregated reports in coverage/ are committed)
+/coverage/covergate/

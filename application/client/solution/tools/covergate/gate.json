@@ -1,0 +1,10 @@
+{
+  "$schema": "./gate.schema.json",
+  "mode": "warn",
+  "thresholds": {
+    "csharp": 0,
+    "rust": 0,
+    "js": 0
+  },
+  "_comment": "Covergate gate definition. mode=warn -> below-threshold layers are reported but the run exits 0; mode=strict -> the run exits 1 when any layer is below its threshold. Thresholds are LINE coverage percentages per layer (see tools/covergate/run.mjs and plans/covergate.md). Start permissive; ratchet up as the subset tests stabilise."
+}

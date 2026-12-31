@@ -1,0 +1,590 @@
+{
+  "generatedAt": "2026-12-31T15:40:50.576Z",
+  "filter": "FullyQualifiedName~Stage_25",
+  "outDir": "coverage\\covergate\\2026-12-31T15-40-12",
+  "tests": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0
+  },
+  "versions": {
+    "dotnet": "9.0.203",
+    "cargo": "cargo 1.90.0 (840b83a10 2025-07-30)",
+    "node": "v24.14.0",
+    "llvm-cov": "20.1.8-rust-1.90.0-stable",
+    "coverlet": "6.0.4 (coverlet.collector / coverlet.core)",
+    "istanbul-lib-instrument": "6.0.3",
+    "gdunit4": "5.1.0-rc3 (adapter 3.0.0)"
+  },
+  "layers": {
+    "csharp": {
+      "status": "ok",
+      "scope": "Sources/** (client product code inside the test assembly)",
+      "line": {
+        "percent": 28.505192878338278,
+        "covered": 3074,
+        "total": 10784,
+        "coveredFiles": 29,
+        "totalFiles": 48,
+        "assemblyLineRate": 0.1616
+      },
+      "files": [
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Covergate\\CovergateBootstrap.cs",
+          "covered": 136,
+          "total": 152,
+          "percent": 89.47368421052632
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\RootNode.Reparent.cs",
+          "covered": 40,
+          "total": 50,
+          "percent": 80
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\EntityInterop.cs",
+          "covered": 30,
+          "total": 38,
+          "percent": 78.94736842105263
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\InsetBox.cs",
+          "covered": 30,
+          "total": 40,
+          "percent": 75
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiState.cs",
+          "covered": 74,
+          "total": 100,
+          "percent": 74
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\RootNode.Flatten.cs",
+          "covered": 110,
+          "total": 160,
+          "percent": 68.75
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.cs",
+          "covered": 146,
+          "total": 224,
+          "percent": 65.17857142857143
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiSlab.cs",
+          "covered": 356,
+          "total": 622,
+          "percent": 57.234726688102896
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\RootNode.cs",
+          "covered": 398,
+          "total": 728,
+          "percent": 54.67032967032967
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Positioning.cs",
+          "covered": 146,
+          "total": 288,
+          "percent": 50.69444444444444
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\RootNode.LayeredClick.cs",
+          "covered": 76,
+          "total": 154,
+          "percent": 49.35064935064935
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\RootNode.Hover.cs",
+          "covered": 64,
+          "total": 136,
+          "percent": 47.05882352941177
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiInputEvent.cs",
+          "covered": 122,
+          "total": 262,
+          "percent": 46.56488549618321
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\RuntimeInterop.cs",
+          "covered": 220,
+          "total": 574,
+          "percent": 38.32752613240418
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Background.cs",
+          "covered": 228,
+          "total": 620,
+          "percent": 36.774193548387096
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiTexturePainter.cs",
+          "covered": 92,
+          "total": 266,
+          "percent": 34.58646616541353
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\ErrorMessageViewer\\ErrorMessageViewer.cs",
+          "covered": 20,
+          "total": 66,
+          "percent": 30.303030303030305
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Interactivity.cs",
+          "covered": 256,
+          "total": 1000,
+          "percent": 25.6
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Content.cs",
+          "covered": 26,
+          "total": 102,
+          "percent": 25.49019607843137
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.TrackHeader.cs",
+          "covered": 28,
+          "total": 116,
+          "percent": 24.137931034482758
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Layout.cs",
+          "covered": 184,
+          "total": 828,
+          "percent": 22.22222222222222
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiGrid\\UiGrid.LayoutSpec.cs",
+          "covered": 34,
+          "total": 156,
+          "percent": 21.794871794871796
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\RootNode.Pinning.cs",
+          "covered": 12,
+          "total": 70,
+          "percent": 17.142857142857142
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Camera.cs",
+          "covered": 64,
+          "total": 406,
+          "percent": 15.763546798029557
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Title.cs",
+          "covered": 42,
+          "total": 290,
+          "percent": 14.482758620689655
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiTraceability.cs",
+          "covered": 30,
+          "total": 298,
+          "percent": 10.06711409395973
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.DragDrop.cs",
+          "covered": 94,
+          "total": 1002,
+          "percent": 9.3812375249501
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Module\\BehaviorStore.cs",
+          "covered": 6,
+          "total": 74,
+          "percent": 8.108108108108109
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Progress.cs",
+          "covered": 10,
+          "total": 182,
+          "percent": 5.4945054945054945
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\IControlDuplicateState.cs",
+          "covered": 0,
+          "total": 26,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\TransientWindowLifecycler.cs",
+          "covered": 0,
+          "total": 24,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiAbi.cs",
+          "covered": 0,
+          "total": 2,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiCameraOptions.cs",
+          "covered": 0,
+          "total": 68,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\PanelJson\\ContentParser.cs",
+          "covered": 0,
+          "total": 188,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\PanelJson\\Extract.cs",
+          "covered": 0,
+          "total": 56,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\PanelJson\\LayoutParser.cs",
+          "covered": 0,
+          "total": 42,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\PanelJson\\PanelParser.cs",
+          "covered": 0,
+          "total": 240,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\SectorInterop.cs",
+          "covered": 0,
+          "total": 168,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\Types\\Panel.cs",
+          "covered": 0,
+          "total": 92,
+          "percent": 0
+        },
+        {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\Types\\Sector.cs",
+          "covered": 0,
+          "total": 34,
+          "percent": 0
+        }
+      ]
+    },
+    "rust": {
+      "status": "ok",
+      "scope": "application/runtime/src/** (the dll exercised by the test run; cargo deps excluded)",
+      "line": {
+        "percent": 55.57650327445922,
+        "covered": 5601,
+        "total": 10078,
+        "coveredFiles": 73,
+        "totalFiles": 118
+      },
+      "files": [
+        {
+          "file": ".\\application\\runtime\\src\\ffi_mod\\debug\\debug_simulate_action\\files_map.rs",
+          "covered": 22,
+          "total": 22,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\ffi_mod\\misc\\clear_state.rs",
+          "covered": 3,
+          "total": 3,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\ffi_mod\\misc\\free_string.rs",
+          "covered": 6,
+          "total": 6,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\context_builders.rs",
+          "covered": 19,
+          "total": 19,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\extract_invoke.rs",
+          "covered": 156,
+          "total": 156,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\js_strings_effect.rs",
+          "covered": 12,
+          "total": 12,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\pending_ctx_p2.rs",
+          "covered": 1,
+          "total": 1,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\pending_ctx_p3.rs",
+          "covered": 1,
+          "total": 1,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\scheduled_ctx_p2.rs",
+          "covered": 1,
+          "total": 1,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\scheduled_ctx_p3.rs",
+          "covered": 1,
+          "total": 1,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\scheduled_effects.rs",
+          "covered": 34,
+          "total": 34,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\mod.rs",
+          "covered": 60,
+          "total": 60,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_behavior.rs",
+          "covered": 123,
+          "total": 123,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_blueprint.rs",
+          "covered": 24,
+          "total": 24,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_emit.rs",
+          "covered": 56,
+          "total": 56,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_entity_filter.rs",
+          "covered": 1026,
+          "total": 1026,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_extract.rs",
+          "covered": 43,
+          "total": 43,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_extract_map.rs",
+          "covered": 42,
+          "total": 42,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_panel_entity.rs",
+          "covered": 79,
+          "total": 79,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_register.rs",
+          "covered": 48,
+          "total": 48,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_host_api\\script_rest.rs",
+          "covered": 140,
+          "total": 140,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_runtime.rs",
+          "covered": 11,
+          "total": 11,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\module\\declarations\\entity_data.rs",
+          "covered": 10,
+          "total": 10,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\clear.rs",
+          "covered": 26,
+          "total": 26,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\markers.rs",
+          "covered": 10,
+          "total": 10,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\mod.rs",
+          "covered": 26,
+          "total": 26,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\persist.rs",
+          "covered": 7,
+          "total": 7,
+          "percent": 100
+        },
+        {
+          "file": ".\\application\\runtime\\src\\module\\declarations\\mod.rs",
+          "covered": 47,
+          "total": 49,
+          "percent": 95.91836734693877
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\sim_entry.rs",
+          "covered": 211,
+          "total": 221,
+          "percent": 95.47511312217195
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\effect_helpers.rs",
+          "covered": 40,
+          "total": 43,
+          "percent": 93.02325581395348
+        },
+        {
+          "file": ".\\application\\runtime\\src\\module\\declarations\\patterns.rs",
+          "covered": 26,
+          "total": 28,
+          "percent": 92.85714285714286
+        },
+        {
+          "file": ".\\application\\runtime\\src\\module\\mod.rs",
+          "covered": 34,
+          "total": 37,
+          "percent": 91.8918918918919
+        },
+        {
+          "file": ".\\application\\runtime\\src\\ffi_mod\\misc\\run_iteration\\mod.rs",
+          "covered": 45,
+          "total": 49,
+          "percent": 91.83673469387756
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\accessors.rs",
+          "covered": 62,
+          "total": 68,
+          "percent": 91.17647058823529
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\hot_reload.rs",
+          "covered": 19,
+          "total": 21,
+          "percent": 90.47619047619048
+        },
+        {
+          "file": ".\\application\\runtime\\src\\state\\scheduled.rs",
+          "covered": 37,
+          "total": 41,
+          "percent": 90.2439024390244
+        },
+        {
+          "file": ".\\application\\runtime\\src\\ffi_mod\\misc\\get_entity_number_map_value.rs",
+          "covered": 18,
+          "total": 20,
+          "percent": 90
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\covergate.rs",
+          "covered": 49,
+          "total": 58,
+          "percent": 84.48275862068965
+        },
+        {
+          "file": ".\\application\\runtime\\src\\ffi_mod\\misc\\action_messages.rs",
+          "covered": 5,
+          "total": 6,
+          "percent": 83.33333333333334
+        },
+        {
+          "file": ".\\application\\runtime\\src\\js_executor\\pending_effects.rs",
+          "covered": 37,
+          "total": 45,
+          "percent": 82.22222222222221
+        }
+      ]
+    },
+    "js": {
+      "status": "ok",
+      "scope": "module JS executed by QuickJS inside the runtime (istanbul statement lines)",
+      "dumps": 47,
+      "line": {
+        "percent": 98.05825242718447,
+        "covered": 404,
+        "total": 412,
+        "coveredFiles": 8,
+        "totalFiles": 8
+      },
+      "files": [
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/SelectThenClickToMove/module/index.js",
+          "covered": 68,
+          "total": 69,
+          "percent": 98.55072463768116
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/StopOrder/module/index.js",
+          "covered": 53,
+          "total": 54,
+          "percent": 98.14814814814815
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/EntityMovesOnBoard/module/index.js",
+          "covered": 51,
+          "total": 52,
+          "percent": 98.07692307692308
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/EntityPositionMoved/module/index.js",
+          "covered": 51,
+          "total": 52,
+          "percent": 98.07692307692308
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/MultiUnit/module/index.js",
+          "covered": 49,
+          "total": 50,
+          "percent": 98
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/RetargetMidWalk/module/index.js",
+          "covered": 46,
+          "total": 47,
+          "percent": 97.87234042553192
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/ArrivalEndsLoop/module/index.js",
+          "covered": 43,
+          "total": 44,
+          "percent": 97.72727272727273
+        },
+        {
+          "file": "Tests/GameScene/Stage_25/PathfindingMove/ReloadPersistence/module/index.js",
+          "covered": 43,
+          "total": 44,
+          "percent": 97.72727272727273
+        }
+      ]
+    }
+  }
+}

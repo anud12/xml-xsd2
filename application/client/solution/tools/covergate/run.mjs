@@ -1,0 +1,526 @@
+#!/usr/bin/env node
+// ============================================================================
+//  Covergate runner — per-test-run coverage extraction for ALL runtime
+//  dependency layers of the game client, driven by ONE `dotnet test` subset:
+//
+//    C#    — coverlet 6.0.4 offline IL instrumentation of the compiled test
+//            assembly (GdUnit4 runs [RequireGodotRuntime] tests inside a
+//            spawned Godot process, so the in-testhost collector sees zero
+//            hits; covergate instruments the dll on disk instead and the
+//            env-gated bootstrap flushes the hits file — see
+//            Sources/Covergate/CovergateBootstrap.cs + plans/covergate.md)
+//    Rust  — RUSTFLAGS="-C instrument-coverage" build of libxml_xsd2.dll;
+//            the Godot process writes .profraw on exit via LLVM_PROFILE_FILE
+//    JS    — istanbul-lib-instrument pass over the module JS the tests zip
+//            into their archives; the runtime (src/js_executor/covergate.rs,
+//            env-gated) swaps the instrumented variants in and dumps
+//            globalThis.__coverage__ per iteration
+//
+//  Usage:
+//    node tools/covergate/run.mjs [--filter <vstest-filter>] [--gate]
+//        [--skip-rust] [--skip-js] [--skip-csharp] [--keep]
+//
+//  Output:
+//    coverage/covergate/<ts>/            per-run artifacts (+ reports)
+//    coverage/covergate-report.md/.json  latest aggregate report
+//
+//  Exit code: 0 normally; with --gate, 1 when a layer is below its threshold
+//  and gate.json mode is "strict" (default "warn" = report only).
+// ============================================================================
+
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const TOOLS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SOLUTION = path.resolve(TOOLS_DIR, '..', '..');
+const RUNTIME = path.resolve(SOLUTION, '..', '..', 'runtime');
+const REPO = path.resolve(SOLUTION, '..', '..', '..');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback = '') => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
+const has = (name) => args.includes(name);
+
+const FILTER = opt('--filter', 'FullyQualifiedName~Stage_25');
+const GATE = has('--gate');
+const SKIP = { rust: has('--skip-rust'), js: has('--skip-js'), csharp: has('--skip-csharp') };
+const KEEP = has('--keep');
+
+const BIN = path.join(SOLUTION, '.godot', 'mono', 'temp', 'bin', 'Debug');
+const TEST_DLL = path.join(BIN, 'New Game Project.dll');
+const RUST_DLL = path.join(RUNTIME, 'target', 'release', 'libxml_xsd2.dll');
+const LLVM_BIN = path.join(
+  process.env.RUSTUP_HOME ?? path.join(process.env.USERPROFILE ?? '', '.rustup'),
+  'toolchains', 'stable-x86_64-pc-windows-msvc', 'lib', 'rustlib',
+  'x86_64-pc-windows-msvc', 'bin');
+const COVERGATE_CS = path.join(TOOLS_DIR, 'csharp', 'CovergateCs.csproj');
+
+const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+const OUT = path.join(SOLUTION, 'coverage', 'covergate', ts);
+for (const d of ['csharp', 'rust', 'js']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
+
+const log = (...m) => console.log('[covergate]', ...m);
+const versions = {};
+
+function run(cmd, cmdArgs, opts = {}) {
+  const label = `${path.basename(cmd)} ${cmdArgs.slice(0, 3).join(' ')}`;
+  log('>', label, opts.env ? `(env: ${Object.keys(opts.env).join(',')})` : '');
+  const res = spawnSync(cmd, cmdArgs, {
+    cwd: opts.cwd ?? SOLUTION,
+    encoding: 'utf8',
+    env: { ...process.env, ...(opts.env ?? {}) },
+    maxBuffer: 64 * 1024 * 1024,
+    shell: false,
+  });
+  if (res.error) throw res.error;
+  if (res.status !== 0 && !opts.allowFail) {
+    throw new Error(`${label} failed (exit ${res.status})\n${(res.stderr || '').slice(-2000)}`);
+  }
+  return res;
+}
+
+const win = (p) => p.replace(/\//g, '\\');
+
+// ---------------------------------------------------------------- tool versions
+function collectVersions() {
+  const v = (cmd, a) => {
+    try { return run(cmd, a, { allowFail: true }).stdout.trim().split('\n')[0]; } catch { return '?'; }
+  };
+  versions.dotnet = v('dotnet', ['--version']);
+  versions.cargo = v('cargo', ['--version']);
+  versions.node = v('node', ['--version']);
+  try {
+    const out = run(path.join(LLVM_BIN, 'llvm-cov.exe'), ['--version'], { allowFail: true }).stdout;
+    versions['llvm-cov'] = (/LLVM version (.+)/.exec(out)?.[1] ?? out.trim().split('\n')[0]).trim();
+  } catch { versions['llvm-cov'] = '?'; }
+  versions.coverlet = '6.0.4 (coverlet.collector / coverlet.core)';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(TOOLS_DIR, 'node_modules', 'istanbul-lib-instrument', 'package.json'), 'utf8'));
+    versions['istanbul-lib-instrument'] = pkg.version;
+  } catch { versions['istanbul-lib-instrument'] = '?'; }
+  versions.gdunit4 = '5.1.0-rc3 (adapter 3.0.0)';
+}
+
+// ------------------------------------------------------------------ js roots
+function jsRootsForFilter(filter) {
+  // Use the first Stage_/Step_ token of the filter to keep the instrumented
+  // set small; everything else falls back to the whole GameScene tree.
+  const m = /~((?:Stage|Step)_\d+)/.exec(filter);
+  if (m) return [`Tests/GameScene/${m[1]}`];
+  const m2 = /~(Ffi|Menu)\b/.exec(filter);
+  if (m2) return [`Tests/GameScene/${m2[1]}`];
+  return ['Tests/GameScene'];
+}
+
+// -------------------------------------------------------------------- main
+collectVersions();
+log('filter:', FILTER);
+log('out:   ', OUT);
+
+// 0. build (original dlls; also produces the release rust dll via the csproj)
+//    Fresh bin outputs first: a previous run may have left the instrumented
+//    dll/pdb behind (its mtime is newer than obj/, which would make MSBuild
+//    skip the copy and "preserve" the instrumented pair as the original).
+for (const f of [TEST_DLL, path.join(BIN, 'New Game Project.pdb')]) {
+  try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch { /* locked */ }
+}
+run('dotnet', ['build', '-v', 'q'], { env: { MSBUILDDISABLENODEREUSE: '1' } });
+if (!fs.existsSync(TEST_DLL)) throw new Error('test assembly not found: ' + TEST_DLL);
+
+const testOutcome = { total: 0, passed: 0, failed: 0 };
+
+// 1. C# layer: instrument the compiled test assembly
+let csharpArtifacts = null;
+if (!SKIP.csharp) {
+  // Roslyn/MSBuild keep transient handles on the built dll+pdb; kill the
+  // disposable compiler/build server processes so coverlet can open them.
+  run('powershell', ['-NoProfile', '-Command',
+    "Get-CimInstance Win32_Process -Filter \"name='dotnet.exe'\" | Where-Object { $_.CommandLine -match 'VBCSCompiler|MSBuild\\.dll' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"],
+    { allowFail: true });
+
+  const pdb = path.join(BIN, 'New Game Project.pdb');
+  fs.copyFileSync(TEST_DLL, path.join(OUT, 'csharp', 'New Game Project.dll.orig'));
+  if (fs.existsSync(pdb)) fs.copyFileSync(pdb, path.join(OUT, 'csharp', 'New Game Project.pdb.orig'));
+
+  // Instrument a COPY of the assembly (kept in OUT/csharp/work): IDE indexers
+  // and build servers hold handles on the live bin dll+pdb for the whole
+  // duration of the tool run, so the live files are only swapped after the
+  // tool has exited (step below). The copy keeps the original file name so
+  // coverlet's hits file lands under the expected <module>_<identifier> name.
+  const workDir = path.join(OUT, 'csharp', 'work');
+  fs.mkdirSync(workDir, { recursive: true });
+  const workDll = path.join(workDir, 'New Game Project.dll');
+  const workPdb = path.join(workDir, 'New Game Project.pdb');
+  fs.copyFileSync(TEST_DLL, workDll);
+  if (fs.existsSync(pdb)) fs.copyFileSync(pdb, workPdb);
+
+  let info = null;
+  let lastErr = '';
+  for (let attempt = 1; attempt <= 3 && !info; attempt++) {
+    if (attempt > 1) {
+      // A previous attempt may have left the work copy partially instrumented
+      // — restore it from the pristine snapshot before retrying.
+      fs.copyFileSync(path.join(OUT, 'csharp', 'New Game Project.dll.orig'), workDll);
+      const op = path.join(OUT, 'csharp', 'New Game Project.pdb.orig');
+      if (fs.existsSync(op)) fs.copyFileSync(op, workPdb);
+    }
+    const t0 = Date.now();
+    const res = run('dotnet', ['run', '--project', 'tools/covergate/csharp', '--',
+      'instrument', '--module', win(workDll), '--out', win(path.join(OUT, 'csharp'))],
+      { allowFail: true });
+    // The tool's ProcessExit restore can fail on transient MSBuild/Roslyn locks;
+    // tolerate that as long as FRESH artifacts were produced.
+    const infoPath = path.join(OUT, 'csharp', 'instrument.json');
+    const instrDll = path.join(OUT, 'csharp', 'New Game Project.dll.instrumented');
+    const fresh = fs.existsSync(infoPath) && fs.existsSync(instrDll) &&
+      fs.statSync(instrDll).mtimeMs >= t0 - 5000;
+    if (res.status === 0 || fresh) {
+      if (res.status !== 0) log('c#: instrument exited non-zero (restore lock?) — fresh artifacts present, continuing');
+      info = JSON.parse(fs.readFileSync(infoPath, 'utf8'));
+    } else {
+      lastErr = (res.stderr || '').slice(-2000);
+      log(`c#: instrument attempt ${attempt} failed (exit ${res.status}) — retrying`);
+    }
+  }
+  if (!info) throw new Error(`instrument failed after 3 attempts\n${lastErr}`);
+  log('c#: instrumented', info.module, '->', info.instrumentedCopy);
+
+  // the tool's ProcessExit hook restored the originals; swap the instrumented pair in
+  fs.copyFileSync(info.instrumentedCopy, TEST_DLL);
+  const pdbCopy = info.instrumentedCopy.replace(/\.instrumented$/, '.pdb');
+  if (fs.existsSync(pdbCopy)) fs.copyFileSync(pdbCopy, pdb);
+  csharpArtifacts = info;
+}
+
+// 2. Rust layer: instrumented build of the runtime dll
+let rustInstrumented = false;
+if (!SKIP.rust) {
+  if (fs.existsSync(RUST_DLL)) {
+    fs.copyFileSync(RUST_DLL, path.join(OUT, 'rust', 'libxml_xsd2.dll.orig'));
+  }
+  run('cargo', ['build', '--release', '--manifest-path', win(path.join(RUNTIME, 'Cargo.toml'))],
+    { cwd: RUNTIME, env: { RUSTFLAGS: '-C instrument-coverage' } });
+  rustInstrumented = fs.existsSync(RUST_DLL);
+  for (const dest of [path.join(SOLUTION, 'libxml_xsd2.dll'), path.join(BIN, 'libxml_xsd2.dll')]) {
+    fs.copyFileSync(RUST_DLL, dest);
+  }
+  log('rust: instrumented dll staged');
+}
+
+// 3. JS layer: istanbul-instrument the module JS the subset's tests zip
+let jsMap = null;
+if (!SKIP.js) {
+  const roots = jsRootsForFilter(FILTER);
+  const res = run('node', ['tools/covergate/instrument-js.mjs',
+    '--roots', roots.join(','), '--out', win(path.join(OUT, 'js'))]);
+  log(res.stdout.trim());
+  jsMap = JSON.parse(fs.readFileSync(path.join(OUT, 'js', 'map.json'), 'utf8'));
+}
+
+// 4. clean stale artifacts so the collectors can't pick up old data
+for (const f of fs.readdirSync(process.env.TEMP ?? '.')) {
+  if (/^New Game Project_[0-9a-f-]+$/.test(f)) {
+    try { fs.unlinkSync(path.join(process.env.TEMP ?? '.', f)); } catch { /* busy */ }
+  }
+}
+for (const f of fs.readdirSync(path.join(OUT, 'rust'))) {
+  if (f.endsWith('.profraw')) fs.unlinkSync(path.join(OUT, 'rust', f));
+}
+const dumpFile = path.join(OUT, 'js', 'dump.jsonl');
+if (fs.existsSync(dumpFile)) fs.unlinkSync(dumpFile);
+
+// 5. THE run — one `dotnet test` subset drives all three layers
+const testEnv = {
+  COVERGATE_CSHARP_OUT: win(path.join(OUT, 'csharp')),
+  LLVM_PROFILE_FILE: win(path.join(OUT, 'rust')) + '\\rt-%p.profraw',
+};
+if (jsMap) {
+  testEnv.COVERGATE_JS_MAP = JSON.stringify(jsMap);
+  testEnv.COVERGATE_JS_OUT = win(path.join(OUT, 'js'));
+}
+const testRes = run('dotnet', ['test', '--no-build', '--settings', '.runsettings',
+  '--filter', FILTER], { allowFail: true, env: testEnv });
+fs.writeFileSync(path.join(OUT, 'dotnet-test.log'), testRes.stdout + '\n--- stderr ---\n' + testRes.stderr);
+{
+  const summ = /Failed:\s+(\d+),\s+Passed:\s+(\d+),\s+Skipped:\s+(\d+),\s+Total:\s+(\d+)/.exec(testRes.stdout);
+  if (summ) {
+    testOutcome.failed = +summ[1];
+    testOutcome.passed = +summ[2];
+    testOutcome.total = +summ[4];
+  }
+}
+log(`tests: ${testOutcome.passed}/${testOutcome.total} passed, ${testOutcome.failed} failed`);
+
+// 6. collect each layer's artifacts
+// C#: hits file -> cobertura + json
+let csharpReport = null;
+if (csharpArtifacts && fs.existsSync(path.join(OUT, 'csharp', 'prepare.dat'))) {
+  const res = run('dotnet', ['run', '--project', 'tools/covergate/csharp', '--',
+    'report', '--prepare', win(path.join(OUT, 'csharp', 'prepare.dat')),
+    '--out', win(path.join(OUT, 'csharp'))], { allowFail: true });
+  if (fs.existsSync(path.join(OUT, 'csharp', 'coverage.cobertura.xml'))) {
+    csharpReport = parseCobertura(path.join(OUT, 'csharp', 'coverage.cobertura.xml'));
+  } else {
+    log('c#: report failed\n' + (res.stderr || '').slice(-800));
+  }
+}
+
+// Rust: profraw -> merged -> llvm-cov export (per-file summaries)
+let rustReport = null;
+const profraws = fs.readdirSync(path.join(OUT, 'rust')).filter((f) => f.endsWith('.profraw'));
+if (rustInstrumented && profraws.length > 0) {
+  const merged = path.join(OUT, 'rust', 'merged.profdata');
+  run(path.join(LLVM_BIN, 'llvm-profdata.exe'),
+    ['merge', '-sparse', ...profraws.map((f) => win(path.join(OUT, 'rust', f))), '-o', win(merged)]);
+  const exportRes = run(path.join(LLVM_BIN, 'llvm-cov.exe'),
+    ['export', '--instr-profile=' + win(merged), '--format=text', '--summary-only', win(RUST_DLL)],
+    { allowFail: true });
+  if (exportRes.status === 0 && exportRes.stdout.startsWith('{')) {
+    fs.writeFileSync(path.join(OUT, 'rust', 'coverage.json'), exportRes.stdout);
+    rustReport = parseLlvmCov(exportRes.stdout);
+  } else {
+    log('rust: llvm-cov export failed\n' + (exportRes.stderr || '').slice(-800));
+  }
+} else if (rustInstrumented) {
+  log('rust: no profraw files (instrumented dll never exited cleanly?)');
+}
+
+// JS: dump.jsonl -> merged istanbul coverage-final + per-file line stats
+let jsReport = null;
+if (fs.existsSync(dumpFile)) {
+  jsReport = mergeIstanbulDumps(dumpFile, path.join(OUT, 'js', 'coverage-final.json'));
+}
+
+// 7. restore the original binaries (so plain builds/tests are untouched)
+if (!KEEP) {
+  const origDll = path.join(OUT, 'csharp', 'New Game Project.dll.orig');
+  const origPdb = path.join(OUT, 'csharp', 'New Game Project.pdb.orig');
+  if (fs.existsSync(origDll)) fs.copyFileSync(origDll, TEST_DLL);
+  if (fs.existsSync(origPdb)) fs.copyFileSync(origPdb, path.join(BIN, 'New Game Project.pdb'));
+  const origRust = path.join(OUT, 'rust', 'libxml_xsd2.dll.orig');
+  if (fs.existsSync(origRust)) {
+    fs.copyFileSync(origRust, RUST_DLL);
+    fs.copyFileSync(origRust, path.join(SOLUTION, 'libxml_xsd2.dll'));
+    fs.copyFileSync(origRust, path.join(BIN, 'libxml_xsd2.dll'));
+  }
+  log('restored original binaries');
+}
+
+// 8. aggregate
+const report = {
+  generatedAt: new Date().toISOString(),
+  filter: FILTER,
+  outDir: path.relative(SOLUTION, OUT),
+  tests: testOutcome,
+  versions,
+  layers: {
+    csharp: csharpReport ?? { status: SKIP.csharp ? 'skipped' : 'no-artifacts' },
+    rust: rustReport ?? { status: SKIP.rust ? 'skipped' : (profraws.length ? 'no-artifacts' : 'no-profraw') },
+    js: jsReport ?? { status: SKIP.js ? 'skipped' : 'no-dump' },
+  },
+};
+fs.writeFileSync(path.join(OUT, 'covergate-report.json'), JSON.stringify(report, null, 2));
+fs.mkdirSync(path.join(SOLUTION, 'coverage'), { recursive: true });
+fs.copyFileSync(path.join(OUT, 'covergate-report.json'), path.join(SOLUTION, 'coverage', 'covergate-report.json'));
+fs.writeFileSync(path.join(SOLUTION, 'coverage', 'covergate-report.md'), renderMarkdown(report));
+fs.copyFileSync(path.join(SOLUTION, 'coverage', 'covergate-report.md'), path.join(OUT, 'covergate-report.md'));
+log('report:', path.join(SOLUTION, 'coverage', 'covergate-report.md'));
+
+// 9. gate
+if (GATE) {
+  const gate = JSON.parse(fs.readFileSync(path.join(TOOLS_DIR, 'gate.json'), 'utf8'));
+  const failures = [];
+  for (const layer of ['csharp', 'rust', 'js']) {
+    const l = report.layers[layer];
+    const threshold = gate.thresholds?.[layer] ?? 0;
+    if (typeof l?.line?.percent !== 'number') {
+      log(`gate: ${layer} — no data (${l.status ?? '?'})`);
+      continue;
+    }
+    const ok = l.line.percent >= threshold;
+    log(`gate: ${layer} ${l.line.percent.toFixed(1)}% vs ${threshold}% -> ${ok ? 'OK' : 'BELOW'}`);
+    if (!ok) failures.push(layer);
+  }
+  if (failures.length && gate.mode === 'strict') {
+    console.error(`[covergate] GATE FAILED (strict): ${failures.join(', ')}`);
+    process.exit(1);
+  }
+}
+
+// ================================================================== parsers
+
+function parseCobertura(file) {
+  const xml = fs.readFileSync(file, 'utf8');
+  const rootTag = /<coverage\s([^>]*)>/.exec(xml)?.[1] ?? '';
+  const rootRate = /line-rate="([\d.]+)"/.exec(rootTag);
+  // Coverlet's cobertura carries <line number hits> per class but no
+  // lines-covered/lines-valid on the <class> tag — count lines directly and
+  // merge partial classes (same filename).
+  const byFile = new Map();
+  const classBlockRe = /<class\s([^>]*)>([\s\S]*?)<\/class>/g;
+  let m;
+  while ((m = classBlockRe.exec(xml))) {
+    const filename = /filename="([^"]+)"/.exec(m[1]);
+    if (!filename) continue;
+    const acc = byFile.get(filename[1]) ?? { file: filename[1], covered: 0, total: 0 };
+    const lineRe = /<line\s([^>]*)\/>/g;
+    let lm;
+    while ((lm = lineRe.exec(m[2]))) {
+      const hits = /hits="(\d+)"/.exec(lm[1]);
+      if (!hits) continue;
+      acc.total++;
+      if (+hits[1] > 0) acc.covered++;
+    }
+    byFile.set(filename[1], acc);
+  }
+  // C# layer scope = the client's own product code (Sources/**); the test
+  // assembly also carries Tests/** and generated glue — reported separately.
+  const inScope = [...byFile.values()]
+    .filter((f) => /[\\/]Sources[\\/]/.test(f.file) && !/[\\/]obj[\\/]/.test(f.file))
+    .map((f) => ({ file: f.file, covered: f.covered, total: f.total, percent: f.total ? 100 * f.covered / f.total : 0 }));
+  const covered = inScope.reduce((a, f) => a + f.covered, 0);
+  const total = inScope.reduce((a, f) => a + f.total, 0);
+  return {
+    status: 'ok',
+    scope: 'Sources/** (client product code inside the test assembly)',
+    line: {
+      percent: total ? (100 * covered) / total : 0,
+      covered, total,
+      coveredFiles: inScope.filter((f) => f.covered > 0).length,
+      totalFiles: inScope.length,
+      assemblyLineRate: rootRate ? +rootRate[1] : 0,
+    },
+    files: inScope.sort((a, b) => b.percent - a.percent).slice(0, 40),
+  };
+}
+
+function parseLlvmCov(json) {
+  const data = JSON.parse(json);
+  const files = (data.data?.[0]?.files ?? [])
+    .filter((f) => /application[\\/]runtime[\\/]src/.test(f.filename))
+    .map((f) => ({
+      file: f.filename.replace(REPO, '.'),
+      covered: f.summary?.lines?.covered ?? 0,
+      total: f.summary?.lines?.count ?? 0,
+      percent: f.summary?.lines?.percent ?? 0,
+    }));
+  const covered = files.reduce((a, f) => a + f.covered, 0);
+  const total = files.reduce((a, f) => a + f.total, 0);
+  return {
+    status: 'ok',
+    scope: 'application/runtime/src/** (the dll exercised by the test run; cargo deps excluded)',
+    line: {
+      percent: total ? (100 * covered) / total : 0,
+      covered, total,
+      coveredFiles: files.filter((f) => f.covered > 0).length,
+      totalFiles: files.length,
+    },
+    files: files.sort((a, b) => b.percent - a.percent).slice(0, 40),
+  };
+}
+
+function mergeIstanbulDumps(dumpFile, outFile) {
+  const merged = {};
+  let lines = 0;
+  for (const line of fs.readFileSync(dumpFile, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    let obj;
+    try { obj = JSON.parse(line); } catch { continue; }
+    lines++;
+    for (const [file, cov] of Object.entries(obj)) {
+      const acc = (merged[file] ??= {
+        path: cov.path ?? file,
+        statementMap: cov.statementMap ?? {},
+        s: Object.fromEntries(Object.keys(cov.statementMap ?? {}).map((k) => [k, 0])),
+        f: Object.fromEntries(Object.keys(cov.fnMap ?? {}).map((k) => [k, 0])),
+        b: Object.fromEntries(Object.entries(cov.b ?? {}).map(([k, v]) => [k, v.map(() => 0)])),
+      });
+      for (const [k, v] of Object.entries(cov.s ?? {})) acc.s[k] = (acc.s[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(cov.f ?? {})) acc.f[k] = (acc.f[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(cov.b ?? {})) {
+        acc.b[k] = (acc.b[k] ?? []).map((x, i) => x + (v[i] ?? 0));
+      }
+    }
+  }
+  fs.writeFileSync(outFile, JSON.stringify(merged, null, 2));
+  const files = [];
+  let coveredLines = 0;
+  let totalLines = 0;
+  for (const [file, cov] of Object.entries(merged)) {
+    const starts = new Set();
+    const covered = new Set();
+    for (const [k, pos] of Object.entries(cov.statementMap ?? {})) {
+      starts.add(pos.start.line);
+      if ((cov.s?.[k] ?? 0) > 0) covered.add(pos.start.line);
+    }
+    coveredLines += covered.size;
+    totalLines += starts.size;
+    files.push({ file, covered: covered.size, total: starts.size, percent: starts.size ? 100 * covered.size / starts.size : 0 });
+  }
+  return {
+    status: 'ok',
+    scope: 'module JS executed by QuickJS inside the runtime (istanbul statement lines)',
+    dumps: lines,
+    line: {
+      percent: totalLines ? (100 * coveredLines) / totalLines : 0,
+      covered: coveredLines, total: totalLines,
+      coveredFiles: files.filter((f) => f.covered > 0).length,
+      totalFiles: files.length,
+    },
+    files: files.sort((a, b) => b.percent - a.percent),
+  };
+}
+
+// ================================================================= markdown
+
+function pct(n) { return typeof n === 'number' ? n.toFixed(1) + '%' : '—'; }
+
+function renderMarkdown(r) {
+  const l = (name) => {
+    const layer = r.layers[name];
+    if (layer.status && layer.status !== 'ok') return `| ${name} | _${layer.status}_ | | | |`;
+    return `| ${name} | ${pct(layer.line.percent)} | ${layer.line.covered ?? layer.line.coveredFiles ?? '—'} | ${layer.line.total ?? layer.line.totalFiles ?? '—'} | ${layer.scope ?? ''} |`;
+  };
+  const fileTable = (name) => {
+    const layer = r.layers[name];
+    if (!layer.files?.length) return '';
+    const rows = layer.files.slice(0, 15)
+      .map((f) => `| ${f.file} | ${pct(f.percent ?? (f.lineRate != null ? f.lineRate * 100 : (f.total ? 100 * f.covered / f.total : 0)))} | ${f.total != null ? f.covered + '/' + f.total : ''} |`)
+      .join('\n');
+    return `\n### ${name} — top files\n\n| file | line % | covered/total |\n|---|---|---|\n${rows}\n`;
+  };
+  return `# Covergate report
+
+- **Generated:** ${r.generatedAt}
+- **Filter:** \`${r.filter}\`
+- **Tests:** ${r.tests.passed}/${r.tests.total} passed, ${r.tests.failed} failed
+- **Artifacts:** \`coverage/covergate/${path.basename(r.outDir)}\`
+
+## Tool versions
+
+${Object.entries(r.versions).map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+
+## Layer totals
+
+| layer | line coverage | covered | total | scope |
+|---|---|---|---|---|
+${l('csharp')}
+${l('rust')}
+${l('js')}
+
+${fileTable('csharp')}${fileTable('rust')}${fileTable('js')}
+## Notes
+
+- C#: coverlet 6.0.4 offline instrumentation of the test assembly (the GdUnit4
+  Godot-subprocess case); scope = Sources/** product code inside the assembly.
+- Rust: \`-C instrument-coverage\` build of libxml_xsd2.dll; profraw written by
+  the Godot process via LLVM_PROFILE_FILE; cargo dependencies excluded from scope.
+- JS: istanbul-lib-instrument offline pass + env-gated runtime swap/dump
+  (src/js_executor/covergate.rs); the vendored QuickJS has no built-in coverage.
+- See plans/covergate.md for the full mechanism, gaps and strict-gate path.
+`;
+}
