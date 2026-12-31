@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Covergate.Probe</RootNamespace>
+    <AssemblyName>covergate-probe</AssemblyName>
+    <EnableDefaultItems>true</EnableDefaultItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <PropertyGroup>
+    <BinDir>E:\workspace\xml-xsd2\application\client\solution\.godot\mono\temp\bin\Debug</BinDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="GdUnit4Api">
+      <HintPath>$(BinDir)\GdUnit4Api.dll</HintPath>
+    </Reference>
+    <Reference Include="GodotSharp">
+      <HintPath>$(BinDir)\GodotSharp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

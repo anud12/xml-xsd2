@@ -12,3 +12,7 @@
 
 # covergate per-run artifacts (the aggregated reports in coverage/ are committed)
 /coverage/covergate/
+
+# covergate per-test coverage folders (run.mjs --per-test; the GLOBAL report
+# above stays the committed source of truth — see plans/covergate.md)
+/Tests/**/coverage/

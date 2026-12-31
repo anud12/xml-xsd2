@@ -10,8 +10,13 @@
 //       back into place before `dotnet test -no-build`.
 //
 //   report --prepare <dir\prepare.dat> --out <dir> [--formats cobertura,json]
+//       [--hits <file>]
 //       Re-reads the hits file the instrumented process wrote on shutdown and
 //       produces coverage reports (cobertura xml + coverlet json) in <dir>.
+//       With --hits, every module's hits file is REPLACED by <file> (used by
+//       the runner's --per-test mode to report a single test's hits delta,
+//       written by the bootstrap's boundary listener in the same binary
+//       format).
 //
 //   info
 //       Debug helper: prints the internal coverlet types' constructors.
@@ -275,6 +280,18 @@ internal static class Program {
         object prepare;
         using (var fs = File.OpenRead(prepareFile))
             prepare = deserialize.Invoke(null, new object[] { fs })!;
+
+        // Per-test mode: report against a single hits file (a delta written by
+        // the bootstrap's boundary listener) instead of the run-global one.
+        string hitsOverride = Opt(args, "--hits");
+        if (hitsOverride.Length > 0) {
+            hitsOverride = Path.GetFullPath(hitsOverride);
+            if (!File.Exists(hitsOverride)) return Fail($"hits file not found: {hitsOverride}");
+            foreach (var r in (Array)Get(prepare, "Results"))
+                r.GetType().GetField("HitsFilePath",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                    ?.SetValue(r, hitsOverride);
+        }
 
         // Deterministic-path mapping is only loaded by the 4-arg translator ctor
         // (CoberturaReporter calls ResolveDeterministicPath, which NREs on the

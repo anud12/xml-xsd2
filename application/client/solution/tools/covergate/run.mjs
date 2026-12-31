@@ -18,11 +18,22 @@
 //
 //  Usage:
 //    node tools/covergate/run.mjs [--filter <vstest-filter>] [--gate]
-//        [--skip-rust] [--skip-js] [--skip-csharp] [--keep]
+//        [--skip-rust] [--skip-js] [--skip-csharp]
+//        [--per-test] [--per-test-filter <fqn-subset-filter>] [--keep]
 //
 //  Output:
 //    coverage/covergate/<ts>/            per-run artifacts (+ reports)
 //    coverage/covergate-report.md/.json  latest aggregate report
+//    <test case folder>/coverage/        PER-TEST coverage (--per-test):
+//                                        report.json/report.md/manifest.json
+//                                        for every test matching
+//                                        --per-test-filter (default: all)
+//
+//  --per-test turns on in-process per-test attribution: the bootstrap's
+//  boundary listener (COVERGATE_PER_TEST_OUT) snapshots the coverage layers
+//  at every GdUnit4 test boundary inside the ONE Godot process; the runner
+//  diffs the snapshots and writes each test's own /coverage folder. The
+//  global report is unchanged. See plans/covergate.md.
 //
 //  Exit code: 0 normally; with --gate, 1 when a layer is below its threshold
 //  and gate.json mode is "strict" (default "warn" = report only).
@@ -52,6 +63,9 @@ const FILTER = opt('--filter', 'FullyQualifiedName~Stage_');
 const GATE = has('--gate');
 const SKIP = { rust: has('--skip-rust'), js: has('--skip-js'), csharp: has('--skip-csharp') };
 const KEEP = has('--keep');
+// Per-test attribution: one /coverage folder per test (see collectPerTest).
+const PER_TEST = has('--per-test');
+const PER_TEST_FILTER = opt('--per-test-filter', '');
 
 const BIN = path.join(SOLUTION, '.godot', 'mono', 'temp', 'bin', 'Debug');
 const TEST_DLL = path.join(BIN, 'New Game Project.dll');
@@ -64,7 +78,13 @@ const COVERGATE_CS = path.join(TOOLS_DIR, 'csharp', 'CovergateCs.csproj');
 
 const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = path.join(SOLUTION, 'coverage', 'covergate', ts);
+const PER_TEST_DIR = path.join(OUT, 'per-test');
 for (const d of ['csharp', 'rust', 'js']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
+if (PER_TEST) fs.mkdirSync(PER_TEST_DIR, { recursive: true });
+
+// The covergate-cs tool as a directly-invocable exe (built once): the
+// per-test loop calls it per test, where `dotnet run`'s startup cost adds up.
+let csToolExePath = null;
 
 const log = (...m) => console.log('[covergate]', ...m);
 const versions = {};
@@ -216,8 +236,11 @@ if (!SKIP.rust) {
   if (fs.existsSync(RUST_DLL)) {
     fs.copyFileSync(RUST_DLL, path.join(OUT, 'rust', 'libxml_xsd2.dll.orig'));
   }
+  // --cfg covergate_profile enables the covergate_dump_profile export (the
+  // __llvm_profile_* symbols only exist in instrument-coverage builds).
+  const rustflags = '-C instrument-coverage' + (PER_TEST ? ' --cfg covergate_profile' : '');
   run('cargo', ['build', '--release', '--manifest-path', win(path.join(RUNTIME, 'Cargo.toml'))],
-    { cwd: RUNTIME, env: { RUSTFLAGS: '-C instrument-coverage' } });
+    { cwd: RUNTIME, env: { RUSTFLAGS: rustflags } });
   rustInstrumented = fs.existsSync(RUST_DLL);
   for (const dest of [path.join(SOLUTION, 'libxml_xsd2.dll'), path.join(BIN, 'libxml_xsd2.dll')]) {
     fs.copyFileSync(RUST_DLL, dest);
@@ -256,6 +279,7 @@ if (jsMap) {
   testEnv.COVERGATE_JS_MAP = JSON.stringify(jsMap);
   testEnv.COVERGATE_JS_OUT = win(path.join(OUT, 'js'));
 }
+if (PER_TEST) testEnv.COVERGATE_PER_TEST_OUT = win(PER_TEST_DIR);
 const testRes = run('dotnet', ['test', '--no-build', '--settings', '.runsettings',
   '--filter', FILTER], { allowFail: true, env: testEnv });
 fs.writeFileSync(path.join(OUT, 'dotnet-test.log'), testRes.stdout + '\n--- stderr ---\n' + testRes.stderr);
@@ -307,6 +331,18 @@ if (rustInstrumented && profraws.length > 0) {
 let jsReport = null;
 if (fs.existsSync(dumpFile)) {
   jsReport = mergeIstanbulDumps(dumpFile, path.join(OUT, 'js', 'coverage-final.json'));
+}
+
+// 6b. PER-TEST attribution (--per-test): diff the boundary snapshots the
+// bootstrap wrote inside the one Godot process and give every matching test
+// its own /coverage folder. Runs BEFORE the restore (step 7) because the
+// rust layer needs the instrumented dll still in place. The global report
+// (steps 6/8) is unaffected.
+let perTestSummary = null;
+if (PER_TEST) {
+  perTestSummary = collectPerTestReports({ csharpArtifacts, rustInstrumented, jsMap });
+  log(`per-test: ${perTestSummary.written}/${perTestSummary.tests} test folders written` +
+    (perTestSummary.note ? ` (${perTestSummary.note})` : ''));
 }
 
 // 7. restore the original binaries (so plain builds/tests are untouched)
@@ -363,6 +399,313 @@ if (GATE) {
     console.error(`[covergate] GATE FAILED (strict): ${failures.join(', ')}`);
     process.exit(1);
   }
+}
+
+// ================================================================== per-test
+
+// Maps a GdUnit4 fully-qualified test name to its case folder under
+// Tests/GameScene: the namespace carries the folder path
+// (…Setup.Test.Stage_25.PathfindingMove.StopOrder.TestClass.Method), so the
+// segments from the Stage_/Ffi/Steps marker up to (excluding) "TestClass"
+// are the relative path. Null when the shape is unexpected — the caller then
+// falls back to <out>/per-test/unmapped/<sanitised fqn>.
+function fqnToCaseFolder(fqn) {
+  const segs = fqn.split('.');
+  const i = segs.findIndex((s) => /^(Stage_\d+|Ffi|Steps)$/.test(s));
+  if (i < 0) return null;
+  const parts = [];
+  for (let j = i; j < segs.length && segs[j] !== 'TestClass'; j++) parts.push(segs[j]);
+  if (!parts.length) return null;
+  const dir = path.join(SOLUTION, 'Tests', 'GameScene', ...parts);
+  return fs.existsSync(path.join(dir, 'TestClass.cs')) ? dir : null;
+}
+
+function csToolExe() {
+  if (csToolExePath && fs.existsSync(csToolExePath)) return csToolExePath;
+  run('dotnet', ['build', 'tools/covergate/csharp', '-v', 'q'], { allowFail: true });
+  csToolExePath = path.join(TOOLS_DIR, 'csharp', 'bin', 'Debug', 'net8.0', 'covergate-cs.exe');
+  if (!fs.existsSync(csToolExePath)) throw new Error('covergate-cs.exe not found after build');
+  return csToolExePath;
+}
+
+function pad4(n) { return String(n).padStart(4, '0'); }
+
+// One rust snapshot: llvm-profdata merge + llvm-cov export of a single
+// boundary profraw -> per-file { lineCounts: Map<line, count>, total } for
+// the src scope. (Raw profraws must go through llvm-profdata first on this
+// toolchain — direct raw export fails with a magic mismatch.)
+// Segments are [Line, Col, Count, HasCount, IsRegionEntry, IsGapRegion]
+// (CoverageExporterJson.cpp renderSegment); macro expansions contribute
+// their target regions' line spans so the numbers line up with the summary's
+// lines.count (the same approximation llvm-cov itself makes).
+function rustSnapshot(n) {
+  const p = path.join(PER_TEST_DIR, `prof-${pad4(n)}.profraw`);
+  if (!fs.existsSync(p)) return null;
+  const workDir = path.join(PER_TEST_DIR, 'work');
+  fs.mkdirSync(workDir, { recursive: true });
+  const profdata = path.join(workDir, `snap-${pad4(n)}.profdata`);
+  run(path.join(LLVM_BIN, 'llvm-profdata.exe'),
+    ['merge', '-sparse', win(p), '-o', win(profdata)], { allowFail: true });
+  const res = run(path.join(LLVM_BIN, 'llvm-cov.exe'),
+    ['export', '--instr-profile=' + win(profdata), '--format=text',
+      // --name-regex keeps only the crate's own functions in the export —
+      // identical data for the runtime/src files (verified against the
+      // unfiltered export) but ~19x faster (0.65s vs 12.4s per snapshot),
+      // which is what makes the full 373-test family feasible.
+      '--name-regex=xml_xsds2', win(RUST_DLL)], { allowFail: true });
+  if (res.status !== 0 || !res.stdout.startsWith('{')) return null;
+  const files = new Map();
+  for (const f of JSON.parse(res.stdout).data?.[0]?.files ?? []) {
+    if (!/application[\\/]runtime[\\/]src/.test(f.filename)) continue;
+    const lineCounts = new Map();
+    for (const seg of f.segments ?? []) {
+      const [line, , count, hasCount, , isGap] = seg;
+      if (!hasCount || isGap) continue;
+      lineCounts.set(line, Math.max(lineCounts.get(line) ?? 0, count));
+    }
+    for (const exp of f.expansions ?? []) {
+      for (const reg of exp.target_regions ?? []) {
+        const [ls, , le, , execCount] = reg;
+        for (let l = ls; l <= le; l++) lineCounts.set(l, Math.max(lineCounts.get(l) ?? 0, execCount));
+      }
+    }
+    files.set(f.filename.replace(REPO, '.'), { lineCounts, total: f.summary?.lines?.count ?? 0 });
+  }
+  return files;
+}
+
+// Rust layer for one test: lines whose counter GREW between the previous
+// boundary snapshot and this one (i.e. executed during this test only).
+function rustLayerFromDiff(cur, prev) {
+  if (!cur) return { status: 'no-artifacts' };
+  const files = [];
+  let covered = 0;
+  let total = 0;
+  for (const [file, curF] of cur) {
+    const prevCounts = prev?.get(file)?.lineCounts;
+    let c = 0;
+    for (const [line, count] of curF.lineCounts) {
+      if (count > (prevCounts?.get(line) ?? 0)) c++;
+    }
+    covered += c;
+    total += curF.total;
+    files.push({ file, covered: c, total: curF.total, percent: curF.total ? 100 * c / curF.total : 0 });
+  }
+  files.sort((a, b) => b.percent - a.percent);
+  return {
+    status: 'ok',
+    scope: 'application/runtime/src/** (lines hit DURING this test only)',
+    line: {
+      percent: total ? (100 * covered) / total : 0,
+      covered, total,
+      coveredFiles: files.filter((f) => f.covered > 0).length,
+      totalFiles: files.length,
+    },
+    files: files.slice(0, 40),
+  };
+}
+
+// One JS snapshot: the boundary's cumulative globalThis.__coverage__.
+function jsSnapshot(n) {
+  const p = path.join(PER_TEST_DIR, `js-${pad4(n)}.json`);
+  if (!fs.existsSync(p)) return null;
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
+}
+
+// Statement-start lines of an istanbul coverage object.
+function jsStatementLines(cov) {
+  const lines = new Set();
+  for (const [k, pos] of Object.entries(cov.statementMap ?? {})) {
+    if ((cov.s?.[k] ?? 0) > 0) lines.add(pos.start.line);
+  }
+  return lines;
+}
+
+// JS layer for one test: the boundary snapshot IS this test's coverage —
+// every test gets a FRESH QuickJS context, so globalThis.__coverage__ starts
+// empty per test (verified: each snapshot holds exactly that test's module).
+// Statements with s > 0 in this snapshot were executed during this test.
+// The denominator is the union of all statement lines seen in ANY snapshot of
+// the run (stable across tests).
+function jsLayerAbsolute(cur, unionLines) {
+  if (!cur) return { status: 'no-dump' };
+  const files = [];
+  let covered = 0;
+  let total = 0;
+  for (const [file, cov] of Object.entries(cur)) {
+    const union = unionLines.get(file) ?? new Set();
+    const hit = new Set();
+    for (const [k, pos] of Object.entries(cov.statementMap ?? {})) {
+      if ((cov.s?.[k] ?? 0) > 0) hit.add(pos.start.line);
+    }
+    covered += hit.size;
+    total += union.size;
+    files.push({ file, covered: hit.size, total: union.size, percent: union.size ? 100 * hit.size / union.size : 0 });
+  }
+  files.sort((a, b) => b.percent - a.percent);
+  let unionTotal = 0;
+  for (const s of unionLines.values()) unionTotal += s.size;
+  return {
+    status: 'ok',
+    scope: 'module JS statements executed DURING this test (fresh QuickJS context per test; denominator: all instrumented lines seen in the run)',
+    line: {
+      percent: unionTotal ? (100 * covered) / unionTotal : 0,
+      covered, total: unionTotal,
+      coveredFiles: files.filter((f) => f.covered > 0).length,
+      totalFiles: unionLines.size,
+    },
+    files,
+  };
+}
+
+function perTestMatches(fqn) {
+  if (!PER_TEST_FILTER) return true;
+  const m = /~(.+)$/.exec(PER_TEST_FILTER);
+  const needle = m ? m[1] : PER_TEST_FILTER;
+  return fqn.includes(needle);
+}
+
+function renderPerTestMarkdown(r) {
+  const l = (name) => {
+    const layer = r.layers[name];
+    if (!layer || (layer.status && layer.status !== 'ok')) return `| ${name} | _${layer?.status ?? 'n/a'}_ | | |`;
+    return `| ${name} | ${pct(layer.line.percent)} | ${layer.line.covered} | ${layer.line.total} |`;
+  };
+  const fileTable = (name) => {
+    const layer = r.layers[name];
+    if (!layer?.files?.length) return '';
+    const rows = layer.files.filter((f) => f.covered > 0).slice(0, 15)
+      .map((f) => `| ${f.file} | ${pct(f.percent)} | ${f.covered}/${f.total} |`).join('\n');
+    return rows ? `\n### ${name} — files hit by this test\n\n| file | line % | covered/total |\n|---|---|---|\n${rows}\n` : '';
+  };
+  return `# Per-test coverage — \`${r.test}\`
+
+- **Generated:** ${r.generatedAt}
+- **Elapsed:** ${r.elapsedMs} ms
+- **Attribution:** boundary snapshots inside one Godot process (plans/covergate.md, "Per-test coverage")
+- **Semantics:** a line counts as covered by THIS test when its coverage counter increased between the test's start/end boundary snapshots.
+
+## Layer totals
+
+| layer | line coverage | covered | total |
+|---|---|---|---|
+${l('csharp')}
+${l('rust')}
+${l('js')}
+${fileTable('csharp')}${fileTable('rust')}${fileTable('js')}`;
+}
+
+// The --per-test driver: reads the boundary artifacts the bootstrap wrote
+// (boundaries.jsonl + hits-<n>.bin + prof-<n>.profraw + js-<n>.json) and
+// writes one /coverage folder per matching test.
+function collectPerTestReports({ csharpArtifacts, rustInstrumented, jsMap }) {
+  const boundariesPath = path.join(PER_TEST_DIR, 'boundaries.jsonl');
+  if (!fs.existsSync(boundariesPath)) {
+    return { tests: 0, written: 0, note: 'no boundaries.jsonl — boundary hook did not fire (see bootstrap markers)' };
+  }
+  const events = fs.readFileSync(boundariesPath, 'utf8').split('\n')
+    .filter((l) => l.trim())
+    .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+    .filter(Boolean);
+  const testEnds = events.filter((e) => e.kind === 'test-after' && e.n > 0);
+  if (!testEnds.length) return { tests: 0, written: 0, note: 'no test-after boundaries' };
+
+  // JS denominators: union of statement lines over ALL snapshots (stable).
+  const unionLines = new Map();
+  const snapCache = new Map();
+  const jsOf = (n) => {
+    if (!snapCache.has(n)) snapCache.set(n, jsSnapshot(n));
+    return snapCache.get(n);
+  };
+  for (const e of testEnds) {
+    const snap = jsOf(e.n);
+    if (!snap) continue;
+    for (const [file, cov] of Object.entries(snap)) {
+      const acc = unionLines.get(file) ?? new Set();
+      for (const pos of Object.values(cov.statementMap ?? {})) acc.add(pos.start.line);
+      unionLines.set(file, acc);
+    }
+  }
+
+  const rustCache = new Map();
+  const rustOf = (n) => {
+    if (!rustCache.has(n)) rustCache.set(n, rustInstrumented ? rustSnapshot(n) : null);
+    return rustCache.get(n);
+  };
+
+  let csExe = null;
+  try { csExe = csharpArtifacts ? csToolExe() : null; } catch (e) { log('per-test: c# tool build failed:', e.message); }
+
+  const written = [];
+  const seenFqns = new Set();
+  let skipped = 0;
+  for (const e of testEnds) {
+    if (seenFqns.has(e.fqn)) { skipped++; continue; } // duplicate delivery guard
+    if (!perTestMatches(e.fqn)) { skipped++; continue; }
+    seenFqns.add(e.fqn);
+
+    // C# layer: the hits delta through coverlet's own reporter.
+    let csharpLayer = { status: csharpArtifacts ? 'no-artifacts' : 'skipped' };
+    const hitsPath = path.join(PER_TEST_DIR, `hits-${pad4(e.n)}.bin`);
+    if (csExe && fs.existsSync(hitsPath)) {
+      const workDir = path.join(PER_TEST_DIR, 'work', `t${pad4(e.n)}`);
+      fs.mkdirSync(workDir, { recursive: true });
+      const scratchHits = path.join(workDir, 'hits.bin');
+      fs.copyFileSync(hitsPath, scratchHits); // GetCoverageResult deletes its hits file
+      const res = run(csExe, ['report',
+        '--prepare', win(path.join(OUT, 'csharp', 'prepare.dat')),
+        '--hits', win(scratchHits),
+        '--out', win(workDir)], { allowFail: true });
+      const cobertura = path.join(workDir, 'coverage.cobertura.xml');
+      if (fs.existsSync(cobertura)) {
+        csharpLayer = parseCobertura(cobertura);
+      } else {
+        log(`per-test: c# report failed for ${e.fqn}\n` + (res.stderr || '').slice(-400));
+      }
+    }
+
+    // Rust layer: diff against the previous boundary's snapshot.
+    const prevN = testEnds[testEnds.indexOf(e) - 1]?.n ?? 0;
+    const rustLayer = rustLayerFromDiff(rustOf(e.n), prevN > 0 ? rustOf(prevN) : null);
+
+    // JS layer: this test's fresh-context snapshot (see jsLayerAbsolute).
+    const jsLayer = jsLayerAbsolute(jsOf(e.n), unionLines);
+
+    const report = {
+      test: e.fqn,
+      generatedAt: new Date().toISOString(),
+      elapsedMs: e.elapsedMs,
+      hitsDelta: e.hitsDelta ?? 0,
+      layers: { csharp: csharpLayer, rust: rustLayer, js: jsLayer },
+    };
+
+    const folder = fqnToCaseFolder(e.fqn) ??
+      path.join(PER_TEST_DIR, 'unmapped', e.fqn.replace(/[<>:"/\\|?*]/g, '_'));
+    const covDir = path.join(folder, 'coverage');
+    fs.mkdirSync(covDir, { recursive: true });
+    fs.writeFileSync(path.join(covDir, 'manifest.json'), JSON.stringify({
+      fqn: e.fqn,
+      displayName: e.displayName ?? null,
+      elapsedMs: e.elapsedMs,
+      hitsDelta: e.hitsDelta ?? 0,
+      at: e.at,
+      strategy: 'boundary-hook (in-process; see plans/covergate.md)',
+      caseFolder: path.relative(SOLUTION, folder).replace(/\\/g, '/'),
+    }, null, 2));
+    fs.writeFileSync(path.join(covDir, 'report.json'), JSON.stringify(report, null, 2));
+    fs.writeFileSync(path.join(covDir, 'report.md'), renderPerTestMarkdown(report));
+    written.push(path.relative(SOLUTION, covDir).replace(/\\/g, '/'));
+  }
+
+  fs.writeFileSync(path.join(PER_TEST_DIR, 'summary.json'), JSON.stringify({
+    filter: FILTER,
+    perTestFilter: PER_TEST_FILTER || null,
+    tests: testEnds.length,
+    written: written.length,
+    skippedByFilter: skipped,
+    folders: written,
+  }, null, 2));
+  return { tests: testEnds.length, written: written.length, note: skipped ? `${skipped} skipped by --per-test-filter` : '' };
 }
 
 // ================================================================== parsers
