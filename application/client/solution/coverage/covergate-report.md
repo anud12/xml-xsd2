@@ -1,9 +1,9 @@
 # Covergate report
 
-- **Generated:** 2026-12-31T15:58:23.432Z
+- **Generated:** 2026-12-31T17:15:45.330Z
 - **Filter:** `FullyQualifiedName~Stage_`
 - **Tests:** 370/373 passed, 3 failed
-- **Artifacts:** `coverage/covergate/2026-12-31T15-56-37`
+- **Artifacts:** `coverage/covergate/2026-12-31T17-13-19`
 
 ## Tool versions
 
@@ -19,8 +19,8 @@
 
 | layer | line coverage | covered | total | scope |
 |---|---|---|---|---|
-| csharp | 72.6% | 7828 | 10784 | Sources/** (client product code inside the test assembly) |
-| rust | 75.2% | 7575 | 10078 | application/runtime/src/** (the dll exercised by the test run; cargo deps excluded) |
+| csharp | 72.6% | 8076 | 11126 | Sources/** (client product code inside the test assembly) |
+| rust | 75.2% | 7594 | 10097 | application/runtime/src/** (the dll exercised by the test run; cargo deps excluded) |
 | js | 97.1% | 2998 | 3086 | module JS executed by QuickJS inside the runtime (istanbul statement lines) |
 
 
@@ -37,12 +37,12 @@
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Hover.cs | 92.6% | 126/136 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\IControlDuplicateState.cs | 92.3% | 24/26 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiInputEvent.cs | 90.1% | 236/262 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\Covergate\CovergateBootstrap.cs | 89.5% | 136/152 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\Types\Sector.cs | 88.2% | 30/34 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiState.cs | 88.0% | 88/100 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiTexturePainter.cs | 87.2% | 232/266 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\SectorInterop.cs | 86.9% | 146/168 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Flatten.cs | 86.3% | 138/160 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.Interactivity.cs | 86.2% | 862/1000 |
 
 ### rust — top files
 

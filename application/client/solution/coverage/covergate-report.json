@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-31T15:58:23.432Z",
+  "generatedAt": "2026-12-31T17:15:45.330Z",
   "filter": "FullyQualifiedName~Stage_",
-  "outDir": "coverage\\covergate\\2026-12-31T15-56-37",
+  "outDir": "coverage\\covergate\\2026-12-31T17-13-19",
   "tests": {
     "total": 373,
     "passed": 370,
@@ -21,12 +21,12 @@
       "status": "ok",
       "scope": "Sources/** (client product code inside the test assembly)",
       "line": {
-        "percent": 72.58902077151335,
-        "covered": 7828,
-        "total": 10784,
+        "percent": 72.58673377673917,
+        "covered": 8076,
+        "total": 11126,
         "coveredFiles": 38,
         "totalFiles": 48,
-        "assemblyLineRate": 0.7197
+        "assemblyLineRate": 0.7247
       },
       "files": [
         {
@@ -82,12 +82,6 @@
           "covered": 236,
           "total": 262,
           "percent": 90.07633587786259
-        },
-        {
-          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Covergate\\CovergateBootstrap.cs",
-          "covered": 136,
-          "total": 152,
-          "percent": 89.47368421052632
         },
         {
           "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\Types\\Sector.cs",
@@ -198,6 +192,12 @@
           "percent": 76.45161290322581
         },
         {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Covergate\\CovergateBootstrap.cs",
+          "covered": 376,
+          "total": 494,
+          "percent": 76.11336032388664
+        },
+        {
           "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\RootNode\\TransientWindowLifecycler.cs",
           "covered": 18,
           "total": 24,
@@ -210,16 +210,16 @@
           "percent": 75
         },
         {
+          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\RuntimeInterop.cs",
+          "covered": 408,
+          "total": 574,
+          "percent": 71.0801393728223
+        },
+        {
           "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Camera.cs",
           "covered": 288,
           "total": 406,
           "percent": 70.93596059113301
-        },
-        {
-          "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\Runtime\\RuntimeInterop.cs",
-          "covered": 400,
-          "total": 574,
-          "percent": 69.68641114982579
         },
         {
           "file": "E:\\workspace\\xml-xsd2\\application\\client\\solution\\Sources\\UI\\UiWindow\\UiWindow.Content.cs",
@@ -275,11 +275,11 @@
       "status": "ok",
       "scope": "application/runtime/src/** (the dll exercised by the test run; cargo deps excluded)",
       "line": {
-        "percent": 75.16372296090495,
-        "covered": 7575,
-        "total": 10078,
-        "coveredFiles": 83,
-        "totalFiles": 118
+        "percent": 75.21045855204517,
+        "covered": 7594,
+        "total": 10097,
+        "coveredFiles": 84,
+        "totalFiles": 119
       },
       "files": [
         {
@@ -527,7 +527,7 @@
     "js": {
       "status": "ok",
       "scope": "module JS executed by QuickJS inside the runtime (istanbul statement lines)",
-      "dumps": 472,
+      "dumps": 471,
       "line": {
         "percent": 97.14841218405704,
         "covered": 2998,

@@ -350,7 +350,7 @@ already-gitignored `coverage/covergate/<ts>/per-test/`.
 
 | phase | cost | note |
 |---|---|---|
-| one `dotnet test` (all layers) | unchanged | the per-test run IS the global run — no extra test processes |
+| one `dotnet test` (all layers) | **~2.5 min** measured (373 tests, incl. build+instrument+cargo+global collection) | the per-test run IS the global run — no extra test processes |
 | per-test post-processing | ~1.5 s/test → **~9-10 min** | merge 0.04 s + export 0.65 s + c# report 0.8 s per test, sequential (16 cores available — parallelisable to ~2-3 min if ever needed) |
 | strategy (a) comparison | 373 × ~10-20 s → **1-2 h** | one `dotnet test` process per test: Godot child spawn + discovery + harness each time |
 

@@ -137,6 +137,7 @@ public static class CovergateBootstrap {
     /// node's _Process) — and injects the BoundaryListener proxy.
     /// </summary>
     private static void TryHookProcessFrame(string outDir) {
+        if (s_perTestOut.Length == 0) return; // per-test attribution off — no hook, no stray artifacts
         if (Interlocked.Exchange(ref s_frameHooked, 1) == 1) return;
         try {
             if (Godot.Engine.GetMainLoop() is not SceneTree tree) {
