@@ -1,0 +1,10 @@
+{
+  "name": "covergate-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Covergate runner tooling (JS istanbul instrumentation + aggregation)",
+  "type": "module",
+  "dependencies": {
+    "istanbul-lib-instrument": "^6.0.3"
+  }
+}
