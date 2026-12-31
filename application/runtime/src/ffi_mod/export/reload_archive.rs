@@ -17,12 +17,14 @@ pub extern "C" fn runtime_reload_archive(path: *const c_char) -> *mut c_char {
         _ => return std::ptr::null_mut(),
     };
 
-    let files = crate::archive::read_zip_files(zip_path);
+    let mut files = crate::archive::read_zip_files(zip_path);
     if files.is_empty() {
         runtime_log!(
             "reload_archive: no files read from '{}', reload aborted", zip_path);
         return std::ptr::null_mut();
     }
+    // Covergate: see runtime_process_archive (env-gated, no-op otherwise).
+    crate::js_executor::covergate::swap_instrumented(&mut files);
 
     // Snapshot the live game state a reload must carry over: the current
     // entity values (text + number). The elapsed clock and parked action

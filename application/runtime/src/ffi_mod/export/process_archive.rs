@@ -22,8 +22,13 @@ pub extern "C" fn runtime_process_archive(path: *const c_char) -> *mut c_char {
     
     runtime_log!("process_archive: zip_path='{}' exists={} ", zip_path, std::path::Path::new(zip_path).exists());
     crate::archive::create_empty_zip_if_missing(zip_path);
-    let files = crate::archive::read_zip_files(zip_path);
+    let mut files = crate::archive::read_zip_files(zip_path);
     runtime_log!("process_archive: read {} files", files.len());
+    // Covergate: swap archive entries for their istanbul-instrumented variants
+    // when COVERGATE_JS_MAP is set (no-op otherwise). Done here (before the
+    // map is cloned into state and installed) so every consumer sees the
+    // instrumented sources.
+    crate::js_executor::covergate::swap_instrumented(&mut files);
     
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("C:\\temp\\rust_debug.log") {
         let _ = writeln!(f, "[{}] process_archive: read {} files", std::process::id(), files.len());

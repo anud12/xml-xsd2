@@ -25,6 +25,7 @@ mod sim_tpl_p3;
 mod sim_invoke;
 pub mod sim_ctx;
 mod archive_loader;
+pub mod covergate;
 pub(crate) mod active_plans;
 pub mod visibility;
 mod sector_refresh;

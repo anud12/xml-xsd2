@@ -57,6 +57,10 @@ pub extern "C" fn runtime_run_iteration(elapsed_units: i64) -> i64 {
     helpers::log(
         "runtime_run_iteration, RETURNED from process_scheduled_effects");
 
+    // Covergate: dump globalThis.__coverage__ (istanbul format) after every
+    // iteration when COVERGATE_JS_OUT is set (no-op otherwise).
+    crate::js_executor::covergate::dump_coverage();
+
     // Re-derive sector grids from the live sector declarations: an effect that
     // created a sector this tick re-computes its grid now, so the view (on the
     // next UI tick) reflects the new cells/portals.
