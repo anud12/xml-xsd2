@@ -108,6 +108,22 @@ public class AssertScene {
     }
 
     /// <summary>
+    /// Saves the ENTIRE current viewport as a PNG (no crop) — the definitive
+    /// visual check when the per-node crops' offsets are in question.
+    /// </summary>
+    public void CaptureViewport(string filePath)
+    {
+        var image = _root.GetViewport().GetTexture()?.GetImage();
+        if (image == null)
+        {
+            Godot.GD.Print("CaptureViewport: failed to get viewport image");
+            return;
+        }
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(filePath)!);
+        image.SavePng(filePath);
+    }
+
+    /// <summary>
     /// Captures the current viewport and saves a cropped PNG for every visible
     /// control in the tree (named after the node), into <paramref name="outputDir"/>.
     /// Used to visually narrow down which node is mis-rendering.

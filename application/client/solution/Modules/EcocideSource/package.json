@@ -1,0 +1,19 @@
+{
+  "name": "ecocide",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "node clean.mjs",
+    "copy-static": "node copy-static.mjs",
+    "build": "npm run clean && tsc --preserveWatchOutput && npm run copy-static",
+    "watch": "tsc --watch --preserveWatchOutput"
+  },
+  "dependencies": {
+    "module_types": "file:../../../../module_types",
+    "ui": "file:../../../../ui"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}
