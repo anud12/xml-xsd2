@@ -17,6 +17,7 @@ pub mod sector_state;
 pub mod entity_area;
 pub mod entity_snapshot;
 pub mod set_lxm_seed;
+pub mod covergate_dump;
 
 pub use entity_area::runtime_get_entities_inside_area;
 pub use entity_area::runtime_free_inside_area;
@@ -40,5 +41,8 @@ pub use ui_state::runtime_ui_js_input;
 pub use ui_state::runtime_ui_js_drop;
 pub use ui_state::runtime_ui_js_drag_start;
 pub use ui_state::runtime_ui_js_drag_end;
+pub use covergate_dump::covergate_dump_js;
+#[cfg(covergate_profile)]
+pub use covergate_dump::covergate_dump_profile;
 
 pub mod action_messages;

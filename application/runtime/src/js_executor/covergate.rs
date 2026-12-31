@@ -74,23 +74,47 @@ pub fn swap_instrumented(files: &mut HashMap<String, String>) {
 /// `$COVERGATE_JS_OUT/dump.jsonl` when `COVERGATE_JS_OUT` is set.
 pub fn dump_coverage() {
     let Ok(out_dir) = env::var("COVERGATE_JS_OUT") else { return };
-    let Some(ctx) = crate::js_executor::sim_ctx::ctx() else {
-        debug_log("dump: no sim ctx");
+    let Some(json) = eval_coverage() else {
+        debug_log("dump: no coverage object");
         return;
     };
+    let path = std::path::Path::new(&out_dir).join("dump.jsonl");
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(f, "{json}");
+    }
+}
+
+/// Writes the live `globalThis.__coverage__` to `path` (one JSON object,
+/// overwritten). Used by the per-test boundary hook
+/// (`covergate_dump_js` in ffi_mod/misc/covergate_dump.rs): the counters are
+/// cumulative for the process, so consecutive per-test snapshots are diffed
+/// by the covergate runner to attribute statements to single tests.
+pub fn dump_coverage_to(path: &str) {
+    let Some(json) = eval_coverage() else {
+        debug_log(&format!("dump-to {path}: no coverage object"));
+        return;
+    };
+    match fs::write(path, json) {
+        Ok(()) => debug_log(&format!("dump-to {path}: ok")),
+        Err(e) => debug_log(&format!("dump-to {path}: write failed: {e}")),
+    }
+}
+
+/// Evaluates `JSON.stringify(globalThis.__coverage__ || {})` in the sim
+/// context; `None` when there is no context or the eval fails or the global
+/// is empty.
+fn eval_coverage() -> Option<String> {
+    let ctx = crate::js_executor::sim_ctx::ctx()?;
     let evaluated = crate::js_executor::sim_ctx::sim_with(ctx, |c| {
         c.eval::<String, _>("JSON.stringify(globalThis.__coverage__ || {})")
     });
     let Ok(json) = evaluated else {
         debug_log(&format!("dump: eval failed: {:?}", evaluated.err()));
-        return;
+        return None;
     };
     if json == "{}" {
         debug_log("dump: __coverage__ empty");
-        return;
+        return None;
     }
-    let path = std::path::Path::new(&out_dir).join("dump.jsonl");
-    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = writeln!(f, "{json}");
-    }
+    Some(json)
 }
