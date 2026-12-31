@@ -1,9 +1,9 @@
 # Covergate report
 
-- **Generated:** 2026-12-31T17:15:45.330Z
+- **Generated:** 2026-12-31T17:21:40.492Z
 - **Filter:** `FullyQualifiedName~Stage_`
 - **Tests:** 370/373 passed, 3 failed
-- **Artifacts:** `coverage/covergate/2026-12-31T17-13-19`
+- **Artifacts:** `coverage/covergate/2026-12-31T17-19-53`
 
 ## Tool versions
 
@@ -19,8 +19,8 @@
 
 | layer | line coverage | covered | total | scope |
 |---|---|---|---|---|
-| csharp | 72.6% | 8076 | 11126 | Sources/** (client product code inside the test assembly) |
-| rust | 75.2% | 7594 | 10097 | application/runtime/src/** (the dll exercised by the test run; cargo deps excluded) |
+| csharp | 70.6% | 7856 | 11126 | Sources/** (client product code inside the test assembly) |
+| rust | 75.1% | 7581 | 10097 | application/runtime/src/** (the dll exercised by the test run; cargo deps excluded) |
 | js | 97.1% | 2998 | 3086 | module JS executed by QuickJS inside the runtime (istanbul statement lines) |
 
 
@@ -42,7 +42,7 @@
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiTexturePainter.cs | 87.2% | 232/266 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\Runtime\SectorInterop.cs | 86.9% | 146/168 |
 | E:\workspace\xml-xsd2\application\client\solution\Sources\UI\RootNode\RootNode.Flatten.cs | 86.3% | 138/160 |
-| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiWindow\UiWindow.Interactivity.cs | 86.2% | 862/1000 |
+| E:\workspace\xml-xsd2\application\client\solution\Sources\UI\UiSlab.cs | 86.2% | 536/622 |
 
 ### rust — top files
 
