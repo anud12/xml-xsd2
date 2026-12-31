@@ -53,6 +53,6 @@ Test-tree conventions (stage layout, `Given_…_it_should_…` naming, module JS
 public-API-only via `hostApi`, Maybe/Condition combinators instead of `if`/ternaries,
 expression variants for string/number math, **no debug screenshots** — visual checks use
 committed reference images via `AssertScreenshot`/`ViewportMatches`) are documented in
-`Tests/GameScene/testIndex.md`; the public-API audit and its resolution log live in
-`Tests/GameScene/module_api_audit.md`, repo-structure notes in
-`Tests/GameScene/consistency_report.md`.
+`Tests/GameScene/testIndex.md` — the single home for the conventions (older
+revisions also referenced `module_api_audit.md` / `consistency_report.md`,
+which were never committed).

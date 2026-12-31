@@ -5,8 +5,11 @@ Tests within a stage verify a specific subsystem or interaction.
 
 ## Conventions (test + module authoring)
 
-See `consistency_report.md` (repo-structure conventions) and `module_api_audit.md`
-(the full public-API/expression-purity audit and its resolution log).
+This file is the single home of the test conventions: repo structure &
+authoring, module-JS rules, and the per-stage documentation below. (Older
+revisions also referenced `consistency_report.md` and `module_api_audit.md`
+here — neither was ever committed; their content lives in this file and in
+the per-stage sections.)
 
 **Tests (C#)**
 
@@ -27,10 +30,10 @@ See `consistency_report.md` (repo-structure conventions) and `module_api_audit.m
   tooling and gitignored (`Tests/GameScene/.*`) — never commit them.
 - **Guideline: document when a task is finished.** When a change is completed, record its
   notable outcomes — new conventions, fixed bugs, harness constraints, reverted decisions —
-  in the appropriate doc before/with the commit: repo structure & authoring conventions here
-  (`testIndex.md`), module-API/expression findings in `module_api_audit.md`, dead-tree &
-  naming decisions in `consistency_report.md`. Keep these three files current so the next
-  task starts from documented knowledge, not re-investigation.
+  in the appropriate doc before/with the commit. `testIndex.md` (this file) is that doc
+  for repo structure & authoring conventions, module-API/expression findings AND
+  dead-tree & naming decisions alike. Keep it current so the next task starts from
+  documented knowledge, not re-investigation.
 
 **Modules (JS)** — every test module must:
 
@@ -60,7 +63,9 @@ results). Therefore never call expression methods on the result of `number.of(..
 `string.of(...)` inside tests — obtain expressions from entity/list/blueprint surfaces.
 Production (`ui_host_api.rs` shims) installs the rich wrappers, so the same modules run
 against the full API there. The few sites that must operate on plain JS state (module-local
-counters, raw render ids) are reverted-with-comment in `module_api_audit.md`.
+counters, raw render ids) are reverted-with-comment AT THE CALL SITES
+(documented inline in the stage modules/tests — the audit log that used to
+be referenced here, `module_api_audit.md`, was never committed).
 
 ## Ffi (low-level interface tests)
 
@@ -387,7 +392,19 @@ overlapping views.
 | `LayeredViewBlocker` | Stop-blocking layer between covering and lower view; routing never passes a plain stop blocker |
 | `LayeredViewPassthrough` | Passive covering lets clicks/hover route to the lower view and its items respond |
 
-> Note: there is no `Stage_22` — the number was skipped historically; stages are feature gates, not a contiguous sequence.
+## Stage_22 — Condition surface parity
+
+`hostApi.runtime.condition.of` must honour the full documented condition
+surface (negate, `and`/`or`, `ifTrue`/`ifFalse` with `.or` chaining) inside
+a module entry. The minimal hostApi shim previously under-implemented it
+(no `negate`; `ifTrue` returned undefined), so modules using the DOCUMENTED
+combinators died silently at entry — fixed in commit dca6c899 (the number
+was skipped historically for a while; stages are feature gates, not a
+contiguous sequence).
+
+| Folder | Scope |
+|--------|-------|
+| `ConditionSurface` | One gate module stores each taken branch's number on a `gate` entity; five gates pin `negate` (11), `ifTrue`-`.or` chaining (22), condition `or` (33), `ifFalse` (44) and `and` (55) — each combinator takes the branch it promises |
 
 ## Stage_23 — Window camera
 

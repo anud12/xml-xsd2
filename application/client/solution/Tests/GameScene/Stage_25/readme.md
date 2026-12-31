@@ -1,7 +1,8 @@
 # Stage_25 — Pathfinding move command (end-to-end RTS move)
 
-Validates the pathfinding extension (`setGoal`/`clearGoal`/`advance`, A* in the
-runtime) wired into the full RTS move loop: UI click → action → recurring
+Validates the pathfinding extension (`setGoal`/`clearGoal`/`advance`, over
+the runtime's visibility-graph planner — `plans/visibility-graph-spec.md` —
+and a declared collision world) wired into the full RTS move loop: UI click → action → recurring
 `move-entity` effect → published `worldX`/`worldY` + `moveGoalX`/`moveGoalY`
 number fields rendered by `ui.field` viewport windows. Every test asserts the
 UI viewport across `RunIteration` steps, not just runtime state.
